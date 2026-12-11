@@ -33,6 +33,8 @@ export function facts(i: Item, narrow: boolean) {
 const LOOKS: Record<string, string> = {
   imdb: 'imdb', tmdb: 'tmdb', rt_critic: 'rt', rt_audience: 'rt', metacritic: 'metacritic', letterboxd: 'letterboxd', trakt: 'trakt',
 };
+/** Short names for the scores that share colours, whatever the server calls them (owner 2026-12-11). */
+const SHORT: Record<string, string> = { rt_critic: 'RT', rt_audience: 'RTA' };
 /** At most two scores: the server's list, or its raw scores when it sent no list. A source's name shows only where its
     colours don't tell it: it has none, or both scores share theirs. */
 export function scores(i: Item): { source: string; look: string; text: string }[] {
@@ -48,7 +50,7 @@ export function scores(i: Item): { source: string; look: string; text: string }[
     // A perfect score as "10", so every score of a source fits its box.
     const score = r.display.trim().replace(/^10\.0$/, '10');
     const named = look === 'other' || looks.indexOf(look) !== looks.lastIndexOf(look);
-    return { source: r.source, look, text: named ? `${r.name?.trim() || r.source} ${score}` : score };
+    return { source: r.source, look, text: named ? `${(look === 'other' ? '' : SHORT[r.source]) || r.name?.trim() || r.source} ${score}` : score };
   });
 }
 export const language = (c: string) => {

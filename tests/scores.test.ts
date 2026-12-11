@@ -13,7 +13,7 @@ test('a score shows its source by colour, and by name only when colour can not',
   const show = (...ratings: object[]) => scores({ ratings } as Item).map((r) => `${r.look}: ${r.text}`);
   const critic = { source: 'rt_critic', name: 'RT', display: '95%' };
   assert.deepEqual(show(critic, { source: 'trakt', name: 'Trakt', display: '80%' }), ['rt: 95%', 'trakt: 80%']);
-  assert.deepEqual(show(critic, { source: 'rt_audience', name: 'RT Audience', display: '88%' }), ['rt: RT 95%', 'rt: RT Audience 88%']);
+  assert.deepEqual(show(critic, { source: 'rt_audience', name: 'RT Audience', display: '88%' }), ['rt: RT 95%', 'rt: RTA 88%']);
   assert.deepEqual(show({ source: 'kinopoisk', name: 'Kinopoisk', display: '7.9' }, { source: 'imdb', display: ' ' }), ['other: Kinopoisk 7.9']);
   assert.deepEqual(show({ source: 'constructor', display: '5' }), ['other: constructor 5']);
 });
