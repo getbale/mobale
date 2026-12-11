@@ -210,8 +210,9 @@ accent yet, so it uses the default one.
 - Posters in the grid's columns (calendar entries carry no wide art), each with its episode code and time.
 - The strip's days swipe by the week; the month opens a picker with Today, whose month and year each
   open a grid to choose from (Bale's months and years levels); tapping the tab again returns to today.
-- The strip marks the first day at the very top and the last at the very end, though the last can't reach the header.
-- A day jumped to rests under the header; swipes from there stop rows on the bottom line, as everywhere.
+- A swipe goes to the next day with something on (or that day's next row), and the strip's mark with it (owner
+  2026-12-11). The day rests under the header; the last ones, which can't get that far, share out the end of the page.
+  A day tapped in the strip is a stop too, so an empty one can be rested on.
 
 ## Score boxes (owner 2026-12-11)
 

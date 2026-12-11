@@ -9,4 +9,5 @@ test('one swipe, one row', () => {
   assert.equal(next(stops, 0, 440, true), 454); // dragged past the first
   assert.equal(next(stops, 717, 717, true), undefined);
   assert.equal(next(stops, 100, 60, false), 0);
+  assert.equal(next([0, 164, 238], 238, 60, false, true), 164); // a day at a time
 });

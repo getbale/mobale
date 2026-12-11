@@ -43,8 +43,8 @@ h2 { font-size: 17px; line-height: 22px; font-weight: 600; }
   .view { scroll-snap-type: y mandatory; scroll-padding-bottom: calc(var(--foot, var(--tabs)) + var(--L)); }
   .view .hero:not(.wait), .view .track { scroll-snap-align: start; scroll-snap-stop: always; }
   .view .sec:not(.wait), .view .stop { scroll-snap-align: end; scroll-snap-stop: always; }
-  /* A week may start with empty days: without its first one to stop at, the page can't rest at the top. */
-  .view .lead, .view .day.aim > .head, .view .day:first-child > .head { scroll-snap-align: start; }
+  .view .lead { scroll-snap-align: start; }
+  .view.free { scroll-snap-type: none; }
   .view .lead .sec { scroll-snap-align: none; }
   .view .mark { scroll-snap-align: end; }
 }

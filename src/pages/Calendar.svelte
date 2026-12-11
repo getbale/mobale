@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import { airs, weekOf, type Airing, type Days } from '../lib/calendar.svelte.ts';
-  import { dayAt, monday, plus, say, today, week } from '../lib/days.ts';
+  import { monday, plus, rests, say, today, week } from '../lib/days.ts';
   import { GAP } from '../lib/layout.ts';
   import { screen } from '../lib/screen.svelte.ts';
   import { code } from '../lib/text.ts';
@@ -57,6 +57,22 @@
   }
 
   // ---- the day shown
+  // A swipe stops at the week's ends, at each row of a day with something on, and at the day jumped to.
+  let stops = $state.raw<{ day: string; y: number }[]>([]);
+  async function measure() {
+    await tick();
+    if (!view) return;
+    const at = [...view.querySelectorAll<HTMLElement>('.day')].flatMap((e) => {
+      const d = e.dataset.day!;
+      const rows = [...e.querySelectorAll<HTMLElement>('.row')].slice(1);
+      const on = days?.[d]?.length || d === aim || d === start || d === plus(start, 6);
+      return on ? [e, ...rows].map((x) => ({ day: d, y: x.offsetTop - top })) : [];
+    });
+    const ys = rests(at.map((s) => s.y), Math.max(0, view.scrollHeight - view.clientHeight));
+    stops = at.map((s, k) => ({ ...s, y: ys[k]! }));
+    await tick();
+  }
+  $effect(() => { days; top; grid; screen.at; untrack(() => void measure()); });
   let aim = $state('');
   let quiet = 0; // while a jump scrolls, the marked day stays the one jumped to
   async function go(to: string, smooth = true) {
@@ -64,25 +80,25 @@
     day = aim = to;
     quiet = Date.now() + 900;
     if (!same || !days) return; // scrolled to once it is drawn
-    await tick();
+    await measure();
     jump(smooth);
   }
   function jump(smooth: boolean) {
-    const at = view?.querySelector<HTMLElement>('.aim');
-    if (!at || !view) return;
+    const to = stops.find((s) => s.day === aim);
+    if (!to || !view) return;
     quiet = Date.now() + 900;
-    view.scrollTo({ top: aim === start ? 0 : at.offsetTop - top, behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant' });
+    view.scrollTo({ top: to.y, behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant' });
   }
   let drawn = '';
   $effect(() => {
     if (!days || !head || drawn === key) return;
     drawn = key;
-    untrack(() => { aim = day; void tick().then(() => jump(false)); });
+    untrack(() => { aim = day; void measure().then(() => jump(false)); });
   });
   function onscroll() {
     if (Date.now() < quiet || !view) return;
-    const list = [...view.querySelectorAll<HTMLElement>('.day')];
-    day = list[dayAt(list.map((e) => e.offsetTop - top), view.scrollTop, view.scrollHeight - view.clientHeight)]?.dataset.day ?? day;
+    const y = view.scrollTop + 2;
+    day = stops.findLast((s) => s.y <= y)?.day ?? day;
   }
   let tops = ui.toTop;
   $effect(() => { if (ui.toTop !== tops) { tops = ui.toTop; untrack(() => { if (active) go(today()); }); } });
@@ -127,14 +143,14 @@
 
 {#snippet picker()}<Months {day} {filter} onpick={(d) => ui.close().then(() => go(d))} />{/snippet}
 
-<div class="view" style:mask-image="linear-gradient(transparent {top - GAP.M}px,#000 {top}px)" style:scroll-padding-top="{top}px" bind:this={view} {onscroll}>
+<div class="view free" style:mask-image="linear-gradient(transparent {top - GAP.M}px,#000 {top}px)" style:scroll-padding-top="{top}px" bind:this={view} {onscroll}>
   {#if days && busy}
     <div class="fadein" style:padding-top="{top}px" style="padding-bottom:var(--tabs)">
       {#each week(start) as d (d)}
-        <section class="day" class:aim={d === aim} class:stop={d === plus(start, 6)} data-day={d}>
+        <section class="day" data-day={d}>
           <div class="head"><h2>{name(d)}</h2><small>{say(d, { month: 'long', day: 'numeric' })}</small></div>
           {#each rowsOf(days[d] ?? []) as row, r (r)}
-            <div class="out stop">
+            <div class="row">
               {#each row as a, k (k)}
                 <button class="card poster" style:width="{grid.width}px" onclick={() => open(a)}>
                   <span class="pic">
@@ -150,6 +166,7 @@
         </section>
       {/each}
     </div>
+    {#each stops as s, k (k)}<i class="rest" style:top="{s.y + top}px"></i>{/each}
   {:else if days}<div class="message"><div class="empty"><h2>Nothing this week</h2><div class="q">Swipe the days for another one.</div></div></div>
   {:else if failed}<Problem error={failed} retry={() => read(start)} />{/if}
 </div>
@@ -192,8 +209,9 @@
   .week .out small { color: #fff; }
   .week .now::after { content: ''; position: absolute; left: calc(50% - 7px); bottom: 3px; width: 14px; height: 2px; border-radius: 1px; background: #fff; }
   .day { margin-bottom: var(--L); }
-  .out.stop { display: flex; gap: var(--M); padding: 0 var(--G); }
-  .out.stop + .out.stop { margin-top: var(--M); }
+  .rest { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; }
+  .row { display: flex; gap: var(--M); padding: 0 var(--G); }
+  .row + .row { margin-top: var(--M); }
   .none { padding: 0 var(--G); margin-top: calc(-1 * var(--S)); }
   .empty { display: grid; gap: 8px; }
 </style>

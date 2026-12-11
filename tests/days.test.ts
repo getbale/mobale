@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dayAt, monday, monthDays, nextMonth, plus, today, week } from '../src/lib/days.ts';
+import { monday, monthDays, nextMonth, plus, rests, today, week } from '../src/lib/days.ts';
 
 test('days, weeks and months', () => {
   assert.equal(today(new Date(2026, 11, 11, 23, 59)), '2026-12-11');
@@ -14,11 +14,11 @@ test('days, weeks and months', () => {
   assert.deepEqual([d.length, d[0], d.at(-1)], [42, '2026-11-30', '2027-01-10']);
   assert.equal(nextMonth('2026-12-01', -120), '2016-12-01');
 });
-test('every day of a week can be scrolled to, its first at the top and its last at the end', () => {
-  const tops = [0, 80, 370, 660, 950, 1240, 1320];
-  assert.equal(dayAt(tops, 0, 900), 0);
-  assert.equal(dayAt(tops, 900, 900), 6);
-  assert.deepEqual([...new Set(Array.from({ length: 901 }, (_, y) => dayAt(tops, y, 900)))], [0, 1, 2, 3, 4, 5, 6]);
-  // With room for all, a day is marked once it is under the header.
-  assert.equal(dayAt(tops, 370, 2000), 2);
+test('a week stops at every day, the first at the top and the last at the end', () => {
+  // Enough room: a day rests under the header, but for the last ones.
+  assert.deepEqual(rests([0, 280, 560, 840, 1120, 1400, 1680], 1400), [0, 280, 560, 840, 1120, 1326, 1400]);
+  // A nearly empty week, hardly longer than the screen.
+  assert.deepEqual(rests([0, 300, 654], 230), [0, 156, 230]);
+  assert.deepEqual(rests([0, 300, 654], 100), [0, 50, 100]);
+  assert.deepEqual(rests([0, 74], 0), [0, 0]);
 });
