@@ -190,7 +190,7 @@ accent yet, so it uses the default one.
 
 ## Rows and the upright phone (owner 2026-12-11)
 
-- Home's hero ends where its first row, whole, rests on the bottom line (on trial; before, the hero filled the screen).
+- Home's hero ends where its first row, whole, rests on the bottom line (kept, owner 2026-12-11; before, the hero filled the screen).
 - Rows show whole cards only, in the grids' slots: three posters or people, two wide cards (`spec/phone.yaml`, `row_fit`).
   This replaces the half card at the screen's edge (gap 4).
 - Menus are for an upright phone: held there where Mobale is installed on Android, and elsewhere a lying phone gets
