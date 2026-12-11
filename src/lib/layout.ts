@@ -9,7 +9,8 @@ export const WIDE = 600;
 /** A grid's or a row's cards: whole ones across the content width, so both outer edges are the page's margins. */
 export function fit(content: number, min: number, least = 1) {
   const count = Math.max(least, Math.floor((content + GAP.M) / (min + GAP.M)));
-  return { count, width: Math.floor((content - (count - 1) * GAP.M) / count) };
+  // Not rounded: rounding down left the row up to count-1 px short of the right margin (owner 2026-12-11).
+  return { count, width: (content - (count - 1) * GAP.M) / count };
 }
 
 export function layout(w: number, h: number, top: number, bottom: number) {

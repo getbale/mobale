@@ -32,7 +32,7 @@ class PhoneResolver(ui_tokens.Resolver):
         """Whole cards across the content width, so a row's two outer edges are the page's margins (owner 2026-12-11)."""
         content = self.names["content_width"]
         count = max(int(least), math.floor((content + gap) / (minimum + gap)))
-        width = self.snap((content - (count - 1) * gap) / count)
+        width = (content - (count - 1) * gap) / count  # not snapped: rounding left the row up to count-1 px short (owner 2026-12-11)
         return dict(minimum_width=minimum, count=count, width=width, pitch=width + gap)
 
 
