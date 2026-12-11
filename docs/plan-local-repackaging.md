@@ -1,6 +1,6 @@
 # Plan: repackaging on the phone
 
-Status: proposed 2026-12-11, waiting for the owner's approval.
+Status: approved by the owner 2026-12-11. Checks done the same day (below); step 1 next.
 
 ## Goal
 
@@ -42,14 +42,23 @@ this step a small FFmpeg build compiled to wasm, with only those decoders, turns
 on the phone, which goes into the same pieces. The picture is never converted: converting video in software on a
 phone is far too slow and drains the battery. It is our own FFmpeg build (LGPL), not Silo's.
 
-## What has to be checked first (before building)
+## Checks (done 2026-12-11)
 
-1. Whether the crackle really comes from the start delay: a test page in Firefox on the Android emulator plays the
-   same file both ways. If it doesn't fix it, step 1 still helps MKV and audio tracks.
-2. Whether Silo's stream links allow a web page from another address to read them (needed to read the file
-   ourselves; the player doesn't need this today). Checked on the demo server only. If not, the public demo can't
-   use this, and it works only when Mobale is served by the owner's own server.
-3. How smooth seeking is: Mobale has to find the nearest key frame and refill the pieces itself.
+Firefox 162 on the Android 14 emulator, test files with a 440 Hz tone; a test page records the sound Firefox
+produces and counts breaks in the wave (it found the 100 breaks a deliberately broken file has; desktop Chrome and
+Firefox play every file clean).
+
+1. **The crackle.** Silo's repackaged stream (fragmented MP4 with converted AAC, made with Silo's own ffmpeg flags):
+   449 breaks in 10 s, about one per sound frame. The same stream without the start-delay marker (edit list): none.
+   A plain MP4: none. **The unchanged Silo stream fed through Media Source: none.** So the bug is Firefox's direct
+   playback of fragmented MP4 with an edit list; anything fed in pieces avoids it.
+2. **Reading the stream from a page.** The demo server allows it: a ranged read of a stream link from
+   mobale.pages.dev, through the relay's redirect, answered 206 with the bytes. The owner's server runs the same Silo,
+   but wasn't probed.
+3. **Seeking.** A prototype (Mediabunny reads an MKV, writes 6-second MP4 pieces, Media Source plays them) on a
+   180 s, 720p H.264/AAC MKV: playing 0.5 s after start; seeks ready in 0.1 to 0.6 s; no sound breaks at the joins
+   between pieces in 26 s of play. Each piece took about 0.14 s to build.
+   Not measured: a real phone's speed, a real network, and large real films.
 
 ## Cost
 
