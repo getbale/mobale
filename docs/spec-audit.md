@@ -209,8 +209,8 @@ accent yet, so it uses the default one.
 
 ## Score boxes (owner 2026-12-11)
 
-- Every score of a source gets the same box, as wide as its widest usual score (Bale's rule: 4.4, 44 or 44%), with the
-  score in the middle; 100% stretches its box. A perfect score shows as "10".
+- Every score of a source gets the same box, as wide as its longest score (Bale's rule: 4.4, 100 or 100%), with the
+  score in the middle. A perfect score shows as "10".
 - The colours stand for the source. Its name shows, as the spec says, only for a source without colours or when both
   scores share theirs (Rotten Tomatoes: RT for critics, RTA for the audience); those boxes fit their text.
 - The line keeps one of everything; a second score shows only if all of it fits. Last resort: the genre is cut short.
