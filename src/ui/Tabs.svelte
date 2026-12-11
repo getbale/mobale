@@ -1,0 +1,21 @@
+<script lang="ts">
+  import type { IconName } from '../lib/icons.ts';
+  import { ui, type Landing } from '../lib/ui.svelte.ts';
+  import Icon from './Icon.svelte';
+
+  const TABS: [Landing, IconName, string][] = [['home', 'house', 'Home'], ['library', 'layers', 'Libraries'], ['foryou', 'sparkles', 'For You'], ['calendar', 'calendar', 'Calendar']];
+</script>
+
+<nav>
+  {#each TABS as [name, icon, label] (name)}
+    <button class:on={ui.page?.route.name === name} onclick={() => ui.tab(name)}><Icon name={icon} />{label}</button>
+  {/each}
+</nav>
+
+<style>
+  nav { position: absolute; z-index: 6; inset: auto 0 0; background: var(--bg); display: flex; padding-bottom: var(--bottom); }
+  nav::before { content: ''; position: absolute; inset: auto 0 100%; height: 26px; background: linear-gradient(var(--bg0), var(--bg)); pointer-events: none; }
+  button { position: relative; flex: 1; height: 54px; padding-top: 8px; display: flex; flex-direction: column; align-items: center; color: #fff9; font: 500 11px/17px 'Inter Variable'; transition: color 0.12s; white-space: nowrap; }
+  .on, button:active { color: #fff; }
+  .on::before { content: ''; position: absolute; top: 0; width: 34px; height: 2px; border-radius: 2px; background: var(--acc); }
+</style>

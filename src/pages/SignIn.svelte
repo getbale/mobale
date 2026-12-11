@@ -1,0 +1,77 @@
+<script lang="ts">
+  import { address, connect, explain, FIXED_SERVER, offline, signIn, store, type ServerInfo } from '../lib/api.svelte.ts';
+  import Icon from '../ui/Icon.svelte';
+
+  let server = $state('');
+  let username = $state('');
+  let password = $state('');
+  let shown = $state(false);
+  let busy = $state(false);
+  let error = $state('');
+  let info = $state<ServerInfo | null>(null);
+  const host = $derived(info?.base ? new URL(info.base).host : '');
+
+  async function attempt(work: () => Promise<unknown>) {
+    if (busy) return;
+    busy = true;
+    error = '';
+    try { await work(); } catch (e) {
+      error = e instanceof TypeError ? 'That doesn’t look like an address.' : explain(e);
+      if (offline(e) && !info) error += ' Check the address. The server also needs Silo from December 2026 or later.';
+    } finally { busy = false; }
+  }
+  const find = () => attempt(async () => { info = await connect(FIXED_SERVER ? '' : address(server)); });
+  const enter = () => attempt(() => signIn(info!.base, { username: username.trim(), password }));
+  const submit = (e: Event) => { e.preventDefault(); info ? enter() : find(); };
+  if (FIXED_SERVER) find();
+</script>
+
+<div class="signin">
+  <header class="top clear"><div class="word">MOBALE</div></header>
+  <form onsubmit={submit}>
+    {#if store.notice}<p class="note"><Icon name="info" />{store.notice}</p>{/if}
+    {#if !info}
+      <h1>Connect to your server</h1>
+      <p>{FIXED_SERVER ? (busy ? 'Connecting…' : 'The server isn’t answering.') : 'Type the address you use for Silo.'}</p>
+      {#if !FIXED_SERVER}
+        <label><Icon name="search" /><input bind:value={server} placeholder="Server address" inputmode="url" autocapitalize="off" autocomplete="url" spellcheck="false" /></label>
+      {/if}
+      {#if error}<p class="bad" role="alert">{error}</p>{/if}
+      <button class="btn primary" disabled={busy || (!FIXED_SERVER && !server.trim())}>{FIXED_SERVER ? 'Try again' : 'Connect'}</button>
+    {:else}
+      <h1>{host ? `Sign in to ${host}` : 'Sign in'}</h1>
+      {#if info.password}
+        <p>Enter your username and password.</p>
+        <label><Icon name="user" /><input bind:value={username} placeholder="Username" autocapitalize="off" autocomplete="username" spellcheck="false" /></label>
+        <label>
+          <Icon name="lock" /><input bind:value={password} type={shown ? 'text' : 'password'} placeholder="Password" autocomplete="current-password" />
+          <button type="button" class="eye" aria-label={shown ? 'Hide password' : 'Show password'} onclick={() => (shown = !shown)}><Icon name={shown ? 'eye-off' : 'eye'} /></button>
+        </label>
+      {:else}
+        <p>This server doesn’t use passwords, so Mobale can’t sign in to it yet.</p>
+      {/if}
+      {#if error}<p class="bad" role="alert">{error}</p>{/if}
+      {#if info.password}<button class="btn primary" disabled={busy || !username.trim() || !password}>Sign in</button>{/if}
+      {#if info.demo}<button class="btn" type="button" disabled={busy} onclick={() => attempt(() => signIn(info!.base, 'demo'))}>Try the demo</button>{/if}
+      {#if !FIXED_SERVER}<button class="btn" type="button" onclick={() => { info = null; error = ''; }}>Change server</button>{/if}
+    {/if}
+  </form>
+</div>
+
+<style>
+  .signin { position: absolute; inset: 0; overflow: auto; display: grid; background: radial-gradient(120% 90% at 30% 10%, color-mix(in srgb, color-mix(in srgb, var(--acc) 30%, #000) 40%, transparent), transparent 70%); }
+  form { margin: auto 0; padding: var(--content-top) var(--G) calc(var(--bottom) + 26px); display: flex; flex-direction: column; gap: 8px; max-width: 460px; width: 100%; justify-self: center; }
+  h1 { text-wrap: balance; overflow-wrap: anywhere; }
+  p { color: var(--t2); margin-bottom: 18px; }
+  .bad { color: var(--bad); margin: 0; }
+  .note { display: flex; gap: 8px; align-items: center; }
+  label { height: 44px; border-radius: 22px; background: var(--rest); display: flex; align-items: center; gap: 8px; padding: 0 17px; color: var(--t4); transition: background 0.12s; }
+  label:focus-within { background: #fff; color: #6b6f77; }
+  /* Under 16 px, phones zoom the page when a field is tapped. */
+  input { flex: 1; height: 100%; font: 400 16px 'Inter Variable', sans-serif; background: none; border: 0; color: #fff; user-select: text; -webkit-user-select: text; }
+  label:focus-within input { color: #111; }
+  input:focus-visible { outline: none; }
+  input::placeholder { color: var(--t4); }
+  .eye { width: 44px; height: 44px; margin-right: -17px; display: grid; place-items: center; }
+  .btn.primary { margin-top: 18px; }
+</style>

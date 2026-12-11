@@ -1,0 +1,51 @@
+import type { Detail, Item, Rating, Version } from './types.ts';
+
+export const VIDEO = ['movie', 'series', 'season', 'episode'];
+export const minutes = (m?: number) => (!m ? '' : m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
+export const code = (s?: number, e?: number) => (s === undefined || e === undefined ? '' : `S${s}:E${e}`);
+
+export function progress(i: { position_seconds?: number; duration_seconds?: number } | undefined) {
+  const { position_seconds: p = 0, duration_seconds: d = 0 } = i ?? {};
+  if (!p || !d || p >= d) return null;
+  const m = Math.max(1, Math.round((d - p) / 60));
+  return { percent: (p / d) * 100, left: m < 60 ? `${m}m left` : m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m left` : `${m / 60}h left` };
+}
+
+export function facts(i: Item, narrow: boolean) {
+  return [
+    i.year ? `${i.year}` : '',
+    i.type === 'series' ? (i.season_count ? `${i.season_count} ${i.season_count === 1 ? 'Season' : 'Seasons'}` : '') : minutes(i.runtime),
+    i.type === 'episode' ? code(i.season_number, i.episode_number) : '',
+    i.content_rating ?? '',
+    narrow ? '' : (i.genres?.[0] ?? ''),
+  ].filter(Boolean);
+}
+/** At most two scores: the server's list, or its raw scores when it sent no list. */
+export function scores(i: Item): Rating[] {
+  if (i.ratings) return i.ratings.slice(0, 2);
+  const raw: Rating[] = [];
+  if (i.rating_imdb) raw.push({ source: 'imdb', display: i.rating_imdb.toFixed(1) });
+  if (i.rating_tmdb) raw.push({ source: 'tmdb', display: i.rating_tmdb.toFixed(1) });
+  return raw;
+}
+const language = (c: string) => {
+  try { return new Intl.DisplayNames(undefined, { type: 'language' }).of(c) ?? c; } catch { return c; }
+};
+const quality = (r?: string) => (r === '2160p' || r === '4320p' ? '4K' : r === '1080p' || r === '720p' ? 'HD' : '');
+export const badge = (r?: string) => (r === '2160p' ? '4K' : (r ?? '').toUpperCase());
+
+function audio(v?: Version) {
+  const t = v?.audio_tracks?.[v.effective_audio_track_index ?? 0];
+  if (!t) return '';
+  return [t.language && t.language !== 'und' ? language(t.language) : '', t.layout ?? ''].filter(Boolean).join(' ').replace(/\bstereo\b/i, 'Stereo');
+}
+export function details(d: Detail) {
+  const v = d.versions?.[0];
+  const credit = d.crew?.find((c) => c.job === 'Director')?.name ?? d.cast?.[0]?.name ?? '';
+  return [credit, audio(v), quality(v?.resolution)].filter(Boolean).join(' · ');
+}
+export function fileLine(v: Version) {
+  const t = v.audio_tracks?.[v.effective_audio_track_index ?? 0];
+  const size = v.file_size ? (v.file_size >= 1e9 ? `${(v.file_size / 1e9).toFixed(1)} GB` : `${Math.round(v.file_size / 1e6)} MB`) : '';
+  return [badge(v.resolution), v.hdr ? 'HDR' : '', v.codec_video?.toUpperCase(), [t?.codec?.toUpperCase(), t?.layout].filter(Boolean).join(' '), v.container?.toUpperCase(), size].filter(Boolean).join(' · ');
+}

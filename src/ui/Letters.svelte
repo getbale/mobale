@@ -1,0 +1,33 @@
+<script lang="ts">
+  let { letters, onpick, onclose }: { letters: { letter: string; position: number }[]; onpick: (position: number) => void; onclose: () => void } = $props();
+  let box: HTMLDivElement;
+  let at = $state(0);
+  let down = false;
+
+  function follow(e: PointerEvent) {
+    const r = box.getBoundingClientRect();
+    at = Math.max(0, Math.min(letters.length - 1, Math.floor(((e.clientY - r.top) / r.height) * letters.length)));
+  }
+  function start(e: PointerEvent) {
+    if (e.clientX < box.getBoundingClientRect().left - 20) return onclose();
+    down = true;
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    follow(e);
+  }
+</script>
+
+<div class="veil" role="presentation" onpointerdown={start} onpointermove={(e) => down && follow(e)} onpointercancel={onclose}
+  onpointerup={() => { const l = letters[at]; if (down && l) onpick(l.position); }}>
+  <div class="column" bind:this={box} style:max-height="{letters.length * 34}px">
+    {#each letters as l, k (l.letter)}<b class="d{Math.abs(k - at)}">{l.letter}</b>{/each}
+  </div>
+</div>
+
+<style>
+  .veil { position: absolute; z-index: 7; inset: 0; background: linear-gradient(to right, transparent 30%, #000d 84%); animation: in 0.15s; touch-action: none; }
+  .column { position: absolute; right: 16px; top: calc(var(--content-top) + 100px); bottom: calc(var(--tabs) + 16px); width: 44px; display: flex; flex-direction: column; text-align: center; }
+  b { flex: 1; display: grid; place-items: center; font-weight: 400; font-size: 13px; line-height: 1; color: var(--t4); transition: font-size 0.1s; }
+  .d2 { color: var(--t2); }
+  .d1 { font-size: 17px; color: #fff; }
+  .d0 { flex: 0 0 30px; font-size: 26px; font-weight: 700; background: #fff; color: #111; border-radius: 15px; }
+</style>

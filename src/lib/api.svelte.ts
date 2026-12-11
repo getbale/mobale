@@ -1,0 +1,142 @@
+declare const __FIXED_SERVER__: boolean;
+/** True when this copy of Mobale passes /api on to one server, so no address is asked for. */
+export const FIXED_SERVER = __FIXED_SERVER__;
+
+interface Session {
+  base: string; access: string; refresh: string; expires: number; user: string;
+  profile?: { id: string; name: string; token?: string };
+}
+const KEY = 'mobale.session';
+
+function read(): Session | null {
+  try { return JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { return null; }
+}
+class Store { session = $state<Session | null>(read()); notice = $state('') }
+export const store = new Store();
+
+function save(session: Session | null) {
+  store.session = session;
+  try {
+    if (session) localStorage.setItem(KEY, JSON.stringify(session));
+    else localStorage.removeItem(KEY);
+  } catch { /* private browsing: signed in until the page closes */ }
+}
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string, public kind = '') { super(message); }
+}
+export const offline = (e: unknown) => e instanceof ApiError && e.status === 0;
+/** What to tell someone about a failure. */
+export const explain = (e: unknown) =>
+  offline(e) ? 'Can’t reach the server.' : e instanceof ApiError ? e.message : 'Something went wrong.';
+
+function deviceId() {
+  try {
+    let id = localStorage.getItem('mobale.device');
+    if (!id) {
+      id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem('mobale.device', id);
+    }
+    return id;
+  } catch { return 'mobale'; }
+}
+
+interface Options { method?: string; body?: unknown; signal?: AbortSignal }
+
+async function send<T>(base: string, path: string, o: Options, headers: Record<string, string> = {}): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch(`${base}/api/v2${path}`, {
+      method: o.method ?? 'GET', signal: o.signal, credentials: 'omit',
+      headers: { ...headers, ...(o.body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      body: o.body === undefined ? undefined : JSON.stringify(o.body),
+    });
+  } catch (e) {
+    if (o.signal?.aborted) throw e;
+    throw new ApiError(0, 'Can’t reach the server.');
+  }
+  const text = await r.text();
+  let json: any = null;
+  try { json = text ? JSON.parse(text) : null; } catch { /* not a Silo answer */ }
+  if (!r.ok) throw new ApiError(r.status, json?.detail ?? `The server answered ${r.status}.`, `${json?.type ?? ''}`.split('/').pop());
+  if (text && json === null) throw new ApiError(r.status, 'That address isn’t a Silo server.');
+  return json;
+}
+
+// ---- signing in
+const device = () => ({
+  'X-Silo-Device-Id': deviceId(), 'X-Silo-Device-Name': 'Mobale', 'X-Silo-Device-Platform': 'web',
+});
+
+/** "silo.example/…" → "https://silo.example" */
+export function address(text: string) {
+  const t = text.trim();
+  return new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`).origin;
+}
+export interface ServerInfo { base: string; demo: boolean; password: boolean }
+export async function connect(base: string): Promise<ServerInfo> {
+  const providers = await send<{ password_login: boolean }>(base, '/auth/providers', {});
+  const demo = await send<{ state: string }>(base, '/auth/demo/capability', {}).catch(() => null);
+  return { base, password: providers.password_login, demo: demo?.state === 'available' };
+}
+interface Tokens { access_token: string; refresh_token: string; expires_in: number; user: { username: string } }
+export async function signIn(base: string, login: { username: string; password: string } | 'demo') {
+  const t = await send<Tokens>(base, login === 'demo' ? '/auth/demo' : '/auth/login',
+    { method: 'POST', body: login === 'demo' ? {} : login }, device());
+  store.notice = '';
+  save({ base, access: t.access_token, refresh: t.refresh_token, expires: Date.now() + t.expires_in * 1000, user: t.user.username });
+}
+export async function signOut() {
+  const s = store.session;
+  save(null);
+  if (s) await send(s.base, '/auth/logout', { method: 'POST', body: {} }, { Authorization: `Bearer ${s.access}` }).catch(() => {});
+}
+export function chooseProfile(profile: Session['profile']) {
+  if (store.session) save({ ...store.session, profile });
+}
+
+// ---- signed-in calls
+let refreshing: Promise<void> | null = null;
+function refresh() {
+  return (refreshing ??= (async () => {
+    const mine = store.session!;
+    // Another tab may have refreshed already; its answer replaced our refresh token.
+    const saved = read();
+    if (saved && saved.base === mine.base && saved.user === mine.user && saved.refresh !== mine.refresh) { store.session = saved; return; }
+    try {
+      const t = await send<Tokens>(mine.base, '/auth/refresh', { method: 'POST', body: { refresh_token: mine.refresh } });
+      if (store.session?.refresh !== mine.refresh) return;
+      save({ ...store.session, access: t.access_token, refresh: t.refresh_token, expires: Date.now() + t.expires_in * 1000 });
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 400 || e.status === 401)) {
+        save(null);
+        store.notice = 'You’ve been signed out. Sign in again.';
+      }
+      throw e;
+    }
+  })().finally(() => { refreshing = null; }));
+}
+
+export async function api<T = any>(path: string, o: Options = {}): Promise<T> {
+  if (!store.session) throw new ApiError(401, 'Signed out.');
+  if (store.session.expires < Date.now() + 30_000) await refresh();
+  const call = () => {
+    const s = store.session;
+    if (!s) throw new ApiError(401, 'Signed out.');
+    const h: Record<string, string> = { Authorization: `Bearer ${s.access}`, 'X-Silo-Client-Family': 'mobile', 'X-Silo-Device-Id': deviceId() };
+    if (s.profile) h['X-Profile-Id'] = s.profile.id;
+    if (s.profile?.token) h['X-Profile-Token'] = s.profile.token;
+    return send<T>(s.base, path, o, h);
+  };
+  try {
+    return await call();
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) { await refresh(); return call(); }
+    if (e instanceof ApiError && e.kind === 'profile_verification_required') chooseProfile(undefined);
+    throw e;
+  }
+}
+/** Artwork links are signed; the server's own start with "/". */
+export const art = (url?: string) => (url?.startsWith('/') ? (store.session?.base ?? '') + url : url);
+export const query = (o: Record<string, string | number | undefined>) =>
+  new URLSearchParams(Object.entries(o).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, `${v}`])).toString();

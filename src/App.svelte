@@ -1,0 +1,52 @@
+<script lang="ts">
+  import { store } from './lib/api.svelte.ts';
+  import { marks, ui } from './lib/ui.svelte.ts';
+  import Home from './pages/Home.svelte';
+  import Library from './pages/Library.svelte';
+  import Profiles from './pages/Profiles.svelte';
+  import Section from './pages/Section.svelte';
+  import SignIn from './pages/SignIn.svelte';
+  import Soon from './pages/Soon.svelte';
+  import Title from './pages/Title.svelte';
+  import Sheet from './ui/Sheet.svelte';
+  import Tabs from './ui/Tabs.svelte';
+
+  ui.start();
+  const who = $derived(store.session?.profile ? `${store.session.base} ${store.session.user} ${store.session.profile.id}` : '');
+  let was: string | undefined;
+  // Another person's pages must not stay behind.
+  $effect.pre(() => {
+    const before = was;
+    was = who;
+    if (before === undefined || who === before) return;
+    marks.clear();
+    ui.reset();
+  });
+</script>
+
+{#if !store.session}
+  <SignIn />
+{:else if !store.session.profile}
+  <Profiles />
+{:else}
+  {#key who}
+    {#each ui.pages as page (page.key)}
+      {@const active = page.key === ui.current}
+      <div class="page" class:off={!active} inert={!active || !!ui.sheet}>
+        {#if page.route.name === 'home'}<Home {active} />
+        {:else if page.route.name === 'library'}<Library {active} />
+        {:else if page.route.name === 'title'}<Title route={page.route} {active} />
+        {:else if page.route.name === 'section'}<Section route={page.route} />
+        {:else}<Soon name={page.route.name} />{/if}
+      </div>
+    {/each}
+    {#if ui.page?.landing}<Tabs />{/if}
+  {/key}
+{/if}
+<Sheet />
+<div class="toast" class:on={ui.toast} role="status">{ui.toast}</div>
+
+<style>
+  .toast { position: absolute; z-index: 25; left: 50%; bottom: calc(80px + var(--bottom)); translate: -50% 0; background: #fff; color: #111; padding: 10px 18px; border-radius: 20px; font-weight: 600; opacity: 0; transition: opacity 0.15s; pointer-events: none; max-width: 90%; text-align: center; width: max-content; }
+  .toast.on { opacity: 1; }
+</style>
