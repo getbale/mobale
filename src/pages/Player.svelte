@@ -304,16 +304,18 @@
   }
   // Held upright while the picture is sideways, or upright on a phone that can't be turned for them: say so for a while.
   let held = $state<Way | null>(null);
-  let reminders = $state(saved('reminders', 'On'));
+  let turning = $state(saved('turning', 'On')); // off: the picture stays as it is and nothing is said
   let nudge = $state(false);
   let asked = $state(0);
   let answered = 0;
   const coarse = matchMedia('(pointer: coarse)').matches;
+  const canTurn = coarse && 'lock' in (screen.orientation ?? {});
+  const turnName = canTurn ? 'Auto-rotate' : 'Turn reminder';
   const wrong = $derived(coarse && Math.min(w, h) < 600 && (tall ? way === 'landscape' && !loading : held === 'portrait'));
   $effect(() => {
     const now = asked !== answered; // by the Turn button
     answered = asked;
-    if (!wrong || (!now && reminders === 'Off')) return;
+    if (!wrong || (!now && turning === 'Off')) return;
     let timer = window.setTimeout(() => {
       nudge = !document.pictureInPictureElement;
       timer = window.setTimeout(() => { nudge = false; }, 4000);
@@ -323,7 +325,7 @@
   /** The phone was turned: the picture turns with it, even with auto-rotate off. Until then Turn's choice stands. */
   function turned(to: Way, first: boolean) {
     held = to;
-    if (first) return;
+    if (first || turning === 'Off') return;
     way = to;
     if (!document.hidden && !document.pictureInPictureElement) void turnTo(to);
   }
@@ -404,12 +406,12 @@
       speed: one('Speed', [0.75, 1, 1.25, 1.5, 2].map((x) => [x === 1 ? 'Normal' : `${x}×`, x === speed, () => { speed = video.playbackRate = x; }])),
       size: one('Subtitle size', ['Small', 'Normal', 'Large'].map((x) => [x, x === size, () => { size = x; keep('subsize', x); }])),
       sleep: one('Sleep timer', [0, 15, 30, 60].map((m) => [m ? `${m} minutes` : 'Off', m === 0 && !sleepAt, () => { sleepAt = m ? Date.now() + m * 60_000 : 0; }])),
-      reminders: one('Turn reminder', ['On', 'Off'].map((x) => [x, x === reminders, () => { reminders = x; keep('reminders', x); }])),
+      turning: one(turnName, ['On', 'Off'].map((x) => [x, x === turning, () => { turning = x; keep('turning', x); }])),
       intros: one('Skip intros', ['Ask', 'Always'].map((x) => [x, x === intros, () => { intros = x; keep('intros', x); }])),
     };
     panel = { title: 'Playback', groups: [
       { title: 'Picture', rows: [{ label: 'Picture size', value: fill ? 'Fill' : 'Fit', run: () => { fill = !fill; } }, { label: 'Speed', value: speed === 1 ? 'Normal' : `${speed}×`, run: pages.speed, stay: true },
-        ...(coarse ? [{ label: 'Turn reminder', value: reminders, run: pages.reminders, stay: true }] : [])] },
+        ...(coarse ? [{ label: turnName, value: turning, run: pages.turning, stay: true }] : [])] },
       { title: 'Subtitles', rows: [{ label: 'Size', value: size, run: pages.size, stay: true }, { label: 'Timing', value: `${delay.toFixed(1)} s`, run: timing, stay: true }] },
       { title: 'This session', rows: [
         { label: 'Sleep timer', value: sleepAt ? `${Math.ceil((sleepAt - Date.now()) / 60_000)} min left` : 'Off', run: pages.sleep, stay: true },
@@ -515,7 +517,7 @@
     ui.inPlayer = () => { if (!panel) return false; panel = null; return true; };
     void open(first.id, !!first.fromStart);
     const timer = setInterval(beat, 100);
-    const still = coarse && 'lock' in (screen.orientation ?? {}) ? follow(turned) : null;
+    const still = canTurn ? follow(turned) : null;
     return () => { clearInterval(timer); still?.(); };
   });
   onDestroy(() => {

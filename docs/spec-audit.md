@@ -161,4 +161,4 @@ Owner 2026-12-10: phase 1 shows the Play button, though nothing plays yet.
   may be off. The Turn button's choice stands until the phone is turned again.
 - "Turn your phone sideways" shows for 4 s when the picture is sideways but the phone is held upright (drawn upright
   for that hold), and on iPhones, where a page can't turn the screen, when a video starts upright. Playback menu >
-  Turn reminder switches it off (owner 2026-12-11).
+  Auto-rotate (on iPhones: Turn reminder) switches off both this and the turning (owner 2026-12-11).
