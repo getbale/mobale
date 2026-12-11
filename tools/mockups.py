@@ -555,7 +555,46 @@ def person(bare=False, **kw):
     return f
 
 
+def foryou(show="rec", empty=False, scrolled=False, **kw):
+    f = Phone(**kw)
+    f.glow = True
+    t, grid = f.t, f.t["slots"]["poster"]
+    top = f.p["content_top"]
+    pills_y = top + f.x["page_title"]["line"] + f.M
+    body_y = pills_y + t["tab_height"] + f.G
+    dim = f.c["text"]["quaternary"]
+    if empty:
+        head, hint = ("Your watchlist is empty", "Titles you add to it will be here.")
+        f.a(f.L, f.H / 2 - 20, f.cw, None, "text-align:center;", f"<div style='{f.font('heading', 600)}'>{head}</div><div style='{f.font('body')}color:{dim};margin-top:{f.S}px'>{hint}</div>")
+    else:
+        mark = len(f.o)
+        y = body_y - (190 if scrolled else 0)
+        if show == "rec":
+            y = f.row(y, "poster", "Top Picks", [3, 8, 13], badges=True)
+            y = f.row(y, "poster", "Because You Watched Winter Ferry", [9, 14, 4], badges=True)
+            y = f.row(y, "poster", "Highly Rated in Your Library", [1, 6, 11], badges=True)
+        else:
+            ks = [7, 3, 12, 0, 15, 9, 5, 10] if show == "watch" else [2, 11, 6, 14, 4]
+            f.a(f.L, y, f.cw, f.x["heading"]["line"], f"display:flex;justify-content:space-between;align-items:center;{f.font('body')}color:{f.c['text']['tertiary']};",
+                f"<span>{len(ks)} titles</span><span style='display:flex;align-items:center;gap:4px;color:#fff'>Date added{icon('chevron-down', 13)}</span>")
+            y += f.x["heading"]["line"] + f.M
+            pitch = f.p["grid_art"] + f.S + f.x["body"]["line"] + f.p["grid_row_gap"]
+            for i, k in enumerate(ks):
+                r, col = divmod(i, grid["count"])
+                f.card(grid["left_positions"][col], y + r * pitch, grid["width"], f.p["grid_art"], "poster", k, TITLES[k], badge=["4K", "1080P", "1080P"][i % 3])
+        inner = "".join(f.o[mark:])
+        del f.o[mark:]
+        m = f"linear-gradient(transparent {body_y - f.M}px,#000 {body_y}px)"
+        f.o.append(f"<div style='position:absolute;inset:0;-webkit-mask-image:{m};mask-image:{m}'>{inner}</div>")
+    f.header()
+    f.a(f.L, top, f.cw, None, f.font("page_title", 700), "For You")
+    f.pills(pills_y, [f.pill("Recommended", sel=show == "rec"), f.pill("Watchlist", sel=show == "watch"), f.pill("Favorites", sel=show == "fav")])
+    f.tabs(2)
+    return f
+
+
 SHEETS = {
+    "foryou": lambda: [foryou().out("1 Recommended"), foryou("watch").out("2 Watchlist"), foryou("fav").out("3 Favorites"), foryou("watch", empty=True).out("4 Nothing saved yet")],
     "person": lambda: [person().out("A person"), person(bare=True).out("No photo, no biography")],
     "search": lambda: [search().out("1 Just opened"), search("results").out("2 Results"), search("scrolled").out("3 Scrolled"), search("none").out("4 Nothing found")],
     "home": lambda: [home().out("A (recommended)"), home(hero=True).out("B: with Bale's hero"), home(top=True).out("C: menu at the top")],
