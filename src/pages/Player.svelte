@@ -116,9 +116,15 @@
   }
 
   // ---- the stream
-  /** What the phone's own controls say. Firefox for Android drops its hold of the screen whenever this changes, so a video
-   * loaded anew (a seek, another sound) counts as playing until it does. */
-  const tell = (state: MediaSessionPlaybackState) => { if (navigator.mediaSession) navigator.mediaSession.playbackState = state; };
+  /** What the phone's own controls say. Firefox for Android turns the screen sideways whenever this changes (main.ts), so a
+   * picture turned upright counts as playing while it is looked at. So does a video loaded anew (a seek, another sound). */
+  let said: MediaSessionPlaybackState = 'none';
+  const firefox = /firefox/i.test(navigator.userAgent) && /android/i.test(navigator.userAgent);
+  function tell(to: MediaSessionPlaybackState) {
+    said = to;
+    const still = firefox && to === 'paused' && way === 'portrait' && !!document.fullscreenElement && !document.hidden;
+    if (navigator.mediaSession) navigator.mediaSession.playbackState = still ? 'playing' : to;
+  }
   function detach() {
     hls?.destroy();
     hls = null;
@@ -358,7 +364,7 @@
     if (quiet) { quiet = false; return; }
     // The phone's Back, which leaves full screen first.
     if (!panel) return leave();
-    panel = null;
+    back();
     show(true);
     stay();
   }
@@ -366,7 +372,13 @@
   // ---- panels
   interface Option { label: string; on?: boolean; value?: string; run: () => void; stay?: boolean }
   interface Group { title?: string; rows: Option[] }
-  let panel = $state.raw<{ title: string; groups: Group[] } | null>(null);
+  let panel = $state.raw<{ title: string; groups: Group[]; from?: () => void } | null>(null);
+  /** Back: to the menu this one was opened from, or out. */
+  function back() {
+    const from = panel?.from;
+    panel = null;
+    if (from) from(); else show(true);
+  }
   const named = (s: Subtitle) => s.label || (s.language && s.language !== 'und' ? language(s.language) : `Subtitles ${s.combined_index + 1}`);
   const audioNow = () => viewing?.plan.selected_tracks.audio?.index ?? 0;
   let audioTick = $state(0);
@@ -397,10 +409,10 @@
       void change('quality_change', wanted ?? t);
     } })) }] };
   }
-  const one = (title: string, list: [string, boolean, () => void][]) => () => { panel = { title, groups: [{ rows: list.map(([label, isOn, run]) => ({ label, on: isOn, run })) }] }; };
+  const one = (title: string, list: [string, boolean, () => void][]) => () => { panel = { title, from: more, groups: [{ rows: list.map(([label, isOn, run]) => ({ label, on: isOn, run })) }] }; };
   function timing() {
     const by = (n: number) => () => { delay = Math.round((delay + n) * 10) / 10; timing(); };
-    panel = { title: `Subtitle timing · ${delay.toFixed(1)} s`, groups: [{ rows: [
+    panel = { title: `Subtitle timing · ${delay.toFixed(1)} s`, from: more, groups: [{ rows: [
       { label: 'Earlier', value: '−0.1 s', run: by(-0.1), stay: true }, { label: 'Later', value: '+0.1 s', run: by(0.1), stay: true }, { label: 'Reset', run: () => { delay = 0; } },
     ] }] };
   }
@@ -410,7 +422,7 @@
     if (!p) return;
     const r = p.effective_recipe;
     const nothing = () => {};
-    panel = { title: 'Playback info', groups: [{ rows: [
+    panel = { title: 'Playback info', from: more, groups: [{ rows: [
       { label: HOW[p.delivery] ?? p.delivery, run: nothing, stay: true },
       { label: 'Picture', value: [r.height ? `${r.height}p` : '', r.video_codec?.toUpperCase(), r.dynamic_range && r.dynamic_range !== 'sdr' ? r.dynamic_range.toUpperCase() : ''].filter(Boolean).join(' '), run: nothing, stay: true },
       { label: 'Sound', value: [r.audio_codec?.toUpperCase(), r.audio_layout].filter(Boolean).join(' '), run: nothing, stay: true },
@@ -534,19 +546,19 @@
     if (!m || !what) return;
     m.metadata = new MediaMetadata({ title: what.title, artist: eyebrow || 'Mobale', artwork: bg ? [{ src: bg }] : [] });
     const acts: [MediaSessionAction, MediaSessionActionHandler][] = [
-      ['play', () => go()], ['pause', () => video.pause()], ['seekbackward', () => skip(false)], ['seekforward', () => skip(true)],
+      ['play', () => go()], ['pause', () => toggle()], ['seekbackward', () => skip(false)], ['seekforward', () => skip(true)],
       ['seekto', (d) => seek(d.seekTime ?? t)],
     ];
     for (const [a, f] of acts) try { m.setActionHandler(a, f); } catch { /* not on this phone */ }
   }
   function keys(e: KeyboardEvent) {
-    if (e.key === 'Escape') { if (panel) panel = null; else if (!document.fullscreenElement) leave(); }
+    if (e.key === 'Escape') { if (panel) back(); else if (!document.fullscreenElement) leave(); }
     else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); toggle(); show(true); }
     else if (e.target === document.body && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) barKey(e);
   }
 
   onMount(() => {
-    ui.inPlayer = () => { if (!panel) return false; panel = null; return true; };
+    ui.inPlayer = () => { if (!panel) return false; back(); return true; };
     void open(first.id, !!first.fromStart);
     const timer = setInterval(beat, 100);
     const still = canTurn ? follow(turned) : null;
@@ -576,7 +588,7 @@
 </script>
 
 <svelte:window bind:innerWidth={w} bind:innerHeight={h} onkeydown={keys} onpagehide={() => { viewing?.stop(t); }} onorientationchange={stay} />
-<svelte:document onfullscreenchange={onfullscreen} onvisibilitychange={() => { if (document.hidden) report(); }} />
+<svelte:document onfullscreenchange={onfullscreen} onvisibilitychange={() => { if (document.hidden) report(); if (said === 'paused') tell(said); }} />
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <main onpointerupcapture={touched} class="player" class:tall class:up class:fill class:scrub={scrub !== null} aria-label={what?.title ?? first.title}>
@@ -660,13 +672,16 @@
   {#if panel}
     <div class="over" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) { panel = null; show(true); } }}>
       <div class="side" role="dialog" aria-label={panel.title}>
-        <div class="name-row"><h2>{panel.title}</h2><button class="x" aria-label="Close" onclick={() => { panel = null; show(true); }}><Icon name="x" /></button></div>
+        <h2 class="one">{panel.title}</h2>
+        {#key panel.title.split(' · ')[0]}<div class="list">
         {#each panel.groups as g, n (n)}
           {#if g.title}<h3>{g.title}</h3>{/if}
           {#each g.rows as o, k (k)}
             <button onclick={() => choose(o)}>{#if o.on}<Icon name="check" />{:else if o.on === false}<em></em>{/if}<span class="one">{o.label}</span>{#if o.value}<b>{o.value}</b>{/if}</button>
           {/each}
         {/each}
+        </div>{/key}
+        <div class="foot"><button class="btn" onclick={back}><Icon name="back" /> Back</button></div>
       </div>
     </div>
   {/if}
@@ -747,17 +762,18 @@
   .start p { color: var(--t2); margin-bottom: 17px; }
   .ln { position: relative; height: 4px; border-radius: 2px; background: #fff3; overflow: hidden; }
   .over { inset: 0; z-index: 3; background: #0006; display: flex; animation: in 0.12s; }
-  .side { background: var(--panel); overflow: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; }
+  .side { display: flex; flex-direction: column; background: var(--panel); overflow: hidden; }
+  .list { flex: 1; min-height: 0; overflow: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; }
+  .foot { padding: 8px 17px var(--b); }
+  .foot .btn { width: 100%; }
   .tall .over { align-items: flex-end; }
-  .tall .side { width: 100%; max-height: 75%; border-radius: 17px 17px 0 0; padding: 17px 0 calc(17px + var(--b)); }
+  .tall .side { width: 100%; max-height: 75%; border-radius: 17px 17px 0 0; }
   .player:not(.tall) .over { justify-content: flex-end; }
-  .player:not(.tall) .side { width: min(340px, 60%); height: 100%; border-radius: 17px 0 0 17px; padding: 17px var(--x) calc(17px + var(--b)) 0; }
-  .side .name-row { display: flex; align-items: center; padding: 0 0 8px 17px; margin-top: -11px; }
-  .side h2 { flex: 1; }
-  .side .x { width: 51px; flex: none; justify-content: center; padding: 0; }
+  .player:not(.tall) .side { width: min(340px, 60%); height: 100%; border-radius: 17px 0 0 17px; padding-right: env(safe-area-inset-right); }
+  .side h2 { flex: none; padding: 17px 17px 8px; }
   .side h3 { font: 400 11px/17px 'Inter Variable', sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: var(--t4); padding: 17px 17px 0; }
-  .side button { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 17px; padding: 0 17px; }
-  .side button:active { background: #ffffff0f; }
+  .list button { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 17px; padding: 0 17px; }
+  .list button:active { background: #ffffff0f; }
   .side b { margin-left: auto; flex: none; font-weight: 400; color: var(--t4); }
   .side em { flex: none; width: 17px; }
 </style>

@@ -9,4 +9,11 @@ import App from './App.svelte';
 if (/firefox/i.test(navigator.userAgent) && /android/i.test(navigator.userAgent) && Math.min(screen.width, screen.height) < 600)
   document.querySelector<HTMLLinkElement>('link[rel=manifest]')!.href = '/manifest-phone.webmanifest';
 
+// Firefox for Android turns a full screen page by its first video's shape, read as full screen starts, before ours has
+// one (then it goes back to how the phone is held on every play and pause). So the first video is a wide, hidden one.
+if (/firefox/i.test(navigator.userAgent) && /android/i.test(navigator.userAgent)) {
+  const wide = Object.assign(document.createElement('video'), { src: '/wide.webm', muted: true, preload: 'auto', hidden: true });
+  document.body.prepend(wide);
+}
+
 mount(App, { target: document.getElementById('app')! });

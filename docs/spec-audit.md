@@ -149,9 +149,12 @@ Owner 2026-12-10: phase 1 shows the Play button, though nothing plays yet.
   of the audio (silo-server issue 2441). To be undone once Silo or Firefox fixes it.
 - Subtitle links, unlike stream links, carry no pass: they are fetched with the `Authorization` header (protocol v3 §4.2).
 - Seek previews' links are signed, so they are used exactly as given.
-- Firefox for Android lets go of the sideways screen whenever the media session's state changes
-  (`MediaSessionFullscreenFeature`). The player says "playing" through a reload, and asks for the screen again if it
-  turns all the same.
+- Firefox for Android turns a full screen page itself whenever play or pause changes (`MediaSessionFullscreenFeature`),
+  from the page's second video on: by its first video's shape as full screen starts, or the way the phone is held when
+  that isn't known yet. So Mobale keeps a hidden wide video first on the page (`public/wide.webm`), and says "playing"
+  through reloads and while an upright picture is paused. Checked in Firefox 162 on an Android 14 emulator.
+- Playback menus have Back fixed at the bottom instead of a close button; from a menu's own page it goes up one (owner
+  2026-12-11).
 - Next: decoding on the phone with Silo's own browser engine, so the server converts less.
 
 ## Unfolded phones and other wide screens (owner 2026-12-11: option A)
