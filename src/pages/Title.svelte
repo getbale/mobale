@@ -5,7 +5,7 @@
   import { px, screen } from '../lib/screen.svelte.ts';
   import { code, details, fileLine, minutes, progress } from '../lib/text.ts';
   import type { Detail, Episode, Item, Season } from '../lib/types.ts';
-  import { marks, play, ui, type Mark, type Route } from '../lib/ui.svelte.ts';
+  import { marks, openPerson, play, ui, type Mark, type Route } from '../lib/ui.svelte.ts';
   import Card from '../ui/Card.svelte';
   import Facts from '../ui/Facts.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -171,10 +171,10 @@
     {#if d.cast?.length}
       <Row title="Cast &amp; Crew" count={d.cast.length > 2 ? d.cast.length : undefined}>
         {#each d.cast.slice(0, 40) as c, k (k)}
-          <div class="card person" style:width="{s.cast}px">
+          <button class="card person" style:width="{s.cast}px" disabled={!c.person_id} onclick={() => openPerson(c.person_id!)}>
             <span class="pic"><Pic src={c.photo_url} hash={c.photo_thumbhash} fallback={c.name.slice(0, 1)} /></span>
             <span class="ti one">{c.name}</span><span class="su one">{c.character ?? ' '}</span>
-          </div>
+          </button>
         {/each}
       </Row>
     {/if}

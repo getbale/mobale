@@ -13,7 +13,7 @@ export interface Item {
   series_backdrop_url?: string; series_backdrop_thumbhash?: string;
   overlay_summary?: { resolution?: string }; user_state?: UserState;
 }
-export interface Person { id?: string; person_id?: string; name: string; character?: string; job?: string; photo_url?: string; photo_thumbhash?: string }
+export interface Person { id?: string; person_id?: string; name: string; bio?: string; birth_date?: string; death_date?: string; birthplace?: string; character?: string; job?: string; photo_url?: string; photo_thumbhash?: string }
 export interface Version {
   file_id?: string;
   resolution?: string; codec_video?: string; hdr?: boolean; container?: string; file_size?: number;

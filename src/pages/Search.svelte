@@ -4,7 +4,7 @@
   import { GAP } from '../lib/layout.ts';
   import { screen } from '../lib/screen.svelte.ts';
   import type { Person } from '../lib/types.ts';
-  import { ui } from '../lib/ui.svelte.ts';
+  import { openPerson, ui } from '../lib/ui.svelte.ts';
   import Grid from '../ui/Grid.svelte';
   import Icon from '../ui/Icon.svelte';
   import Pic from '../ui/Pic.svelte';
@@ -66,7 +66,7 @@
   {#if people?.length}
     <Row title="People" count={people.length > screen.at.grid.count ? people.length : undefined}>
       {#each people as p (p.id)}
-        <button class="card person" style:width="{screen.at.grid.width}px" onclick={() => ui.say('People’s pages aren’t ready yet')}>
+        <button class="card person" style:width="{screen.at.grid.width}px" onclick={() => openPerson(p.id!)}>
           <span class="pic"><Pic src={p.photo_url} hash={p.photo_thumbhash} fallback={p.name.slice(0, 1)} /></span>
           <span class="ti one">{p.name}</span>
         </button>

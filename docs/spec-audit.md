@@ -179,4 +179,5 @@ accent yet, so it uses the default one.
 - As in Silo's app: it searches 0.3 s after typing stops, "No matches" waits until both answers are in, and scrolling puts the
   keyboard away. People are only asked for where the server limits them to what the viewer may see.
 - A server on plain Postgres search matches whole title words only ("linc" doesn't find "Lincoln"); that is the server's doing.
-- A person's page is drawn (`mockups/person.png`), not built.
+- A person's page (`mockups/person.png`) opens from Search and from a title's cast. Photo and name share the poster columns;
+  without a biography the lines below move up. If the server lacks their details it is asked once to look them up, as in Silo's app.

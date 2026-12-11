@@ -4,6 +4,7 @@
   import { marks, ui } from './lib/ui.svelte.ts';
   import Home from './pages/Home.svelte';
   import Library from './pages/Library.svelte';
+  import Person from './pages/Person.svelte';
   import Player from './pages/Player.svelte';
   import Profiles from './pages/Profiles.svelte';
   import Section from './pages/Section.svelte';
@@ -40,6 +41,7 @@
         {#if page.route.name === 'home'}<Home {active} />
         {:else if page.route.name === 'library'}<Library {active} />
         {:else if page.route.name === 'title'}<Title route={page.route} {active} />
+        {:else if page.route.name === 'person'}<Person route={page.route} />
         {:else if page.route.name === 'section'}<Section route={page.route} />
         {:else if page.route.name === 'search'}<Search />
         {:else}<Soon name={page.route.name} />{/if}

@@ -8,14 +8,13 @@
   import Card from './Card.svelte';
   import Problem from './Problem.svelte';
 
-  let { query, top, empty, lead, total = $bindable(null), view = $bindable(), foot = 'calc(var(--tabs) + 30px)' }: {
+  let { query, top, empty, lead, total = $bindable(null), view = $bindable(), y = $bindable(0), foot = 'calc(var(--tabs) + 30px)' }: {
     query: Record<string, string | undefined>; top: number; empty: import('svelte').Snippet; /** What scrolls above the cards. */ lead?: import('svelte').Snippet; total?: number | null;
-    view?: HTMLDivElement; foot?: string;
+    view?: HTMLDivElement; y?: number; foot?: string;
   } = $props();
   const PAGE = 60;
   let items = $state.raw<Record<number, Item>>({});
   let failed = $state.raw<unknown>(null);
-  let y = $state(0);
   let turn = 0;
   let cursor: string | undefined;
   let asked = new Set<number>();

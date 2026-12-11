@@ -6,14 +6,14 @@ import type { Item, UserState } from './types.ts';
 // ---- pages. Landing pages and the pages under the current one stay in place, hidden, so Back finds them as they were.
 export const LANDINGS = ['home', 'library', 'foryou', 'calendar'] as const;
 export type Landing = (typeof LANDINGS)[number];
-export interface Route { name: Landing | 'title' | 'section' | 'search'; id: string; season?: number; episode?: number; title?: string }
+export interface Route { name: Landing | 'title' | 'person' | 'section' | 'search'; id: string; season?: number; episode?: number; title?: string }
 export interface Page { key: string; route: Route; depth: number; landing: boolean }
 
 function parse(): Route {
   const [path = '', q = ''] = location.hash.slice(2).split('?');
   const [name = '', id = ''] = path.split('/');
   const p = new URLSearchParams(q);
-  if ((name === 'title' || name === 'section') && id)
+  if ((name === 'title' || name === 'person' || name === 'section') && id)
     return { name, id: decodeURIComponent(id), season: p.has('s') ? Number(p.get('s')) : undefined, episode: p.has('e') ? Number(p.get('e')) : undefined, title: p.get('t') ?? undefined };
   if (name === 'search') return { name, id: '' };
   return { name: (LANDINGS as readonly string[]).includes(name) ? (name as Landing) : 'home', id: '' };
@@ -149,6 +149,7 @@ export const openTitle = (i: Item) => {
   const at = series && i.season_number !== undefined ? `?s=${i.season_number}${i.episode_number ? `&e=${i.episode_number}` : ''}` : '';
   ui.go(`#/title/${id}${at}`);
 };
+export const openPerson = (id: string) => ui.go(`#/person/${encodeURIComponent(id)}`);
 /** Plays a title: a series plays where it was left, unless one episode is named. */
 export const play = (i: Item, episode?: string, fromStart = false) => ui.play({
   id: episode ?? i.play_content_id ?? i.content_id, title: i.series_title ?? i.title, logo: i.logo_url,

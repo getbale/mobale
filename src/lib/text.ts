@@ -58,3 +58,10 @@ export function fileLine(v: Version) {
   const size = v.file_size ? (v.file_size >= 1e9 ? `${(v.file_size / 1e9).toFixed(1)} GB` : `${Math.round(v.file_size / 1e6)} MB`) : '';
   return [badge(v.resolution), v.hdr ? 'HDR' : '', v.codec_video?.toUpperCase(), [t?.codec?.toUpperCase(), t?.layout].filter(Boolean).join(' '), v.container?.toUpperCase(), size].filter(Boolean).join(' · ');
 }
+
+export const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => [...w][0]).slice(0, 2).join('').toUpperCase();
+const day = (d: string) => new Date(`${d.slice(0, 10)}T00:00Z`).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
+/** "Born March 4, 1979", or both dates of someone who has died. */
+export function lived(p: { birth_date?: string; death_date?: string }) {
+  return p.birth_date && p.death_date ? `${day(p.birth_date)} – ${day(p.death_date)}` : p.birth_date ? `Born ${day(p.birth_date)}` : p.death_date ? `Died ${day(p.death_date)}` : '';
+}
