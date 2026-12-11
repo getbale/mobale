@@ -1,0 +1,135 @@
+# Does Bale's TV spec work on a phone?
+
+Audit of `docs/ui` at 5295fa4 (2026-12-10). Phone inputs and formulas: `spec/phone.yaml`. Mockups: `docs/mockups/`.
+Marks: **shared** = use as written; **TV** = does not apply; **variant** = same idea, phone rule given.
+
+## Result
+
+- Part A carries over almost whole. Colours, accent, fonts, gaps, corners, text steps, badges, ratings, loading and
+  empty states need no change.
+- One Part A formula is TV-only: **u = H ÷ 270**. On a portrait phone it gives 3.1, and every size comes out about
+  40 % too big. Proposed: u comes from the platform's pointer. TV: H ÷ 270. Touch: touch target ÷ 20, because Bale's
+  button is 20u. With 44 px, u = 2.2: text 11 / 13 / 17 / 26, gaps 8 / 17 / 26, button 44. Every other token follows.
+- The focus rules are TV-only, as expected. The rules about what is remembered, loaded and shown are shared.
+- Best surprise: "the info box hangs from the first-row line" works in portrait at 320–430 px wide without tuning.
+
+## Gaps in the platform-neutral part (to propose to Bale after mockup approval)
+
+1. **u is tied to screen height** (§2.1, §2.2). Make it a platform input or formula, as above.
+2. **Focus reach is unconditional** (§2.3 rule 1). Make it 0 on a platform with no ring at rest.
+3. **Insets are symmetric** (§2.1). Phones need a separate bottom inset (34 px under, 47 px above on iPhone).
+4. **The next card shows only because TV margins are wide** (§2.3 rule 4). A phone margin (16) is smaller than the gap
+   (17), so a row looks as if it ends at the third poster. Rows on phones run to the screen edge and show half of the
+   next card, reusing the menus' half-row hint.
+5. **Rows and grids can't share a card size on phones** (B.2 item 2), because of 4. Rows 136, grids 108 at 390 wide.
+6. **Some information shows only on focus**: secondary button labels, tab labels, a season's episode count, full
+   captions, settings descriptions. The spec should say what a surface without focus shows instead.
+7. **Smallest control** (§2.2): tab and pill (14u) are 30 px, under a touch target. Drawn size stays; the touch area
+   grows to 44 px. Controls drawn 30 px wide sit 14 px apart so the areas don't overlap.
+8. **The resolver is TV-shaped**: `pages:` geometry is computed for every platform. Split page geometry per surface.
+
+## Foundation (`ui-tokens.md`)
+
+| Rule | Mark | Phone |
+|---|---|---|
+| §2.1 Inputs | variant | Window size, 16 px side margin, safe top and bottom from the browser, touch 44, step 1 |
+| §2.2 u | variant | Touch target ÷ 20 |
+| §2.2 Gaps, text, corners, buttons, aspects | shared | 13 px body is one step under the Silo phone apps (14); sizes should follow the browser's text size |
+| §2.2 Focus ring | variant | Only with a keyboard. A finger gets a pressed state (below) |
+| §2.2 Pills, tabs, 14u | variant | Same look, 44 px touch area |
+| §2.2 Fonts, colours, text shadow, ratings | shared | Too narrow a ratings line: the genre is left out first |
+| §2.2 Accent: source and derived colours | shared | Xbox high contrast becomes the browser's forced colours |
+| §2.2 Accent gradient | shared | |
+| §2.3.1 Content edge | variant | = safe edge (no focus reach) |
+| §2.3.2 Card count and width | shared for grids | Gives 3 across from 360 to 430 px wide, 2 at 320. Rows: variant, see gap 4 |
+| §2.3.3 First-row line | variant | Safe bottom − pills − M − half an episode picture. Detail only |
+| §2.3.4 Edge fade | variant | Top and bottom only, under the header and above the menu. Rows end at the screen edge |
+| §2.3.5 Card badges | shared | At 108 px wide the text is under 6 px. Same as the web app, but hard to read |
+| §2.3.6 Rounding | shared | Step 1 px |
+| §2.3.7 Rows own their geometry | TV | The browser scrolls; positions still come from the formula |
+
+## Pages (`ui-pages.md`)
+
+| Rule | Mark | Phone |
+|---|---|---|
+| B.1 Info box bands and order | variant | Logo, facts, Play, actions, synopsis, details, then the first row |
+| B.1 Backdrop | variant | Full width, top of the screen to the facts line; fades down instead of sideways |
+| B.1 Home hero | variant | None, as both official phone apps (renders A/B) |
+| B.1 One caption line per card | shared | |
+| B.1 Resume progress inside Play | shared | Play is full width |
+| B.1 Action row | variant | Four circles, label always under each. Wraps to two lines (Greek 128 px in 89 px); may shrink to 80 % as on iOS |
+| B.1 Details line, ratings, row counts | shared | |
+| B.2.1 Page header | variant | Title on its own line, pills below, so no language collides |
+| B.2.2 Grid pages | variant | Three columns, free scrolling, header stays. No resting lines |
+| B.2.2 Collection shelves | variant | Headings above each shelf (there is no focused card to name it) |
+| B.2.3 A–Z column | variant | Same column, from the A–Z pill; slide a finger along it. Letters share the height |
+| B.2.4 Empty states | shared | |
+| B.2.5 Search, B.2.6 Calendar, B.2.7 Person | variant | Not in phase 1 |
+| B.2.8 Settings | variant | One column, then a sub-page; descriptions under rows. Not in phase 1 |
+| B.2.9 Sign-in | variant | Password first. The phone is the device that usually approves codes. |
+| B.2.10 Profiles | variant | Two pictures across, page scrolls; PIN keypad fits as is |
+
+## Components and structure (`ui-components.md`, `ui-architecture.md`)
+
+| Rule | Mark | Phone |
+|---|---|---|
+| B.3 Dialogs | variant | Full content width |
+| B.3 Menus, card menu | variant | Sheet from the bottom; press and hold a card |
+| B.4 Wide card art, card loading, skeletons, mark, app start | shared | Mark and wordmark say Mobale |
+| B.4 Caption scroll | TV | Captions end in "…" |
+| B.4 Pills, season tabs | shared | No cursor and no expanding count; the progress shade stays |
+| B.4 Top bar | variant | Bottom menu with labels: Home, Libraries, For You, Calendar. Search and profile at the top. Longest label 72 px; 80 px available at 320 |
+| B.4 Back bar | variant | Back at the top left, where phones have it; the title joins it once scrolled |
+| B.4 Icons | shared | |
+| B.4 Profile menu, sign-out dialog | variant | As menus and dialogs above |
+| B.5 Playback memory | TV | |
+| B.7 Root and pushed pages | shared | |
+
+## Behaviour (`behavior-spec.md`)
+
+| Rule | Mark | Phone |
+|---|---|---|
+| IN-1–IN-7 | variant | Tap, press and hold, scroll, swipe back. Keyboard still reaches everything |
+| FR-1–FR-8, FR-10, FR-12 | TV | Focus rules; a keyboard gets the browser's own order |
+| FR-9 Input during a page change is dropped | shared | |
+| FR-11 Late content never takes focus | variant | Late rows never move what is on screen |
+| TB-1, TB-6 | shared | Tapping the current tab scrolls to the top |
+| TB-2–TB-5, TB-7–TB-9 | TV | |
+| BK-1.1–1.4, BK-2 | shared | The browser's Back does it |
+| BK-1.5 "Leave Bale?" | TV | A web app can't hold the phone's Back |
+| BK-3–BK-5 | variant | Plain Back |
+| PM-Home-1, -2 | TV | |
+| PM-Home-3 Explore all | variant | A › on the row's heading as well as the last card |
+| PM-Movie-1 order, PM-Series-2, -5, -6 | shared | A tap on a season selects it at once |
+| PM-Movie-2 Synopsis opens the reader | shared | By tapping |
+| PM-Series-3, -4 One continuous episode row | shared | |
+| PM-Detail-Scroll, PM-Series-7, PM-Detail-Actions | TV | |
+| PM-Cal, PM-Search, PM-Settings | variant | Not in phase 1 |
+| PM-Grid-1–3 | TV | A–Z applies when the finger lifts |
+| RT-1–RT-6 Returns | shared | Remember the scroll position and the card, per page |
+| RT-7 | variant | No ring; appears in place |
+| SC-1–SC-3 | TV | |
+| OV-1–OV-3 | shared | Also close by tapping outside or pulling down |
+| ST-1–ST-5 | shared | Without the focus parts |
+| PL-* | TV | No playback |
+| TM-1, TM-5, TM-6, TM-15 | shared | TM-1 times the pressed state |
+| TM-16 Grid prefetch | variant | One screen ahead |
+| Other TM | TV | |
+| §16 Platform tiers | variant | Add a phone row once measured |
+
+## Pressed and selected
+
+Pressed: white 14 % over a card (the spec's selected-tab fill), the next firmer fill on a pill or circle, the progress
+tint on the white button. Nothing grows or moves. Selected: as Bale (firmer pill, accent bar, check). The white ring
+appears only for a keyboard.
+
+## Signing in and reaching the server (silo-server 57a91105d, read only)
+
+- **Cross-origin calls: allowed.** Every `/api/v2` answer carries `Access-Control-Allow-Origin: *` and preflights are
+  answered (`internal/apiv2/cors.go`). Tokens go in the `Authorization` header; no cookies. Artwork links are signed
+  and need no header. The exceptions are first-time setup and network sign-in.
+- **Catch: HTTPS.** Installing a PWA needs HTTPS, and an HTTPS page can't call a plain `http://` server.
+- **Password:** `POST /auth/login` returns tokens (8 hours, refreshed for 30 days by default). Simplest.
+- **Code:** `POST /auth/device/start`, then approve at the server's `/activate`. Also covers accounts that sign in
+  through a provider, whose own redirect can't return to another origin.
+- Tokens in a web page are readable by any script on it, so Mobale loads no third-party scripts.

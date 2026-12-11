@@ -1,0 +1,499 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["pyyaml"]
+# ///
+"""Draw Mobale's phone mockups from the spec's tokens. Writes HTML sheets; titles and art are made up.
+
+    uv run tools/mockups.py OUTDIR
+    firefox --headless --window-size=W,H --screenshot out.png file://OUTDIR/home.html   (sizes are printed)
+"""
+import html
+import json
+import random
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.dont_write_bytecode = True
+import phone_tokens
+
+ROOT = Path(__file__).resolve().parent.parent
+UI = ROOT / "docs" / "ui"
+L10N = json.loads((ROOT / "tools/strings.json").read_text())
+RTL = {"ar", "he"}
+E = html.escape
+TITLES = ["The Copper Tide", "Lamplighter Nine", "Orchard of Glass", "Slow Comet", "Two Rivers Late", "Winter Ferry",
+          "Juniper Station", "The Paper Cartographer", "Night Gardeners", "Half a Meridian", "Saltwind", "A Quiet Engine",
+          "Ember Road", "Northlight", "The Last Tollkeeper", "Seven Kites"]
+
+
+def art(seed, w, h, title=None):
+    """A made-up picture: sky, sun and hills."""
+    r = random.Random(seed)
+    hue = (seed * 67 + 200) % 360
+    hills = ""
+    for k in range(3):
+        y = h * (.52 + .15 * k)
+        pts = " ".join(f"{w * i / 6:.0f},{y + r.uniform(-.09, .09) * h:.0f}" for i in range(7))
+        hills += f"<polygon points='0,{h} {pts} {w},{h}' fill='hsl({hue + 12 * k} 38% {30 - 9 * k}%)'/>"
+    name = ""
+    if title:
+        words = title.upper().split()
+        fs = min(w * .135, w * 1.25 / max(map(len, words)))
+        name = "".join(f"<text x='{w / 2}' y='{h * .80 + (i - len(words) + 1) * fs * 1.05 + fs}' font-size='{fs:.1f}' font-weight='800' "
+                       f"fill='#fff' text-anchor='middle' font-family='Inter'>{E(x)}</text>" for i, x in enumerate(words))
+    return (f"<svg viewBox='0 0 {w} {h}' preserveAspectRatio='xMidYMid slice' style='width:100%;height:100%;display:block'>"
+            f"<defs><linearGradient id='g{seed}' x2='0' y2='1'><stop stop-color='hsl({hue} 45% 34%)'/><stop offset='1' "
+            f"stop-color='hsl({(hue + 50) % 360} 60% 62%)'/></linearGradient></defs><rect width='{w}' height='{h}' fill='url(#g{seed})'/>"
+            f"<circle cx='{w * r.uniform(.3, .75):.0f}' cy='{h * r.uniform(.28, .42):.0f}' r='{min(w, h) * .16:.0f}' fill='hsl({(hue + 60) % 360} 80% 82%)'/>"
+            f"{hills}{name}</svg>")
+
+
+def icon(name, size, stroke=2, color="currentColor", fill="none"):
+    extra = {"chevron-left": "<path d='m15 18-6-6 6-6'/>", "heart": "<path d='M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 12 5a5.5 5.5 0 0 0-10 3.5c0 2.3 1.5 4 3 5.5l7 7Z'/>",
+             "bookmark": "<path d='m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z'/>", "chevron-down": "<path d='m6 9 6 6 6-6'/>"}
+    if name in extra:
+        body = extra[name]
+    else:
+        src = (UI / "icons/lucide" / f"{name}.svg").read_text()
+        body = src[src.index("<svg"):].split(">", 1)[1].rsplit("</svg>", 1)[0]
+    return (f"<svg width='{size}' height='{size}' viewBox='0 0 24 24' fill='{fill}' stroke='{color}' stroke-width='{stroke}' "
+            f"stroke-linecap='round' stroke-linejoin='round' style='flex:none;display:block'>{body}</svg>")
+
+
+class Phone:
+    def __init__(self, w=390, h=844, top=47, bottom=34, lang="en", touch=44):
+        t = self.t = phone_tokens.resolve(w, h, top, bottom, touch)
+        self.p, self.c, self.lang = t["phone"], t["colors"], lang
+        self.W, self.H, self.L, self.R = w, h, t["content_left"], t["content_right"]
+        self.S, self.M, self.G = t["gap"]["S"], t["gap"]["M"], t["gap"]["L"]
+        self.TOP, self.BOT = t["safe_top"], t["safe_bottom"]
+        self.x = {k: t["text"][k] for k in t["text"]}
+        self.cw = t["content_width"]
+        self.o = []
+        self.accent = t["accent"]["default"]
+        self.bg = self.c["page_background"]
+
+    def s(self, key, *args):
+        v = L10N[self.lang][key]
+        for i, a in enumerate(args, 1):
+            v = v.replace(f"%{i}$s", str(a)).replace(f"%{i}$d", str(a))
+        return v
+
+    def font(self, kind, weight=400):
+        f = self.x[kind]
+        return f"font-size:{f['size']}px;line-height:{f['line']}px;font-weight:{weight};"
+
+    def a(self, x, y, w=None, h=None, style="", body="", inline="left"):
+        """Absolute box. x is from the reading start, so Arabic mirrors by itself."""
+        dims = (f"width:{w}px;" if w is not None else "") + (f"height:{h}px;" if h is not None else "")
+        self.o.append(f"<div style='position:absolute;inset-inline-start:{x}px;top:{y}px;{dims}{style}'>{body}</div>")
+
+    # ---- parts
+    def circle(self, glyph, size=None, fill=None, ink="#fff", mark=False):
+        d = size or self.t["tab_height"]
+        g = self.t["top_bar_icon_size"]
+        fill = fill or "rgba(42,44,49,.7)"
+        return f"<div style='width:{d}px;height:{d}px;border-radius:50%;background:{fill};display:grid;place-items:center;flex:none'>{icon(glyph, g, color=ink)}</div>"
+
+    def avatar(self):
+        d = self.t["tab_height"]
+        return f"<div style='width:{d}px;height:{d}px;border-radius:50%;background:#c77d3a;{self.font('body', 700)}display:grid;place-items:center;flex:none'>R</div>"
+
+    def wordmark(self):
+        u = self.t["u"]
+        return f"<div style='font-size:{self.x['body']['size']}px;font-weight:700;letter-spacing:{2 * u}px;text-shadow:0 0 3px rgba(0,0,0,.35)'>MOBALE</div>"
+
+    def header(self, scrim=False):
+        bar = self.p["bar"]
+        if scrim:
+            self.o.append(f"<div style='position:absolute;left:0;right:0;top:0;height:{self.p['content_top']}px;background:linear-gradient({self.bg} 60%,transparent)'></div>")
+        self.a(self.L, bar["top"], self.cw, bar["height"], f"display:flex;align-items:center;gap:{self.p['touch_gap']}px;",
+               f"{self.wordmark()}<div style='flex:1'></div>{self.circle('search')}{self.avatar()}")
+
+    def backbar(self):
+        bar = self.p["bar"]
+        flip = "transform:scaleX(-1);" if self.lang in RTL else ""
+        self.a(self.L, bar["top"], None, bar["height"], f"display:flex;align-items:center;{flip}", self.circle("chevron-left"))
+
+    def tabs(self, sel=0):
+        p = self.p["tabs"]
+        g = self.t["top_bar_icon_size"]
+        items = [("house", "tab_home"), ("layers", "shell_tab_libraries"), ("sparkles", "topBar_forYou"), ("calendar", "topBar_calendar")]
+        cells = ""
+        for i, (gl, k) in enumerate(items):
+            on = i == sel
+            ink = "#fff" if on else "rgba(255,255,255,.6)"
+            mark = (f"<div style='position:absolute;top:0;left:50%;width:{2 * g}px;margin-left:-{g}px;height:{max(2, self.t['top_bar_mark_height'])}px;"
+                    f"border-radius:2px;background:{self.accent}'></div>") if on else ""
+            cells += (f"<div style='position:relative;flex:1;height:{p['height']}px;padding-top:{self.S}px;display:flex;flex-direction:column;align-items:center;color:{ink}'>"
+                      f"{mark}{icon(gl, g)}<div style='{self.font('caption', 500)}white-space:nowrap'>{E(self.s(k))}</div></div>")
+        fade = self.p["tabs"]["top"] - self.G
+        self.o.append(f"<div style='position:absolute;left:0;right:0;top:{fade}px;height:{self.G}px;background:linear-gradient(transparent,{self.bg})'></div>")
+        self.o.append(f"<div style='position:absolute;left:0;right:0;top:{p['top']}px;bottom:0;background:{self.bg}'><div style='display:flex'>{cells}</div></div>")
+
+    def heading(self, y, text, count=None, explore=False):
+        n = f"<span style='{self.font('body', 500)}color:{self.c['text']['tertiary']};margin-inline-start:{self.S}px'>{count}</span>" if count else ""
+        self.a(self.L, y, self.cw, None, self.font("heading", 600) + "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", E(text) + n)
+        return y + self.t["heading_to_art"]
+
+    def badge(self, w, label):
+        k = w / 185
+        f = 10 * k
+        return (f"<div style='position:absolute;inset-inline-start:{8 * k}px;top:{8 * k}px;font:600 {f}px \"Plus Jakarta Sans\";line-height:1;letter-spacing:.025em;"
+                f"padding:{2 * k + .5}px {8 * k}px;border-radius:99px;background:rgba(0,0,0,.6);border:.5px solid rgba(255,255,255,.15)'>{label}</div>")
+
+    def card(self, x, y, w, h, kind, seed, title, sub=None, prog=None, state=None, badge=None):
+        rad = self.t["radius"]["poster" if kind == "poster" else "card"] if kind != "cast" else w
+        pic = art(seed, 200 if kind != "wide" else 320, {"poster": 300, "wide": 180, "cast": 200}[kind], title if kind == "poster" else None)
+        if kind == "wide":
+            pic = art(seed, 320, 180)
+        inner = pic
+        if state == "pressed":
+            inner += f"<div style='position:absolute;inset:0;background:rgba(255,255,255,.14)'></div>"
+        if badge:
+            inner += self.badge(w if kind == "poster" else 136, badge)
+        if prog:
+            inner += (f"<div style='position:absolute;left:{self.M}px;right:{self.M}px;bottom:{self.M - 3}px;height:3px;border-radius:2px;background:rgba(255,255,255,.3)'>"
+                      f"<div style='width:{prog * 100:.0f}%;height:100%;border-radius:2px;background:{self.accent}'></div></div>")
+        if state == "watched":
+            d = self.t["watch_badge_size"]
+            inner += f"<div style='position:absolute;inset-inline-end:{self.S}px;top:{self.S}px;width:{d}px;height:{d}px;border-radius:50%;background:rgba(0,0,0,.6);display:grid;place-items:center'>{icon('check', 13, 2.4)}</div>"
+        ring = "outline:2px solid #fff;outline-offset:4px;" if state == "key" else ""
+        self.a(x, y, w, h, f"border-radius:{rad}px;overflow:hidden;{ring}", inner)
+        al = "text-align:center;" if kind == "cast" else ""
+        line = "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"
+        subd = f"<div style='{self.font('caption')}color:{self.c['text']['quaternary']};{line}'>{E(sub)}</div>" if sub else ""
+        self.a(x, y + h + self.S, w, None, al, f"<div style='{self.font('body')}color:{self.c['text']['tertiary']};{line}'>{E(title)}</div>{subd}")
+
+    def row(self, y, kind, heading, seeds, titles=None, subs=None, progs=None, states=None, count=None, badges=False):
+        slot = self.p["row"][kind]
+        w = slot["width"]
+        h = w if kind == "cast" else self.p["row_art"][kind]
+        if heading:
+            y = self.heading(y, heading, count)
+        for i in range(slot["count"] + 1):
+            sd = seeds[i % len(seeds)]
+            self.card(self.L + i * slot["pitch"], y, w, h, kind, sd, (titles or TITLES)[(i if titles else sd) % len(titles or TITLES)],
+                      subs[i % len(subs)] if subs else None, progs[i % len(progs)] if progs else None, states[i % len(states)] if states else None,
+                      ["4K", "1080P"][i % 2] if badges else None)
+        return y + h + self.S + self.x["body"]["line"] + (self.x["caption"]["line"] if subs else 0) + self.G
+
+    def pill(self, label, sel=False, chevron=False, press=False, shade=None, glyph=None):
+        h = self.t["tab_height"]
+        bg = .20 if sel else .10
+        if press:
+            bg = .14 if not sel else .26
+        back = f"rgba(255,255,255,{bg:.2f})"
+        if shade is not None:
+            back = f"linear-gradient(to right,transparent {shade * 100:g}%,rgba(0,0,0,.45) {shade * 100:g}%),{back}"
+        ink = "#fff" if sel or press else "rgba(255,255,255,.6)"
+        ch = icon("chevron-down", 13) if chevron else ""
+        gl = icon(glyph, 13) if glyph else ""
+        return (f"<div style='height:{h}px;border-radius:{h / 2}px;background:{back};color:{ink};padding:0 {self.M - 2}px;display:flex;gap:4px;"
+                f"align-items:center;{self.font('body')}white-space:nowrap;flex:none'>{gl}{E(label)}{ch}</div>")
+
+    def pills(self, y, items):
+        # 8 px between pills is enough sideways: a pill is wider than a touch target; its touch area grows up and down.
+        self.a(self.L, y, None, None, f"display:flex;gap:{self.S}px;", "".join(items))
+
+    def button(self, label, glyph=None, w=None, primary=True, prog=None, press=False, sub=None):
+        h = self.t["button_height"]
+        bg = "#fff" if primary else f"rgba(255,255,255,{.10 if press else .06})"
+        if primary and prog:
+            edge = f"{prog * 100:g}%"
+            d = "left" if self.lang in RTL else "right"
+            bg = f"linear-gradient(to {d},#C9CCD2 {edge},#fff {edge})"
+        if primary and press:
+            bg = "#C9CCD2"
+        g = icon(glyph, 13, color="none" if glyph == "play" else "currentColor", fill="currentColor" if glyph == "play" else "none") if glyph else ""
+        if glyph == "play":
+            g = "<svg width='13' height='13' viewBox='0 0 24 24' style='flex:none'><path d='M6 3.5v17l14-8.5z' fill='currentColor'/></svg>"
+        sb = f"<span style='font-weight:500;color:{'#555' if primary else 'inherit'}'>{E(sub)}</span>" if sub else ""
+        return (f"<div style='{f'width:{w}px;' if w else ''}height:{h}px;border-radius:{h / 2}px;background:{bg};color:{'#111' if primary else '#fff'};display:flex;gap:{self.S}px;"
+                f"align-items:center;justify-content:center;padding:0 {2 * self.M}px;box-sizing:border-box;{self.font('body', 600)}white-space:nowrap'>{g}{E(label)}{sb}</div>")
+
+    def actions(self, y, on=(), press=None, lines=1):
+        touch = self.p["bar"]["height"]
+        cells = ""
+        for i, (gl, k) in enumerate([("heart", "detail_favorite"), ("plus", "detail_watchlist"), ("eye", "detail_watched"), ("ellipsis", "detail_more")]):
+            active = i in on
+            gl2 = {"plus": "check"}.get(gl, gl) if active else gl
+            f = .14 if press == i else .06
+            fl = "#fff" if active and gl == "heart" else "none"
+            cells += (f"<div style='flex:1;display:flex;flex-direction:column;align-items:center;gap:{self.S}px;min-width:0'>"
+                      f"<div style='width:{touch}px;height:{touch}px;border-radius:50%;background:rgba(255,255,255,{f});display:grid;place-items:center'>{icon(gl2, self.t['top_bar_icon_size'], fill=fl)}</div>"
+                      f"<div style='{self.font('caption', 500)}color:{'#fff' if active else self.c['text']['quaternary']};text-align:center;height:{lines * 17}px'>{E(self.s(k))}</div></div>")
+        self.a(self.L, y, self.cw, None, "display:flex;", cells)
+
+    def rating(self, src, score):
+        c = self.c["rating"][src]
+        ink = f"background:linear-gradient(90deg,{c['ink']},{c['ink_to']});-webkit-background-clip:text;background-clip:text;color:transparent" if c.get("ink_to") else f"color:{c['ink']}"
+        b = self.t["rating_box"]
+        return (f"<span style='display:inline-block;height:{b['height']}px;line-height:{b['height']}px;padding:0 {b['padding_x']}px;border-radius:{b['radius']}px;background:{c['fill']};"
+                f"box-shadow:inset 0 0 0 1px {c['outline']};font:700 {self.x['caption']['size']}px \"Plus Jakarta Sans\";line-height:{b['height']}px;vertical-align:middle;text-shadow:none'><span style='{ink}'>{score}</span></span>")
+
+    def detail(self, title, seed, meta, syn, details, play, prog=None, sub=None, lines=1, loading=False, on=()):
+        """Detail's hero. `lines` = lines a caption needs; the stack hangs from the first-row line, so it grows upward."""
+        d = dict(self.p["detail"])
+        lift = (lines - 1) * 17
+        for k in ("actions_top", "play_top", "meta_top", "logo_bottom", "logo_top", "art_bottom"):
+            d[k] -= lift
+        if loading:
+            for x, y, w, h, r in [(self.L, d["logo_top"], self.cw * .6, self.t["logo_slot_max_height"], 13), (self.L, d["meta_top"] + 2, self.cw * .7, 13, 7),
+                                  (self.L, d["play_top"], self.cw, 44, 22), (self.L, d["synopsis_top"] + 2, self.cw, 13, 7), (self.L, d["synopsis_top"] + 19, self.cw * .8, 13, 7),
+                                  (self.L, d["details_top"] + 2, self.cw * .6, 13, 7)] + [(self.L + self.cw / 4 * (i + .5) - 22, d["actions_top"], 44, 44, 22) for i in range(4)]:
+                self.a(x, y, w, h, f"border-radius:{r}px;background:rgba(255,255,255,.06);")
+            return
+        shadow = "text-shadow:0 1px 3px rgba(0,0,0,.25),0 0 1px rgba(0,0,0,.18);"
+        self.o.append(f"<div style='position:absolute;left:0;top:0;width:{self.W}px;height:{d['art_bottom']}px;overflow:hidden'>{art(seed, 640, 560)}"
+                      f"<div style='position:absolute;inset:0;background:linear-gradient(rgba(12,13,16,.35) 0,transparent {self.p['content_top']}px,transparent {d['logo_top'] - self.M}px,rgba(12,13,16,.85) {d['logo_bottom']}px,{self.bg} 100%)'></div></div>")
+        self.a(self.L, d["logo_top"], self.cw, d["logo_bottom"] - d["logo_top"], f"display:flex;align-items:flex-end;font-weight:900;font-size:{40}px;line-height:40px;letter-spacing:-.04em;{shadow}", f"<div>{E(title)}</div>")
+        dot = " &nbsp;·&nbsp; "
+        # Too narrow for the whole line: the genre goes first, the ratings stay.
+        m = dot.join([E(x) for x in (meta if self.W >= 360 else meta[:3])] + [self.rating("imdb", "7.6"), self.rating("tmdb", "7.4")])
+        one = "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"
+        self.a(self.L, d["meta_top"], self.cw, None, self.font("body") + f"color:{self.c['text']['secondary']};{one}", m)
+        self.a(self.L, d["play_top"], self.cw, None, "", self.button(play, "play", self.cw, prog=prog, sub=sub))
+        self.actions(d["actions_top"], lines=lines, on=on)
+        self.a(self.L, d["synopsis_top"], self.cw, None, self.font("body") + "display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;", E(syn))
+        self.a(self.L, d["details_top"], self.cw, None, self.font("body") + f"color:{self.c['text']['quaternary']};{one}", E(details))
+
+    def skeleton(self, x, y, w, h, r):
+        self.a(x, y, w, h, f"border-radius:{r}px;background:rgba(255,255,255,.06);")
+
+    def out(self, label="", scroll=0):
+        ar = "dir=rtl" if self.lang in RTL else ""
+        sweep = ""
+        bar = (f"<div style='position:absolute;left:0;right:0;top:0;height:{self.TOP}px;display:flex;justify-content:space-between;align-items:center;padding:6px 30px 0;font:600 15px Inter;direction:ltr'><span>9:41</span>"
+               f"<span style='font-size:11px;letter-spacing:1px;opacity:.9'>●●● ▮</span></div>") if self.TOP else ""
+        ind = f"<div style='position:absolute;bottom:8px;left:50%;width:134px;margin-left:-67px;height:5px;border-radius:3px;background:rgba(255,255,255,.85)'></div>" if self.H - self.BOT else ""
+        return (f"<div class=ph><div class=cap>{E(label)}</div><div lang={self.lang} {ar} style='position:relative;width:{self.W}px;height:{self.H}px;border-radius:44px;overflow:hidden;background:{self.bg};color:#fff'>"
+                f"{''.join(self.o)}{bar}{ind}</div></div>")
+
+
+SYN = "When the harbor freezes over, a ferry pilot and a retired mapmaker follow a light that appears only on the longest night, and find a town that no chart admits to."
+EPS = ["1 Low Water", "2 The Second Bell", "3 Copper Wire", "4 All Hands"]
+
+
+def home(hero=False, top=False, loading=False, lang="en", **kw):
+    f = Phone(lang=lang, **kw)
+    y = f.p["content_top"]
+    cw, ra = f.s("home_section_continueWatching"), f.s("home_section_recentlyAdded")
+    left = lambda n: f.s("shell_card_minutesLeft", n)
+    if hero:
+        d = f.p["detail"]
+        # no button band on Home: the info box moves down by it and the first row keeps Detail's line
+        drop = d["synopsis_top"] - d["play_top"]
+        logo_b = d["logo_bottom"] + drop
+        f.o.append(f"<div style='position:absolute;left:0;top:0;width:{f.W}px;height:{logo_b + 17}px;overflow:hidden'>{art(3, 640, 700)}<div style='position:absolute;inset:0;background:linear-gradient(rgba(12,13,16,.35),transparent {y}px,transparent {logo_b - 105}px,rgba(12,13,16,.85) {logo_b}px,{f.bg})'></div></div>")
+        f.a(f.L, logo_b - 88, f.cw, 88, "display:flex;align-items:flex-end;font-weight:900;font-size:40px;line-height:40px;letter-spacing:-.04em;", "Slow Comet")
+        f.a(f.L, d["meta_top"] + drop, f.cw, None, f.font("body") + "color:#d6d6d6;", "2024 &nbsp;·&nbsp; 1 h 48 min &nbsp;·&nbsp; PG &nbsp;·&nbsp; " + f.rating("imdb", "7.6"))
+        f.a(f.L, d["synopsis_top"], f.cw, None, f.font("body") + "display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;", E(SYN))
+        f.a(f.L, d["details_top"], f.cw, None, f.font("body") + f"color:{f.c['text']['quaternary']};", "English Stereo &nbsp;·&nbsp; Subtitles off &nbsp;·&nbsp; HD")
+        y = f.p["line"]
+    if loading:
+        for kind in ("wide", "poster", "poster"):
+            slot, h = f.p["row"][kind], f.p["row_art"][kind]
+            f.skeleton(f.L, y + 3, f.cw * .4, f.x["heading"]["size"], 8)
+            y += f.t["heading_to_art"]
+            for i in range(slot["count"] + 1):
+                f.skeleton(f.L + i * slot["pitch"], y, slot["width"], h, f.t["radius"]["poster" if kind == "poster" else "card"])
+                f.skeleton(f.L + i * slot["pitch"], y + h + f.S + 2, slot["width"] * .7, 13, 7)
+            if kind == "wide":  # the progress row's second caption line, so nothing moves when it arrives
+                for i in range(2):
+                    f.skeleton(f.L + i * slot["pitch"], y + h + f.S + 19, slot["width"] * .4, 13, 7)
+                y += f.x["caption"]["line"]
+            y += h + f.S + 17 + f.G
+        f.o.append("<div style='position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.05) 50%,transparent 65%)'></div>")
+    else:
+        y = f.row(y, "wide", cw, [3, 6], ["Slow Comet", "Juniper Station"], [left(54), "S2:E4 · " + left(21)], [.46, .6])
+        if not hero:
+            y = f.row(y, "poster", ra, [0, 1, 2], badges=True)
+            y = f.row(y, "poster", "Ready to start", [8, 9, 10], badges=True)
+    if top:
+        bar = f.p["bar"]
+        f.o.append(f"<div style='position:absolute;left:0;right:0;top:0;height:{f.p['content_top']}px;background:{f.bg}'></div>")
+        g = f.t["top_bar_icon_size"]
+        c = "".join(f.circle(x, fill="rgba(42,44,49,.9)" if x == "house" else "rgba(42,44,49,.7)", ink="#fff" if x == "house" else "rgba(255,255,255,.6)") for x in ["search", "house", "film", "tv", "sparkles", "calendar"])
+        f.a(f.L, bar["top"], f.cw, bar["height"], "display:flex;align-items:center;justify-content:space-between;", c + f.avatar())
+        f.a(f.L + (f.cw - 30) / 6 + 15 - (g - 4) / 2, bar["top"] + 33, g - 4, 2, f"background:{f.accent};border-radius:2px;")
+    else:
+        f.header(scrim=not hero)
+        f.tabs(0)
+    return f
+
+
+def library(scrolled=False, letters=False, empty=False, loading=False, **kw):
+    f = Phone(**kw)
+    top = f.p["content_top"]
+    slots = f.t["slots"]["poster"]
+    pills_y = top + f.x["page_title"]["line"] + f.M
+    grid_y = pills_y + f.t["tab_height"] + f.G
+    pitch = f.p["grid_art"] + f.S + f.x["body"]["line"] + f.p["grid_row_gap"]
+    off = 2 * pitch + pitch * .55 if scrolled else 0
+    if empty:
+        h = 22 + f.S + 17
+        y = f.H / 2 - h / 2
+        f.a(f.L, y, f.cw, None, f.font("body") + f"text-align:center;color:{f.c['text']['secondary']};", E(f.s("library_noTitlesMatchFilters")))
+        f.a(f.L, y + 17 + f.M, f.cw, None, "display:flex;justify-content:center;", f.button(f.s("library_clearFilters"), primary=False))
+    else:
+        for i in range(24):
+            r, col = divmod(i, slots["count"])
+            y = grid_y + r * pitch - off
+            x = slots["left_positions"][col]
+            if loading:
+                f.skeleton(x, y, slots["width"], f.p["grid_art"], 6)
+                f.skeleton(x, y + f.p["grid_art"] + f.S + 2, slots["width"] * .7, 13, 7)
+            else:
+                k = sorted(range(16), key=lambda j: TITLES[j].removeprefix("The ").removeprefix("A "))[i % 16]
+                f.card(x, y, slots["width"], f.p["grid_art"], "poster", k, TITLES[k], badge=["4K", "1080P", "1080P"][i % 3])
+        if loading:
+            f.o.append("<div style='position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.05) 50%,transparent 65%)'></div>")
+    f.o.append(f"<div style='position:absolute;left:0;right:0;top:0;height:{grid_y - f.G}px;background:{f.bg}'></div><div style='position:absolute;left:0;right:0;top:{grid_y - f.G}px;height:{f.G}px;background:linear-gradient({f.bg},transparent)'></div>")
+    if letters:
+        f.o.append(f"<div style='position:absolute;inset:0;background:linear-gradient(to right,transparent 30%,rgba(0,0,0,.85) 84%)'></div>")
+    f.header()
+    n = "0" if empty else "214"
+    f.a(f.L, top, f.cw, None, f"display:flex;align-items:baseline;gap:{f.S}px;", f"<div style='{f.font('page_title', 700)}'>Movies</div><div style='align-self:center'>{icon('chevron-down', 17)}</div>" + ("" if loading else f"<div style='{f.font('body')}color:{f.c['text']['quaternary']}'>{n} titles</div>"))
+    f.pills(pills_y, [f.pill(f.s("library_sort") + " · " + f.s("catalog_sort_title"), chevron=True), f.pill(f.s("library_filterPill") + (" · 2" if empty else ""), sel=empty, chevron=True), f.pill("A–Z", sel=letters)])
+    f.tabs(1)
+    if letters:
+        names = ["⊞", "#"] + [chr(65 + i) for i in range(26)]
+        hi = names.index("O")
+        band_t, band_b = grid_y, f.p["tabs"]["content_bottom"] + f.G
+        t = f.t
+        lv = [t["az_highlight_text"], t["az_adjacent_text"], t["az_near_text"], t["az_rest_text"]]
+        hs = [lv[min(abs(i - hi), 3)]["line"] for i in range(28)]
+        # phones: entries share the band evenly, so the thumb has the most room there is
+        rest = (band_b - band_t - sum(x for i, x in enumerate(hs) if abs(i - hi) < 3)) / (28 - 5)
+        y = band_t
+        for i, nme in enumerate(names):
+            dist = min(abs(i - hi), 3)
+            lh = hs[i] if dist < 3 else min(rest, 21)
+            size = lv[dist]["size"] + (0 if dist < 3 else 2)
+            chip = "background:#fff;color:#111;border-radius:15px;font-weight:700;" if dist == 0 else f"color:{['', '#fff', '#d6d6d6', '#8a8e96'][dist]};"
+            f.a(f.R - 44, y, 44, lh, f"display:grid;place-items:center;font-size:{size}px;line-height:1;{chip}", nme)
+            y += lh
+    return f
+
+
+def movie(lang="en", lines=1, loading=False, **kw):
+    f = Phone(lang=lang, **kw)
+    f.detail("Slow Comet", 3, ["2024", "1 h 48 min", "PG", "Adventure"], SYN, "Ada Lindqvist · English 5.1 · Subtitles off · 4K",
+             f.s("cardMenu_resume"), prog=.46, sub=f.s("shell_card_minutesLeft", 54), lines=lines, loading=loading, on=(1,))
+    if loading:
+        f.skeleton(f.L, f.p["line"] + 3, f.cw * .4, 17, 8)
+        for i in range(3):
+            f.skeleton(f.L + i * f.p["row"]["cast"]["pitch"], f.p["line"] + f.t["heading_to_art"], 136, 136, 68)
+        f.o.append("<div style='position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.05) 50%,transparent 65%)'></div>")
+    else:
+        f.row(f.p["line"], "cast", f.s("detail_cast"), [11, 12, 13], ["Mira Okafor", "Jon Sandvik", "Lena Ruiz"], ["Ines", "Tomas", "Harbor master"], count="24")
+    f.backbar()
+    return f
+
+
+def season_pills(f, y):
+    f.pills(y, [f.pill(f.s("detail_season", 1)), f.pill(f.s("detail_season", 2), sel=True, shade=.4), f.pill(f.s("detail_season", 3)), f.pill(f.s("detail_season", 4))])
+
+
+def series(lang="en", lines=1, **kw):
+    f = Phone(lang=lang, **kw)
+    f.detail("Juniper Station", 6, ["2022", "4", "TV-14"] if lang != "en" else ["2022", "4 Seasons", "TV-14", "Drama"], SYN, "Mira Okafor · English 5.1 · Subtitles off · HD", f.s("detail_resumeEpisodeCode", "S2:E4"),
+             prog=.6, sub=f.s("shell_card_minutesLeft", 21), lines=lines)
+    y = f.p["line"]
+    season_pills(f, y)
+    f.row(y + f.t["tab_height"] + f.M, "wide", None, [4, 5], ["4 All Hands", "5 Thin Ice"], progs=[.6, None])
+    f.backbar()
+    return f
+
+
+def series_scrolled(listed=False, **kw):
+    f = Phone(**kw)
+    y = f.p["content_top"] + f.S
+    season_pills(f, y)
+    y += f.t["tab_height"] + f.M
+    if listed:
+        w = f.p["row"]["poster"]["width"]
+        h = int(w * 9 / 16)
+        desc = ["The thaw comes early and the timetable does not.", "A wire from the coast goes unanswered for nine days.", "Everyone on the platform has a reason to be elsewhere.", "The station votes."]
+        for i, t in enumerate(["1 Low Water", "2 The Second Bell", "3 Copper Wire", "4 All Hands", "5 Thin Ice"]):
+            f.card(f.L, y, w, h, "wide", i + 1, "", prog=.6 if i == 3 else None, state="watched" if i < 3 else None)
+            f.a(f.L + w + f.M, y, f.cw - w - f.M, None, "", f"<div style='{f.font('body', 600)}white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>{t}</div><div style='{f.font('caption')}color:#8a8e96'>48 min</div>"
+                f"<div style='{f.font('caption')}color:#c8ccd2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden'>{desc[i % 4]}</div>")
+            y += h + f.M + 8
+    else:
+        y = f.row(y, "wide", None, [4, 5], ["4 All Hands", "5 Thin Ice"], ["48 min", "51 min"], [.6, None])
+    y = f.row(y, "cast", f.s("detail_cast"), [11, 12, 13], ["Mira Okafor", "Jon Sandvik", "Lena Ruiz"], ["Ines", "Tomas", "Harbor master"], count="18")
+    if not listed:
+        f.row(y, "poster", f.s("detail_moreLikeThis"), [0, 9, 14], badges=True)
+    f.o.append(f"<div style='position:absolute;left:0;right:0;top:0;height:{f.p['content_top']}px;background:linear-gradient({f.bg} 85%,transparent)'></div>")
+    f.o.append(f"<div style='position:absolute;left:0;right:0;bottom:0;height:{f.H - f.BOT}px;background:linear-gradient(transparent,{f.bg})'></div>")
+    f.backbar()
+    # the hero's title has scrolled away, so the bar names the page
+    f.a(f.L + f.t["tab_height"] + f.M, f.p["bar"]["top"], None, f.p["bar"]["height"], "display:flex;align-items:center;" + f.font("heading", 600), "Juniper Station")
+    return f
+
+
+def states():
+    f = Phone(h=560, top=0, bottom=0)
+    y = f.G
+    lab = lambda x, yy, t: f.a(x, yy, None, None, f.font("caption") + "color:#8a8e96;", t)
+    for i, (t, st) in enumerate([("At rest", None), ("Pressed", "pressed"), ("Keyboard only", "key")]):
+        x = f.t["slots"]["poster"]["left_positions"][i]
+        lab(x, y, t)
+        f.card(x, y + 25, 108, 162, "poster", 2, "Orchard of Glass", state=st)
+    y += 25 + 162 + 25 + f.G
+    lab(f.L, y, "Pills: at rest, pressed, chosen")
+    f.pills(y + 25, [f.pill("Season 1"), f.pill("Season 2", press=True), f.pill("Season 3", sel=True)])
+    y += 25 + 30 + f.G
+    lab(f.L, y, "Play: at rest, pressed")
+    f.a(f.L, y + 25, None, None, f"display:flex;gap:{f.M}px;", f.button("Play", "play", 170) + f.button("Play", "play", 170, press=True))
+    y += 25 + 44 + f.G
+    lab(f.L, y, "Actions: Favorite is on, Watchlist pressed")
+    f.actions(y + 25, on=(0,), press=1)
+    return f
+
+
+def menu():
+    f = home()
+    t = f.t
+    rows = [("play", "Play"), ("info", "Go to series"), ("plus", "Add to watchlist"), ("eye", "Mark as watched")]
+    r = "".join(f"<div style='height:{t['button_height']}px;display:flex;align-items:center;gap:{f.M}px;padding:0 {f.M}px;{f.font('body')}'>{icon(g, 17)}{x}</div>" for g, x in rows)
+    f.o.append("<div style='position:absolute;inset:0;background:rgba(0,0,0,.4)'></div>")
+    f.o.append(f"<div style='position:absolute;left:0;right:0;bottom:0;background:{f.c['surface']['panel']};border-radius:17px 17px 0 0;padding:{f.M}px 0 {f.H - f.BOT + f.S}px;box-shadow:0 13px 44px rgba(0,0,0,.5)'>"
+               f"<div style='{f.font('heading', 600)}padding:0 {f.M}px {f.S}px'>Juniper Station</div>{r}</div>")
+    return f
+
+
+SHEETS = {
+    "home": lambda: [home().out("A (recommended)"), home(hero=True).out("B: with Bale's hero"), home(top=True).out("C: menu at the top")],
+    "library": lambda: [library().out("Movies"), library(scrolled=True, letters=True).out("Scrolled, letters open"), library(empty=True).out("Nothing matches the filters")],
+    "detail": lambda: [movie().out("Movie"), series().out("Series"), series_scrolled().out("Series, scrolled")],
+    "episodes": lambda: [series_scrolled().out("A: side to side (recommended)"), series_scrolled(listed=True).out("B: list")],
+    "states": lambda: [states().out("Touch"), menu().out("Press and hold a card")],
+    "loading": lambda: [home(loading=True).out("Home"), library(loading=True).out("Library"), movie(loading=True).out("Detail")],
+    "languages": lambda: [series("bg", lines=1).out("Bulgarian (longest button)"), movie("el", lines=2).out("Greek (longest caption)"), home(lang="ar").out("Arabic (mirrored)")],
+    "sizes": lambda: [series(w=320, h=568, top=20, bottom=0).out("Smallest, 320 wide"), series(w=360, h=740, top=24, bottom=0).out("Common Android, 360"), library(w=430, h=932, top=59, bottom=34).out("Largest iPhone, 430")],
+}
+
+
+def main():
+    out = Path(sys.argv[1])
+    out.mkdir(parents=True, exist_ok=True)
+    fonts = (UI / "fonts").as_uri()
+    for name, fn in SHEETS.items():
+        phones = fn()
+        import re
+        ws = [int(x) for p in phones for x in re.findall(r"position:relative;width:(\d+)px;height:\d+px;border-radius:44", p)]
+        hs = [int(x) for p in phones for x in re.findall(r"position:relative;width:\d+px;height:(\d+)px;border-radius:44", p)]
+        w, h = sum(ws) + 30 * (len(ws) + 1), max(hs) + 80
+        z = 1.6
+        (out / f"{name}.html").write_text(
+            f"<!doctype html><meta charset=utf-8><style>@font-face{{font-family:Inter;src:url({fonts}/InterVariable.ttf);font-weight:100 900}}@font-face{{font-family:'Plus Jakarta Sans';src:url({fonts}/PlusJakartaSans.ttf);font-weight:200 800}}"
+            f"*{{margin:0;padding:0;box-sizing:border-box}}body{{zoom:{z};background:#2b2d33;font-family:Inter,sans-serif;display:flex;gap:30px;padding:20px 30px;align-items:flex-start}}.cap{{color:#fff;font:600 17px Inter;height:40px;text-align:center}}</style>" + "".join(phones))
+        print(name, int(w * z), int(h * z))
+
+
+if __name__ == "__main__":
+    main()

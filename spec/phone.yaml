@@ -1,0 +1,43 @@
+# Phone inputs and phone rules, on top of Bale's docs/ui/ui-tokens.yaml (same expression language; see that file's
+# header). tools/phone_tokens.py merges the two. Everything not named here is Bale's, unchanged.
+# Extra built-in: row_fit(min, gap) = a row's cards when the row runs to the screen edge and the last one shows half
+# (the spec's own "half of the row it cuts" menu hint, B.3 item 3, turned sideways).
+platform:
+  canvas: [390, 844]          # CSS px; the running app passes the real window
+  safe: [16, 47]              # side = the page margin of both platforms and both official apps; top = env(safe-area-inset-top)
+  safe_bottom: 34             # env(safe-area-inset-bottom)
+  touch: 44                   # smallest comfortable touch target (Apple HIG 44 pt, WCAG 2.5.5 44 px)
+  step: 1                     # phones are 2x, 2.6x, 3x and 3.5x: only whole CSS px suit all of them
+unit: "touch / 20"            # replaces H / 270: Bale's button (20u) becomes exactly one touch target
+derived:
+  focus_reach: "0"            # no ring at rest, so cards sit on the safe line; the keyboard ring uses the margin
+  safe_bottom: "snap(H - safe_bottom_inset)"
+phone:
+  touch_gap: "max(gap.S, touch - tab_height)"    # between drawn-small controls, so their touch areas don't overlap
+  control_slop: "(touch - tab_height) / 2"
+  bar: {top: "safe_top", height: "touch"}
+  content_top: "safe_top + touch + gap.S"
+  tabs:
+    height: "gap.S + top_bar_icon_size + text.caption.line + gap.S"
+    top: "safe_bottom - phone.tabs.height"
+    content_bottom: "phone.tabs.top - gap.L"
+  row:
+    poster: "row_fit(card_minimum.poster, gap.M)"
+    wide: "row_fit(card_minimum.wide, gap.M)"
+    cast: "row_fit(card_minimum.cast, gap.M)"
+  row_art: {poster: "snap(phone.row.poster.width * 1.5)", wide: "snap(phone.row.wide.width * (1 / aspect.wide))"}
+  grid_art: "snap(slots.poster.width * 1.5)"
+  grid_row_gap: "gap.M"
+  # Detail: Bale's info box still hangs from the first-row line; the line leaves a heading and half a wide card showing.
+  line: "safe_bottom - tab_height - gap.M - snap(phone.row_art.wide / 2)"
+  detail:
+    details_top: "phone.line - gap.L - text.body.line"
+    synopsis_top: "phone.detail.details_top - gap.S - count.synopsis_lines * text.body.line"
+    actions_top: "phone.detail.synopsis_top - gap.M - text.caption.line - gap.S - touch"
+    play_top: "phone.detail.actions_top - gap.M - button_height"
+    meta_top: "phone.detail.play_top - gap.M - text.body.line"
+    logo_bottom: "phone.detail.meta_top - gap.M"
+    logo_top: "phone.detail.logo_bottom - logo_slot_max_height"
+    art_bottom: "max(phone.detail.meta_top, snap(W * 9 / 16))"
+  pressed: {card_veil: "0.14", step_up: "0.04"}
+  sheet: {radius: "radius.panel", row: "button_height", pad: "gap.M"}
