@@ -5,6 +5,7 @@
   import { api, ApiError, art, explain, media, query } from '../lib/api.svelte.ts';
   import { Viewing, type Change } from '../lib/playback.ts';
   import { cues, pick, shown, type Cue } from '../lib/subtitles.ts';
+  import { follow, type Way } from '../lib/held.ts';
   import { clock, code, language } from '../lib/text.ts';
   import type { Episode, Marker, Season, Subtitle, Track, Trickplay, Watch, WatchVersion } from '../lib/types.ts';
   import { turnTo, ui, type Play } from '../lib/ui.svelte.ts';
@@ -292,12 +293,17 @@
   }
   // The phone's Back leaves full screen before it closes a panel, and the phone then turns back to how it is held.
   // A browser may refuse to go back in by itself, so the next tap, or the phone being turned, tries again.
-  let way: 'landscape' | 'portrait' = 'landscape';
+  let way: Way = 'landscape';
   function stay() {
     if (matchMedia('(pointer: coarse)').matches && !document.fullscreenElement && !document.pictureInPictureElement) void turnTo(way);
   }
   function touched(e: PointerEvent) {
     if (e.pointerType === 'touch' && !(e.target as Element).closest('[data-leave], [data-turn]')) stay();
+  }
+  /** The phone was turned: the picture turns with it, even with auto-rotate off. Until then Turn's choice stands. */
+  function turned(to: Way) {
+    way = to;
+    if (!document.hidden && !document.pictureInPictureElement) void turnTo(to);
   }
   let quiet = false; // we closed full screen ourselves
   async function small() {
@@ -485,7 +491,8 @@
     ui.inPlayer = () => { if (!panel) return false; panel = null; return true; };
     void open(first.id, !!first.fromStart);
     const timer = setInterval(beat, 100);
-    return () => clearInterval(timer);
+    const still = matchMedia('(pointer: coarse)').matches && 'lock' in (screen.orientation ?? {}) ? follow(turned) : null;
+    return () => { clearInterval(timer); still?.(); };
   });
   onDestroy(() => {
     turn++;

@@ -154,3 +154,9 @@ Owner 2026-12-10: phase 1 shows the Play button, though nothing plays yet.
 - The tabs keep a phone's width, centred. Home's first row starts a tab bar higher, so the tabs don't cover it.
 - Rows and grids needed nothing: the spec's fit formulas already fill any width.
 - Not built: the half-folded player (picture above the crease, controls below), until a phone shows Safari reports it.
+
+## Turning the player (owner 2026-12-10)
+
+- Android: a video starts sideways, then turns when the phone is turned, read from its motion sensor, so auto-rotate
+  may be off. The Turn button's choice stands until the phone is turned again.
+- iPhone: a page can't turn the screen. Proposed: a "Turn your phone sideways" message; mockup shown, not yet approved.
