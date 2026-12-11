@@ -161,6 +161,8 @@ const PATH = { is_favorite: '/favorites/', in_watchlist: '/watchlist/', played: 
 export type Mark = keyof typeof PATH;
 class Marks {
   #changed = $state<Record<string, UserState>>({});
+  /** Rises when a favorite or the watchlist has changed. */
+  saved = $state(0);
   get(i: { content_id: string; user_state?: UserState }, k: Mark) {
     return this.#changed[i.content_id]?.[k] ?? i.user_state?.[k] ?? false;
   }
@@ -170,6 +172,7 @@ class Marks {
     set(on);
     try {
       await api(PATH[k] + encodeURIComponent(i.content_id), { method: on ? (k === 'played' ? 'POST' : 'PUT') : 'DELETE' });
+      if (k !== 'played') this.saved++;
     } catch (e) {
       set(!on);
       ui.say(explain(e));

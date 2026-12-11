@@ -181,3 +181,9 @@ accent yet, so it uses the default one.
 - A server on plain Postgres search matches whole title words only ("linc" doesn't find "Lincoln"); that is the server's doing.
 - A person's page (`mockups/person.png`) opens from Search and from a title's cast. Photo and name share the poster columns;
   without a biography the lines below move up. If the server lacks their details it is asked once to look them up, as in Silo's app.
+
+## For You (owner 2026-12-11)
+
+- Recommended, Watchlist and Favorites are three pills that stay put. Recommended is the server's Discover rows.
+- The server's own "For You" row is headed "Top Picks", so the page's name isn't on it twice.
+- With nothing to suggest, Recommended says so. Silo's app falls back to the watchlist; here that is a tap away anyway.

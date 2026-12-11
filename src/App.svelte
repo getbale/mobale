@@ -2,6 +2,7 @@
   import { store } from './lib/api.svelte.ts';
   import { screen } from './lib/screen.svelte.ts';
   import { marks, ui } from './lib/ui.svelte.ts';
+  import ForYou from './pages/ForYou.svelte';
   import Home from './pages/Home.svelte';
   import Library from './pages/Library.svelte';
   import Person from './pages/Person.svelte';
@@ -40,6 +41,7 @@
         style:width={ui.player ? `${screen.at.w}px` : undefined} style:height={ui.player ? `${screen.at.h}px` : undefined}>
         {#if page.route.name === 'home'}<Home {active} />
         {:else if page.route.name === 'library'}<Library {active} />
+        {:else if page.route.name === 'foryou'}<ForYou {active} />
         {:else if page.route.name === 'title'}<Title route={page.route} {active} />
         {:else if page.route.name === 'person'}<Person route={page.route} />
         {:else if page.route.name === 'section'}<Section route={page.route} />
