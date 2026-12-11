@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   // Home's hero: the server's featured row. Moves on every 8 s (Silo's web app), can be swiped, opens on tap.
   // A copy of the last title sits before the first, and of the first after the last, so it loops.
   import { screen } from '../lib/screen.svelte.ts';
@@ -26,6 +27,8 @@
   function rest() {
     if (touching || n < 2) return;
     const k = Math.round(track.scrollLeft / track.clientWidth);
+    // The browser should have stopped it on a title; when it hasn't, finish the move.
+    if (Math.abs(track.scrollLeft - k * track.clientWidth) > 2) return to(k - lead());
     if (k === 0) to(n - 1, 'instant');
     else if (k === n + 1) to(0, 'instant');
   }
@@ -43,7 +46,8 @@
     settle = window.setTimeout(rest, 120);
   }
   // On first sight, and again when the phone turns.
-  $effect(() => { screen.at.w; n; if (at >= n) at = 0; to(at, 'instant'); });
+  // `at` is left out: it changes half way through a swipe, and moving the hero then pulls it away from the finger.
+  $effect(() => { screen.at.w; n; untrack(() => { if (at >= n) at = 0; to(at, 'instant'); }); });
   $effect(() => {
     if (idle || ui.sheet || n < 2 || calm.matches) return;
     const timer = setInterval(() => {
