@@ -8,7 +8,7 @@
   import { follow, type Way } from '../lib/held.ts';
   import { clock, code, language } from '../lib/text.ts';
   import type { Episode, Marker, Season, Subtitle, Track, Trickplay, Watch, WatchVersion } from '../lib/types.ts';
-  import { turnTo, ui, type Play } from '../lib/ui.svelte.ts';
+  import { turnTo, ui, upright, type Play } from '../lib/ui.svelte.ts';
   import Icon from '../ui/Icon.svelte';
 
   let { first }: { first: Play } = $props();
@@ -526,6 +526,7 @@
     clearTimeout(hideTimer);
     quiet = true;
     try { screen.orientation.unlock(); } catch { /* it was never locked */ }
+    setTimeout(upright);
     if (document.pictureInPictureElement) void document.exitPictureInPicture().catch(() => {});
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     if (navigator.mediaSession) {

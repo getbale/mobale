@@ -28,11 +28,11 @@ class PhoneResolver(ui_tokens.Resolver):
         self.names.update(touch=platform["touch"], safe_bottom_inset=platform["safe_bottom"])
         self.calls["row_fit"] = self.row_fit
 
-    def row_fit(self, minimum, gap):
-        """Whole cards plus half of the next one, from the content edge to the screen edge."""
-        room = self.names["W"] - self.names["content_left"]
-        count = max(1, math.floor((room - minimum / 2) / (minimum + gap)))
-        width = self.snap((room - count * gap) / (count + 0.5))
+    def row_fit(self, minimum, gap, least=1):
+        """Whole cards across the content width, so a row's two outer edges are the page's margins (owner 2026-12-11)."""
+        content = self.names["content_width"]
+        count = max(int(least), math.floor((content + gap) / (minimum + gap)))
+        width = self.snap((content - (count - 1) * gap) / count)
         return dict(minimum_width=minimum, count=count, width=width, pitch=width + gap)
 
 

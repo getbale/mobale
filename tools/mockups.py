@@ -665,7 +665,18 @@ def calendar(first=11, quiet=False, month=False, **kw):
     return f
 
 
+def big(make):
+    """The same page with wide cards one across instead of two."""
+    real = phone_tokens.PhoneResolver.row_fit
+    phone_tokens.PhoneResolver.row_fit = lambda self, minimum, gap, least=1: real(self, minimum, gap, 1)
+    try:
+        return make()
+    finally:
+        phone_tokens.PhoneResolver.row_fit = real
+
+
 SHEETS = {
+    "rails": lambda: [home().out("A: two across (recommended)"), big(home).out("B: one across"), series_scrolled().out("A: a series"), big(series_scrolled).out("B: a series")],
     "calendar": lambda: [calendar().out("1 Opens on today"), calendar(first=7).out("2 The whole week"), calendar(month=True).out("3 Tap the month"), calendar(quiet=True).out("4 A quiet week")],
     "foryou": lambda: [foryou().out("1 Recommended"), foryou("watch").out("2 Watchlist"), foryou("fav").out("3 Favorites"), foryou("watch", empty=True).out("4 Nothing saved yet")],
     "person": lambda: [person().out("A person"), person(bare=True).out("No photo, no biography")],

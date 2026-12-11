@@ -6,22 +6,16 @@ export const TABS = 54;
 /** Wider than this, pages use Bale's TV layout (app.css has the same number). Silo's app widens at 600 too. */
 export const WIDE = 600;
 
-/** A grid's cards: as many as fit across the content width (ui-tokens §2.3 rule 2). */
-export function fit(content: number, min: number) {
-  const count = Math.max(1, Math.floor((content + GAP.M) / (min + GAP.M)));
+/** A grid's or a row's cards: whole ones across the content width, so both outer edges are the page's margins. */
+export function fit(content: number, min: number, least = 1) {
+  const count = Math.max(least, Math.floor((content + GAP.M) / (min + GAP.M)));
   return { count, width: Math.floor((content - (count - 1) * GAP.M) / count) };
 }
 
-/** A row's cards: whole ones plus half of the next, up to the screen edge (audit, gap 4). */
-export function rowFit(screen: number, min: number) {
-  const room = screen - SIDE;
-  const count = Math.max(1, Math.floor((room - min / 2) / (min + GAP.M)));
-  return Math.floor((room - count * GAP.M) / (count + 0.5));
-}
-
 export function layout(w: number, h: number, top: number, bottom: number) {
-  const poster = rowFit(w, 96);
-  const wide = rowFit(w, 211);
+  const grid = fit(w - 2 * SIDE, 96);
+  const poster = grid.width;
+  const wide = fit(w - 2 * SIDE, 211, 2).width;
   const line = h - bottom - 30 - GAP.M - Math.floor(Math.floor((wide * 9) / 16) / 2);
   const wider = w >= WIDE;
   // Home has the tabs at the bottom; on a wide, short screen they would cover its first row.
@@ -32,7 +26,7 @@ export function layout(w: number, h: number, top: number, bottom: number) {
   return {
     w, h, top, bottom, poster, wide, line, homeLine, wider,
     cast: poster,
-    grid: fit(w - 2 * SIDE, 96),
+    grid,
     contentTop: top + BAR + GAP.S,
     /** Detail's artwork ends where its facts line starts. */
     detailArt: wider ? line - GAP.L - 17 - GAP.S : Math.max(artMin, synopsis - GAP.M - 69 - GAP.M - BAR - GAP.M - 17),

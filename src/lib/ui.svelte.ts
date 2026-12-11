@@ -65,6 +65,9 @@ class Ui {
       this.#sync();
     });
     this.#sync();
+    document.addEventListener('fullscreenchange', upright);
+    addEventListener('resize', upright);
+    upright();
   }
   reset() { this.pages = []; this.sheet = null; this.#depth = 0; history.replaceState({ d: 0 }, '', '#/home'); this.#sync(); }
 
@@ -137,9 +140,18 @@ export async function turnTo(way: 'landscape' | 'portrait'): Promise<boolean> {
   } catch { /* as it is held */ }
   // Closed before the browser had answered.
   if (!ui.player) {
-    try { window.screen.orientation.unlock(); if (document.fullscreenElement) await document.exitFullscreen(); } catch { /* neither was on */ }
+    try { window.screen.orientation.unlock(); if (document.fullscreenElement) await document.exitFullscreen(); await upright(); } catch { /* neither was on */ }
   }
   return turned;
+}
+
+/** Installed, Android lets a page hold the phone's menus upright. Leaving full screen ends that, so it is asked for again. */
+export async function upright() {
+  if (ui.player || document.fullscreenElement || !matchMedia('(display-mode: standalone)').matches) return;
+  try {
+    if (Math.min(window.screen.width, window.screen.height) < 600) await (window.screen.orientation as any).lock('portrait');
+    else window.screen.orientation.unlock();
+  } catch { /* a message asks for it instead */ }
 }
 
 // ---- titles

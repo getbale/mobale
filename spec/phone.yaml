@@ -1,7 +1,7 @@
 # Phone inputs and phone rules, on top of Bale's docs/ui/ui-tokens.yaml (same expression language; see that file's
 # header). tools/phone_tokens.py merges the two. Everything not named here is Bale's, unchanged.
-# Extra built-in: row_fit(min, gap) = a row's cards when the row runs to the screen edge and the last one shows half
-# (the spec's own "half of the row it cuts" menu hint, B.3 item 3, turned sideways).
+# Extra built-in: row_fit(min, gap, least) = whole cards across the content width, as a grid's, so rows and grids share
+# their outer edges (the spec's symmetric slots, decisions.md 8).
 platform:
   canvas: [390, 844]          # CSS px; the running app passes the real window
   safe: [16, 47]              # side = the page margin of both platforms and both official apps; top = env(safe-area-inset-top)
@@ -23,8 +23,8 @@ phone:
     content_bottom: "phone.tabs.top - gap.L"
   row:
     poster: "row_fit(card_minimum.poster, gap.M)"
-    wide: "row_fit(card_minimum.wide, gap.M)"
-    cast: "row_fit(card_minimum.cast, gap.M)"
+    wide: "row_fit(card_minimum.wide, gap.M, 2)"
+    cast: "row_fit(card_minimum.poster, gap.M)"
   row_art: {poster: "snap(phone.row.poster.width * 1.5)", wide: "snap(phone.row.wide.width * (1 / aspect.wide))"}
   grid_art: "snap(slots.poster.width * 1.5)"
   grid_row_gap: "gap.M"

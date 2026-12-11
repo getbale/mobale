@@ -20,7 +20,7 @@ Marks: **shared** = use as written; **TV** = does not apply; **variant** = same 
 3. **Insets are symmetric** (§2.1). Phones need a separate bottom inset (34 px under, 47 px above on iPhone).
 4. **The next card shows only because TV margins are wide** (§2.3 rule 4). A phone margin (16) is smaller than the gap
    (17), so a row looks as if it ends at the third poster. Rows on phones run to the screen edge and show half of the
-   next card, reusing the menus' half-row hint.
+   next card, reusing the menus' half-row hint. (Withdrawn 2026-12-11: whole cards only, see the end.)
 5. **Rows and grids can't share a card size on phones** (B.2 item 2), because of 4. Rows 136, grids 108 at 390 wide.
 6. **Some information shows only on focus**: secondary button labels, tab labels, a season's episode count, full
    captions, settings descriptions. The spec should say what a surface without focus shows instead.
@@ -187,3 +187,10 @@ accent yet, so it uses the default one.
 - Recommended, Watchlist and Favorites are three pills that stay put. Recommended is the server's Discover rows.
 - The server's own "For You" row is headed "Top Picks", so the page's name isn't on it twice.
 - With nothing to suggest, Recommended says so. Silo's app falls back to the watchlist; here that is a tap away anyway.
+
+## Rows and the upright phone (owner 2026-12-11)
+
+- Rows show whole cards only, in the grids' slots: three posters or people, two wide cards (`spec/phone.yaml`, `row_fit`).
+  This replaces the half card at the screen's edge (gap 4).
+- Menus are for an upright phone: held there where Mobale is installed on Android, and elsewhere a lying phone gets
+  "Turn your phone upright". Tablets and unfolded phones (600 px or more on their short side) turn freely.

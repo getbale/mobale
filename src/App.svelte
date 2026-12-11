@@ -13,10 +13,13 @@
   import SignIn from './pages/SignIn.svelte';
   import Soon from './pages/Soon.svelte';
   import Title from './pages/Title.svelte';
+  import Icon from './ui/Icon.svelte';
   import Sheet from './ui/Sheet.svelte';
   import Tabs from './ui/Tabs.svelte';
 
   ui.start();
+  const lying = $derived(screen.sideways && !ui.player);
+  const kept = $derived(screen.sideways || !!ui.player);
   const who = $derived(store.session?.profile ? `${store.session.base} ${store.session.user} ${store.session.profile.id}` : '');
   let was: string | undefined;
   // Another person's pages must not stay behind.
@@ -37,8 +40,8 @@
   {#key who}
     {#each ui.pages as page (page.key)}
       {@const active = page.key === ui.current && !ui.player}
-      <div class="page" class:off={!active} inert={!active || !!ui.sheet}
-        style:width={ui.player ? `${screen.at.w}px` : undefined} style:height={ui.player ? `${screen.at.h}px` : undefined}>
+      <div class="page" class:off={!active} inert={!active || !!ui.sheet || lying}
+        style:width={kept ? `${screen.at.w}px` : undefined} style:height={kept ? `${screen.at.h}px` : undefined}>
         {#if page.route.name === 'home'}<Home {active} />
         {:else if page.route.name === 'library'}<Library {active} />
         {:else if page.route.name === 'foryou'}<ForYou {active} />
@@ -54,9 +57,12 @@
   {/key}
 {/if}
 <Sheet />
+{#if lying}<div class="lying" role="alert"><Icon name="turn" size={44} /><h2>Turn your phone upright</h2></div>{/if}
 <div class="toast" class:on={ui.toast} role="status">{ui.toast}</div>
 
 <style>
+  .lying { position: fixed; z-index: 50; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--M); background: var(--bg); animation: lie 0.15s 0.4s backwards; }
+  @keyframes lie { from { opacity: 0; } }
   .toast { position: absolute; z-index: 40; left: 50%; bottom: calc(80px + var(--bottom)); translate: -50% 0; background: #fff; color: #111; padding: 10px 18px; border-radius: 20px; font-weight: 600; opacity: 0; transition: opacity 0.15s; pointer-events: none; max-width: 90%; text-align: center; width: max-content; }
   .toast.on { opacity: 1; }
 </style>
