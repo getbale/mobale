@@ -102,7 +102,7 @@ Marks: **shared** = use as written; **TV** = does not apply; **variant** = same 
 | PM-Home-3 Explore all | variant | A › on the row's heading as well as the last card |
 | PM-Movie-1 order, PM-Series-2, -5, -6 | shared | A tap on a season selects it at once |
 | PM-Movie-2 Synopsis opens the reader | shared | By tapping |
-| PM-Series-3, -4 One continuous episode row | shared | |
+| PM-Series-3, -4 One continuous episode row | shared | Owner 2026-12-10: confirmed on phones (render A), over a list |
 | PM-Detail-Scroll, PM-Series-7, PM-Detail-Actions | TV | |
 | PM-Cal, PM-Search, PM-Settings | variant | Not in phase 1 |
 | PM-Grid-1–3 | TV | A–Z applies when the finger lifts |
