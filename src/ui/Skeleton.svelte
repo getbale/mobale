@@ -5,7 +5,7 @@
 </script>
 
 {#if hero}
-  <div class="hero wait" style:min-height="{screen.at.homeLine + 17}px" style:padding-bottom="43px" style:margin-bottom="9px">
+  <div class="hero wait" style:min-height="{screen.at.home.wide.line + 17}px" style:padding-bottom="43px" style:margin-bottom="9px">
     <div class="sk" style="width:60%;height:88px;border-radius:13px;margin-bottom:19px"></div>
     <div class="sk" style="width:70%;height:13px;margin-bottom:21px"></div>
     <div class="sk" style="height:13px;margin-bottom:4px"></div>

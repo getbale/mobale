@@ -29,7 +29,7 @@
     failed = null;
     try {
       const s = screen.at;
-      const r = await api<{ sections: Section[] }>(`/home/sections?${query({ poster_width: px(s.poster), backdrop_width: px(Math.min(1280, Math.max(s.w, (s.heroArt * 16) / 9))), logo_width: px(320) })}`);
+      const r = await api<{ sections: Section[] }>(`/home/sections?${query({ poster_width: px(s.poster), backdrop_width: px(Math.min(1280, Math.max(s.w, (s.home.wide.art * 16) / 9))), logo_width: px(320) })}`);
       sections = r.sections
         .map((x) => ({ ...x, items: x.items.filter((i) => VIDEO.includes(i.type)) }))
         .filter((x) => x.items.length);
@@ -45,6 +45,7 @@
   const hero = $derived(sections?.find(isHero));
   const rows = $derived(sections?.filter((s) => s !== hero) ?? []);
   const wide = (s: Section) => s.section_type === 'continue_watching';
+  const home = $derived(screen.at.home[!rows[0] || wide(rows[0]) ? 'wide' : 'poster']);
   $effect(() => { if (ui.toTop && active) view.scrollTo({ top: 0, behavior: 'smooth' }); });
   // A hero is the page's own backdrop.
   const lit = $derived(!!hero || (!sections && expectHero));
@@ -55,7 +56,7 @@
 <div class="view" class:solid={lit} class:plain={!lit} bind:this={view} onscroll={() => (y = view.scrollTop)}>
   {#if sections}
     <div class="fadein" style:padding-top={hero ? '0' : 'var(--content-top)'} style="padding-bottom:var(--tabs)">
-      {#if hero}<Hero items={hero.items.slice(0, 10)} idle={!active || y > screen.at.h * 0.4} />{/if}
+      {#if hero}<Hero {home} items={hero.items.slice(0, 10)} idle={!active || y > screen.at.h * 0.4} />{/if}
       {#each rows as s (s.id)}
         <Row title={s.title} onall={wide(s) ? undefined : () => ui.go(`#/section/${encodeURIComponent(s.id)}?t=${encodeURIComponent(s.title)}`)}>
           {#each s.items as item (item.content_id)}
@@ -71,4 +72,4 @@
   {/if}
 </div>
 {#if !sections && !failed}<div class="sweep"></div>{/if}
-<TopBar clear={!lit || y < screen.at.homeLine - 160} />
+<TopBar clear={!lit || y < home.line - 160} />

@@ -9,7 +9,7 @@
   import Logo from './Logo.svelte';
   import Pic from './Pic.svelte';
 
-  let { items, idle }: { items: Item[]; idle: boolean } = $props();
+  let { items, idle, home }: { items: Item[]; idle: boolean; home: { line: number; art: number } } = $props();
   const STEP = 8000;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const n = $derived(items.length);
@@ -62,9 +62,9 @@
 <div class="track" role="group" aria-label="Featured" bind:this={track} {onscroll} ontouchstart={() => (touching = true)} ontouchend={lift} ontouchcancel={lift}>
   {#each loop as item, k (k)}
     {@const copy = n > 1 && (k === 0 || k === n + 1)}
-    <div class="hero" role="link" tabindex={copy ? -1 : 0} aria-hidden={copy} style:min-height="{screen.at.homeLine + 17}px"
+    <div class="hero" role="link" tabindex={copy ? -1 : 0} aria-hidden={copy} style:min-height="{home.line + 17}px"
       onclick={() => openTitle(item)} onkeydown={(e) => e.key === 'Enter' && openTitle(item)}>
-      <div class="art" style:height="{screen.at.heroArt}px"><Pic src={item.backdrop_url ?? item.poster_url} hash={item.backdrop_url ? item.backdrop_thumbhash : item.poster_thumbhash} eager={k < 2} /></div>
+      <div class="art" style:height="{home.art}px"><Pic src={item.backdrop_url ?? item.poster_url} hash={item.backdrop_url ? item.backdrop_thumbhash : item.poster_thumbhash} eager={k < 2} /></div>
       <Logo {item} />
       <Facts {item} />
       <div class="syn two">{item.overview ?? ''}</div>

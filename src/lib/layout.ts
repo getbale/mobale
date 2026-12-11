@@ -18,20 +18,25 @@ export function layout(w: number, h: number, top: number, bottom: number) {
   const wide = fit(w - 2 * SIDE, 211, 2).width;
   const line = h - bottom - 30 - GAP.M - Math.floor(Math.floor((wide * 9) / 16) / 2);
   const wider = w >= WIDE;
-  // Home has the tabs at the bottom; on a wide, short screen they would cover its first row.
-  const homeLine = wider ? line - TABS : line;
+  // Home opens with its first row whole, resting an L above the tabs; the hero has what is above that.
+  const home = (row: number) => {
+    const at = h - bottom - TABS - GAP.L - row - GAP.L;
+    const above = at - GAP.L - 17 - GAP.S;
+    return { line: at, art: wider ? above : Math.max(Math.floor((w * 9) / 16), above - 34 - GAP.S - 17) };
+  };
+  const heading = 22 + GAP.M;
   const synopsis = line - GAP.L - 17 - GAP.S - 34;
   // 16:9 across the screen, but never below the first row's line: a wide window would push the art past the hero.
   const artMin = Math.min(Math.floor((w * 9) / 16), line);
   return {
-    w, h, top, bottom, poster, wide, line, homeLine, wider,
+    w, h, top, bottom, poster, wide, line, wider,
     cast: poster,
     grid,
     contentTop: top + BAR + GAP.S,
     /** Detail's artwork ends where its facts line starts. */
     detailArt: wider ? line - GAP.L - 17 - GAP.S : Math.max(artMin, synopsis - GAP.M - 69 - GAP.M - BAR - GAP.M - 17),
-    /** Home's hero has no buttons, so everything above the synopsis moves down. */
-    heroArt: wider ? homeLine - GAP.L - 17 - GAP.S : Math.max(artMin, synopsis - GAP.S - 17),
+    /** Home's hero, over a first row of wide cards (two lines under them) or of posters. */
+    home: { wide: home(heading + Math.floor((wide * 9) / 16) + GAP.S + 34), poster: home(heading + Math.floor(poster * 1.5) + GAP.S + 17) },
   };
 }
 export type Layout = ReturnType<typeof layout>;
