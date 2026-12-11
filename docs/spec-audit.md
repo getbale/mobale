@@ -54,7 +54,7 @@ Marks: **shared** = use as written; **TV** = does not apply; **variant** = same 
 |---|---|---|
 | B.1 Info box bands and order | variant | Logo, facts, Play, actions, synopsis, details, then the first row |
 | B.1 Backdrop | variant | Full width, top of the screen to the facts line; fades down instead of sideways |
-| B.1 Home hero | variant | None, as both official phone apps (renders A/B) |
+| B.1 Home hero | variant | Owner 2026-12-10: follows the server. The first non-empty `featured` home section (not a collections row) is the hero (B) and leaves the rows; with none, no hero (A). Silo's web app does the same; its phone apps show that section as a row. Sections marked web-only never reach phone clients |
 | B.1 One caption line per card | shared | |
 | B.1 Resume progress inside Play | shared | Play is full width |
 | B.1 Action row | variant | Four circles, label always under each. Wraps to two lines (Greek 128 px in 89 px); may shrink to 80 % as on iOS |
