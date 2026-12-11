@@ -62,6 +62,7 @@
     const mine = ++turn;
     const last = viewing;
     viewing = null;
+    tell('playing');
     if (last) void last.stop(t);
     detach();
     id = content;
@@ -91,7 +92,7 @@
       void extras(mine, got, version);
       nowPlaying();
     } catch (e) {
-      if (mine === turn) problem = explain(e);
+      if (mine === turn) { problem = explain(e); tell('none'); }
     }
   }
   async function extras(mine: number, got: Watch, v: WatchVersion) {
@@ -115,6 +116,9 @@
   }
 
   // ---- the stream
+  /** What the phone's own controls say. Firefox for Android drops its hold of the screen whenever this changes, so a video
+   * loaded anew (a seek, another sound) counts as playing until it does. */
+  const tell = (state: MediaSessionPlaybackState) => { if (navigator.mediaSession) navigator.mediaSession.playbackState = state; };
   function detach() {
     hls?.destroy();
     hls = null;
@@ -160,7 +164,7 @@
   function go() {
     video.playbackRate = speed;
     // A browser that won't start by itself shows Play instead.
-    video.play().catch((e) => { if (e?.name === 'NotAllowedError') { loading = false; show(true); } });
+    video.play().catch((e) => { if (e?.name === 'NotAllowedError') { loading = false; show(true); tell('paused'); } });
   }
   async function failed(why: string) {
     const at = wanted ?? t;
@@ -169,6 +173,7 @@
     viewing.stop(at);
     viewing = null;
     detach();
+    tell('none');
     problem = 'This video stopped playing.';
   }
   async function change(op: Change, at: number, tracks?: { audio?: Track; subtitle?: Track }, why?: string) {
@@ -176,6 +181,7 @@
     if (!v) return;
     waiting = true;
     wanted = at;
+    tell('playing');
     try {
       await v.change(op, at, tracks, why);
       if (viewing === v) await attach(at);
@@ -188,6 +194,7 @@
     if (status === 404 && recovered++ < 3) return void open(id, false, at);
     problem = explain(e);
     detach();
+    tell('none');
   }
   function report() {
     const v = viewing;
@@ -556,6 +563,7 @@
     if (document.pictureInPictureElement) void document.exitPictureInPicture().catch(() => {});
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     if (navigator.mediaSession) {
+      tell('none');
       navigator.mediaSession.metadata = null;
       for (const a of ['play', 'pause', 'seekbackward', 'seekforward', 'seekto'] as const) try { navigator.mediaSession.setActionHandler(a, null); } catch { /* as above */ }
     }
@@ -574,8 +582,8 @@
 <main onpointerupcapture={touched} class="player" class:tall class:up class:fill class:scrub={scrub !== null} aria-label={what?.title ?? first.title}>
   <!-- svelte-ignore a11y_media_has_caption -->
   <video bind:this={video} playsinline preload="auto"
-    onplaying={() => { slipped(); on = true; waiting = false; wanted = null; if (loading) { loading = false; show(true); report(); } }}
-    onplay={() => { on = true; show(up); }} onpause={() => { on = false; if (!loading) { show(true); report(); } }}
+    onplaying={() => { slipped(); tell('playing'); on = true; waiting = false; wanted = null; if (loading) { loading = false; show(true); report(); } }}
+    onplay={() => { on = true; tell('playing'); show(up); }} onpause={() => { on = false; if (!waiting) tell('paused'); if (!loading) { show(true); report(); } }}
     onwaiting={() => (waiting = true)} oncanplay={() => (waiting = false)}
     onseeked={() => { wanted = null; waiting = false; report(); }}
     onended={ended} onerror={() => { if (!hls && video.getAttribute('src')) void failed(video.error?.code === 2 ? 'network_error' : 'decoder_error'); }}></video>

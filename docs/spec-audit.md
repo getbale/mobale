@@ -149,8 +149,9 @@ Owner 2026-12-10: phase 1 shows the Play button, though nothing plays yet.
   of the audio (silo-server issue 2441). To be undone once Silo or Firefox fixes it.
 - Subtitle links, unlike stream links, carry no pass: they are fetched with the `Authorization` header (protocol v3 §4.2).
 - Seek previews' links are signed, so they are used exactly as given.
-- Firefox for Android lets go of the sideways screen whenever a video reloads (`MediaSessionFullscreenFeature`); the
-  player then asks for it again.
+- Firefox for Android lets go of the sideways screen whenever the media session's state changes
+  (`MediaSessionFullscreenFeature`). The player says "playing" through a reload, and asks for the screen again if it
+  turns all the same.
 - Next: decoding on the phone with Silo's own browser engine, so the server converts less.
 
 ## Unfolded phones and other wide screens (owner 2026-12-11: option A)
