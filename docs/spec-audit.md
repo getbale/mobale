@@ -194,3 +194,5 @@ accent yet, so it uses the default one.
   This replaces the half card at the screen's edge (gap 4).
 - Menus are for an upright phone: held there where Mobale is installed on Android, and elsewhere a lying phone gets
   "Turn your phone upright". Tablets and unfolded phones (600 px or more on their short side) turn freely.
+- A swipe up or down acts like a key press: pages of rows move one row and stop with it under the header. Grids stop on
+  whole rows too, but a hard flick may pass several. Touch only; a mouse wheel scrolls freely.

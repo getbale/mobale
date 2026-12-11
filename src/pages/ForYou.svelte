@@ -71,7 +71,7 @@
     </Grid>
   {/key}
 {:else}
-  <div class="view" style:mask-image="linear-gradient(transparent {top - GAP.M}px,#000 {top}px)" bind:this={view}>
+  <div class="view" style:mask-image="linear-gradient(transparent {top - GAP.M}px,#000 {top}px)" style:scroll-padding-top="{top}px" bind:this={view}>
     {#if rows?.length}
       <div class="fadein" style="padding-bottom:calc(var(--tabs) + 30px)" style:padding-top="{top}px">
         {#each rows as r, k (`${r.kind} ${r.key} ${k}`)}

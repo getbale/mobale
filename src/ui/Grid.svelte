@@ -70,12 +70,13 @@
   }
 </script>
 
-<div class="view" style:mask-image="linear-gradient(transparent {top - GAP.M}px,#000 {top}px)" bind:this={view} onscroll={() => (y = view!.scrollTop)}>
+<div class="view" style:mask-image="linear-gradient(transparent {top - GAP.M}px,#000 {top}px)" style:scroll-padding-top="{top}px" bind:this={view} onscroll={() => (y = view!.scrollTop)}>
   {#if failed}<Problem error={failed} retry={restart} />
   {:else if total === 0 && !lead}<div class="message">{@render empty()}</div>
   {:else}
     <div style:height="calc({from + rows * pitch}px + {foot})" style="position:relative">
       {#if lead}<div class="lead" style:top="{top}px" bind:clientHeight={led}>{@render lead()}</div>{/if}
+      {#each { length: rows } as _, r (r)}{#if r || !lead}<i class="mark" style:top="{from + r * pitch}px"></i>{/if}{/each}
       {#each shown as k (k)}
         <div class="cell" style:width="{w}px" style:transform="translate({SIDE + (k % col) * (w + GAP.M)}px,{from + Math.floor(k / col) * pitch}px)">
           {#if items[k]}<Card item={items[k]} />{:else}<div class="sk" style="aspect-ratio:2/3;border-radius:6px"></div><div class="sk" style="width:70%;height:13px;margin-top:10px"></div>{/if}
@@ -88,5 +89,6 @@
 
 <style>
   .cell { position: absolute; left: 0; top: 0; contain: layout; }
+  .mark { position: absolute; height: 1px; width: 1px; pointer-events: none; }
   .lead { position: absolute; left: 0; right: 0; display: flow-root; }
 </style>

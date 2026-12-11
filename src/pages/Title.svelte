@@ -144,7 +144,7 @@
       <div class="q one">{details(d) || ' '}</div>
     </div>
     {#if seasons.length}
-      <div class="pills" style="margin-bottom:10px">
+      <div class="pills stop" style="margin-bottom:10px">
         {#each seasons as x (x.season_number)}
           <button class="pill" class:on={x.season_number === season} onclick={() => choose(x.season_number)}
             style:background-image={share(x) ? `linear-gradient(to right,transparent ${share(x)}%,#00000073 ${share(x)}%)` : undefined}>{x.title}</button>

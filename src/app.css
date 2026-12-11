@@ -37,6 +37,13 @@ h2 { font-size: 17px; line-height: 22px; font-weight: 600; }
 .view::-webkit-scrollbar, .rail::-webkit-scrollbar, .pills::-webkit-scrollbar { display: none; }
 .message { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--M); padding: 0 var(--G); text-align: center; color: var(--t2); }
 
+/* By touch, a swipe moves a row: pages stop at each, grids at any. A row lands under the page's header. */
+@media (pointer: coarse) {
+  .view { scroll-snap-type: y mandatory; scroll-padding-top: var(--content-top); }
+  .view .hero:not(.wait), .view .sec:not(.wait), .view .stop { scroll-snap-align: start; scroll-snap-stop: always; }
+  .view .lead, .view .lead .head, .view .mark { scroll-snap-align: start; }
+}
+
 /* header */
 .top { position: absolute; z-index: 5; inset: 0 0 auto; height: var(--content-top); padding: var(--top) var(--G) 0; display: flex; gap: 14px; pointer-events: none; background: linear-gradient(var(--bg) 60%, var(--bg0)); }
 .top.clear { background: none; }

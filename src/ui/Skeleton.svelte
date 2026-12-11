@@ -5,7 +5,7 @@
 </script>
 
 {#if hero}
-  <div class="hero" style:min-height="{screen.at.homeLine + 17}px" style:padding-bottom="43px" style:margin-bottom="9px">
+  <div class="hero wait" style:min-height="{screen.at.homeLine + 17}px" style:padding-bottom="43px" style:margin-bottom="9px">
     <div class="sk" style="width:60%;height:88px;border-radius:13px;margin-bottom:19px"></div>
     <div class="sk" style="width:70%;height:13px;margin-bottom:21px"></div>
     <div class="sk" style="height:13px;margin-bottom:4px"></div>
@@ -13,7 +13,7 @@
     <div class="sk" style="height:13px;width:60%"></div>
   </div>
 {/if}
-<div class="sec" style="padding-left:16px;overflow:hidden">
+<div class="sec wait" style="padding-left:16px;overflow:hidden">
   <div class="sk" style="width:40%;height:17px;margin-bottom:22px"></div>
   <div style="display:flex;gap:17px">
     {#each { length: 4 } as _, k (k)}
