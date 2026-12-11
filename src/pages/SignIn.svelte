@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { address, connect, explain, FIXED_SERVER, offline, signIn, store, type ServerInfo } from '../lib/api.svelte.ts';
+  import { address, connect, DEMO_ONLY, explain, FIXED_SERVER, offline, signIn, store, type ServerInfo } from '../lib/api.svelte.ts';
   import Icon from '../ui/Icon.svelte';
 
   let server = $state('');
@@ -39,8 +39,10 @@
       {#if error}<p class="bad" role="alert">{error}</p>{/if}
       <button class="btn primary" disabled={busy || (!FIXED_SERVER && !server.trim())}>{FIXED_SERVER ? 'Try again' : 'Connect'}</button>
     {:else}
-      <h1>{host ? `Sign in to ${host}` : 'Sign in'}</h1>
-      {#if info.password}
+      <h1>{DEMO_ONLY ? 'Mobale demo' : host ? `Sign in to ${host}` : 'Sign in'}</h1>
+      {#if DEMO_ONLY}
+        <p>Browse Silo’s public demo server. Everyone shares one account, and nothing plays yet.</p>
+      {:else if info.password}
         <p>Enter your username and password.</p>
         <label><Icon name="user" /><input bind:value={username} placeholder="Username" autocapitalize="off" autocomplete="username" spellcheck="false" /></label>
         <label>
@@ -51,8 +53,8 @@
         <p>This server doesn’t use passwords, so Mobale can’t sign in to it yet.</p>
       {/if}
       {#if error}<p class="bad" role="alert">{error}</p>{/if}
-      {#if info.password}<button class="btn primary" disabled={busy || !username.trim() || !password}>Sign in</button>{/if}
-      {#if info.demo}<button class="btn" type="button" disabled={busy} onclick={() => attempt(() => signIn(info!.base, 'demo'))}>Try the demo</button>{/if}
+      {#if info.password && !DEMO_ONLY}<button class="btn primary" disabled={busy || !username.trim() || !password}>Sign in</button>{/if}
+      {#if info.demo}<button class="btn" class:primary={DEMO_ONLY} type="button" disabled={busy} onclick={() => attempt(() => signIn(info!.base, 'demo'))}>Try the demo</button>{/if}
       {#if !FIXED_SERVER}<button class="btn" type="button" onclick={() => { info = null; error = ''; }}>Change server</button>{/if}
     {/if}
   </form>

@@ -7,6 +7,7 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host --port 4610 --strictPort",
+    "deploy:demo": "MOBALE_DEMO=1 vite build --outDir dist-demo && wrangler pages deploy dist-demo --project-name mobale --branch main --commit-dirty=true",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "node --test \"tests/*.test.ts\""
   },
