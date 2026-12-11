@@ -9,4 +9,4 @@ The app's name is **Mobale**, everywhere users see it.
 - Behaviour follows Silo's official apps.
 - Spec and mockups first; the owner approves mockups before they are built.
 - Phase 1: Home, one library grid and Detail, browse only. No playback.
-- Never commit server addresses, account names, media titles, credentials or local paths.
+- Never commit the owner's real name (set git's user.name in every new repo first), server addresses, account names, media titles, credentials or local paths.
