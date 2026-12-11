@@ -81,6 +81,11 @@ h2 small{font:500 13px/17px Inter;color:var(--t3);margin-inline-start:8px}
 .meta{color:var(--t2);margin-bottom:17px}.hero .btn{margin-bottom:17px}.hero .acts{margin-bottom:17px}.syn{margin-bottom:8px}
 .rt{display:inline-block;height:15px;line-height:15px;padding:0 4px;border-radius:3px;font:700 11px/15px "Plus Jakarta Sans";vertical-align:middle}.im{background:#F5C518;color:#000}.tm{background:#0D253F;color:#90CEA1;box-shadow:inset 0 0 0 1px #01B4E4}
 .eps{padding:0 var(--G)}.eps .ep{display:flex;gap:17px;width:100%;margin-bottom:17px}.eps .ep .pic{flex:none;height:fit-content}
+/* home hero */
+#hs{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}#hs::-webkit-scrollbar{display:none}
+#hs .hero{flex:none;width:100%;scroll-snap-align:start;scroll-snap-stop:always;cursor:pointer;padding-bottom:43px}
+#dots{position:relative;z-index:2;height:44px;margin:-44px 0 0;display:flex;justify-content:center}#dots button{width:24px;height:44px;display:grid;place-items:center}
+#dots i{display:block;width:6px;height:6px;border-radius:3px;background:#ffffff4d;overflow:hidden;transition:width .15s}#dots .on{width:34px}#dots .on i{width:22px}#dots b{display:block;width:0;height:100%;background:#fff}
 /* sheet, toast, skeleton */
 #ov{position:absolute;inset:0;z-index:20;background:#0006;display:none;align-items:flex-end;animation:in .12s}#ov.on{display:flex}
 #sh{width:100%;max-height:80%;overflow:auto;background:var(--panel);border-radius:17px 17px 0 0;padding:17px 0 25px;box-shadow:0 13px 44px #0008;animation:up .2s cubic-bezier(.2,.8,.3,1)}@keyframes up{from{transform:translateY(40%)}}
@@ -102,7 +107,7 @@ const ic=(n,z=17,f='none')=>`<svg aria-hidden="true" width="${z}" height="${z}" 
 const T='The Copper Tide|Lamplighter Nine,s|Orchard of Glass|Slow Comet|Two Rivers Late|Winter Ferry,s|Juniper Station,s|The Paper Cartographer|Night Gardeners,s|Half a Meridian|Saltwind|A Quiet Engine|Ember Road|Northlight,s|The Last Tollkeeper|Seven Kites,s|Acre of Rain|Bellwether,s|Blue Hour Motel|Candle Physics|Distant Kin,s|Every Other Tuesday|Fathom Street,s|Garnet|Hollow Season|Ink and Iron|January Field|Kestrel Row,s|Low Orbit Café|Marrow Lake,s|Nine Doors Down|Opal Line|Plain Weather|Quarry|Rook & Sons,s|Small Thunder|Tin Harvest|Umber|Violet Protocol,s|Wren|Yesterday Pier|Zinc'.split('|').map((x,i)=>{const[n,s]=x.split(',');return{i,n,s:!!s,key:n.replace(/^(The|A) /,''),y:1998+i*7%28}});
 const SYN='When the harbor freezes over, a ferry pilot and a retired mapmaker follow a light that appears only on the longest night, and find a town that no chart admits to. The town has been expecting them for thirty years.';
 const EP=[['Low Water','The thaw comes early and the timetable does not.'],['The Second Bell','A wire from the coast goes unanswered for nine days.'],['Copper Wire','Everyone on the platform has a reason to be elsewhere.'],['All Hands','The station votes.'],['Thin Ice','Someone has been sleeping in the signal box.'],['What the River Kept','A letter arrives with the wrong name and the right secret.']];
-const st={home:'A',ep:'A',play:'on',lib:0,sort:'Title',filt:'',fav:{},list:{3:1},seen:{},strip:1};
+const st={home:'B',ep:'A',play:'on',lib:0,sort:'Title',filt:'',fav:{},list:{3:1},seen:{},strip:1};
 const seen={},scr={},rails={};let uid=0,route='',W=390,H=844;
 function art(seed,w,h,title){let a=seed*9301+49297;const R=(x,y)=>(a=(a*9301+49297)%233280,x+a/233280*(y-x)),hue=(seed*67+200)%360,id='g'+uid++;R(0,1);let o='';const cx=w*R(.3,.75),cy=h*R(.28,.42);
  for(let k=0;k<3;k++){let p='';for(let i=0;i<7;i++)p+=`${(w*i/6).toFixed()},${(h*(.52+.15*k)+R(-.09,.09)*h).toFixed()} `;o+=`<polygon points="0,${h} ${p}${w},${h}" fill="hsl(${hue+12*k} 38% ${30-9*k}%)"/>`}
@@ -121,12 +126,21 @@ const line=()=>Math.max(H-30-17-Math.floor(rowW(211)*9/32),470);
 function strip(){const s=$('#strip'),o=(k,l,v)=>`<span>${l}</span>`+v.map(([x,n])=>`<button data-opt="${k}:${x}" aria-pressed="${st[k]===x}">${n}</button>`).join('');
  const t=/^title-(\d+)/.exec(route),ser=t&&T[t[1]].s;
  s.innerHTML=(t?(ser?o('ep','Episodes',[['A','A row'],['B','B list']]):o('play','Play button',[['on','Show'],['off','Hide']])):o('home','Home',[['A','A'],['B','B hero'],['C','C top']]))+`<button data-hide aria-label="Hide options">×</button>`;s.className=st.strip?'':'off'}
+// ---- home hero: changes every 8 s, can be swiped, opens on tap. A copy of the last slide sits before the first and the reverse, so it loops.
+const HERO=[3,6,1,14,9],STEP=8000,calm=matchMedia('(prefers-reduced-motion:reduce)');let hi=0,ht=0,touching=0,hq;
+function heroGo(n,how='smooth'){const h=$('#hs');if(h)h.scrollTo({left:(n+1)*h.clientWidth,behavior:calm.matches?'instant':how})}
+function dots(){document.querySelectorAll('[data-dot]').forEach((b,k)=>{b.className=k==hi?'on':'';b.querySelector('b').style.width=k==hi?(calm.matches?100:ht/STEP*100)+'%':0})}
+function heroRest(){const h=$('#hs');if(!h||touching)return;const n=HERO.length,k=Math.round(h.scrollLeft/h.clientWidth);if(k==0||k==n+1)heroGo(k?0:n-1,'instant')}
+function heroOn(){const h=$('#hs');if(!h)return;ht=0;heroGo(hi,'instant');dots();h.addEventListener('scroll',()=>{const n=HERO.length,k=(Math.round(h.scrollLeft/h.clientWidth)-1+n)%n;if(k!=hi){hi=k;ht=0;dots()}clearTimeout(hq);hq=setTimeout(heroRest,120)},{passive:true});
+ h.addEventListener('touchstart',()=>touching=1,{passive:true})}
+for(const n of['touchend','touchcancel'])addEventListener(n,e=>{if(!e.touches.length&&touching){touching=0;ht=0;clearTimeout(hq);hq=setTimeout(heroRest,120)}},{passive:true});
+setInterval(()=>{if(!$('#hs')||touching||calm.matches||document.hidden||$('#ov').className||view.scrollTop>H*.4)return;ht+=100;if(ht>=STEP){ht=0;heroGo(hi+1)}dots()},100);
 // ---- pages
 function pgHome(sk){const y=st.strip?60:60;
- if(sk){const r=(w,ar,r2)=>`<div class="sec" style="padding-inline-start:16px"><div class="sk" style="width:40%;height:17px;margin-bottom:22px"></div><div style="display:flex;gap:17px">${[0,1,2].map(()=>`<div style="flex:none;width:${w}px"><div class="sk" style="aspect-ratio:${ar};border-radius:${r2}px"></div><div class="sk" style="width:70%;height:13px;margin:10px 0 ${ar=='16/9'?19:2}px"></div></div>`).join('')}</div></div>`;return`<div style="padding-top:60px">${r(rowW(211),'16/9',13)}${r(rowW(96),'2/3',6).repeat(2)}</div><div class="sw"></div>`}
- const t=T[3];let hero='';
- if(st.home=='B')hero=`<div class="hero" data-t="3" style="min-height:${line()}px"><div class="art" style="height:${line()-26-17-8-34-8-17-8}px">${art(3,640,700)}</div><div class="logo">${t.n}</div><div class="meta one">${meta(t)}</div><div class="syn two">${SYN}</div><div class="q one">English Stereo &nbsp;·&nbsp; Subtitles off &nbsp;·&nbsp; HD</div></div>`;
- return`<div style="padding:${hero?0:y}px 0 84px">${hero}${sec('Continue Watching',wideCard(T[3],'54m left',46)+wideCard(T[6],'S2:E4 · 21m left',60)+wideCard(T[10],'1h 12m left',20)+wideCard(T[15],'S1:E2 · 8m left',82),'cw')}${posters([0,1,2,12,17,20,24,33],'ra','Recently Added')}${posters([8,9,11,14,22,30,35,38],'rs','Ready to start')}${posters([4,7,13,18,27,31,36,39],'tr','Trending')}</div>`}
+ if(sk){const hs=st.home=='B'?`<div class="hero" style="min-height:${line()+17}px;padding-bottom:43px;margin-bottom:9px"><div class="sk" style="width:60%;height:88px;border-radius:13px;margin-bottom:19px"></div><div class="sk" style="width:70%;height:13px;margin-bottom:21px"></div><div class="sk" style="height:13px;margin-bottom:4px"></div><div class="sk" style="height:13px;width:80%;margin-bottom:12px"></div><div class="sk" style="height:13px;width:60%"></div></div>`:'';const r=(w,ar,r2)=>`<div class="sec" style="padding-inline-start:16px"><div class="sk" style="width:40%;height:17px;margin-bottom:22px"></div><div style="display:flex;gap:17px">${[0,1,2].map(()=>`<div style="flex:none;width:${w}px"><div class="sk" style="aspect-ratio:${ar};border-radius:${r2}px"></div><div class="sk" style="width:70%;height:13px;margin:10px 0 ${ar=='16/9'?19:2}px"></div></div>`).join('')}</div></div>`;return`<div style="padding-top:${hs?0:60}px">${hs}${r(rowW(211),'16/9',13)}${r(rowW(96),'2/3',6).repeat(2)}</div><div class="sw"></div>`}
+ let hero='';
+ if(st.home=='B'){const n=HERO.length,ids=[HERO[n-1],...HERO,HERO[0]];hero=`<div id="hs">${ids.map((i,k)=>{const t=T[i],cl=k<1||k>n;return`<div class="hero" data-t="${i}" ${cl?'aria-hidden="true"':'role="link" tabindex="0"'} style="min-height:${line()+17}px"><div class="art" style="height:${line()-26-17-8-34-8-17-8}px">${art(i,640,700)}</div><div class="logo">${t.n}</div><div class="meta one">${meta(t)}</div><div class="syn two">${SYN}</div><div class="q one">${t.s?'Drama · Mystery':'English Stereo · Subtitles off · HD'}</div></div>`}).join('')}</div><div id="dots">${HERO.map((i,k)=>`<button data-dot="${k}" aria-label="${T[i].n}"><i><b></b></i></button>`).join('')}</div>`}
+ return`<div style="padding:${hero?0:y}px 0 84px">${hero}${hero?'<div style="height:9px"></div>':''}${sec('Continue Watching',wideCard(T[3],'54m left',46)+wideCard(T[6],'S2:E4 · 21m left',60)+wideCard(T[10],'1h 12m left',20)+wideCard(T[15],'S1:E2 · 8m left',82),'cw')}${posters([0,1,2,12,17,20,24,33],'ra','Recently Added')}${posters([8,9,11,14,22,30,35,38],'rs','Ready to start')}${posters([4,7,13,18,27,31,36,39],'tr','Trending')}</div>`}
 function libList(){let l=T.filter(t=>t.s==!!st.lib);if(st.filt=='Unwatched')l=l.filter(t=>t.i%2);if(st.filt=='Shorts')l=[];return l.sort(st.sort=='Title'?(a,b)=>a.key.localeCompare(b.key):st.sort=='Year'?(a,b)=>b.y-a.y:(a,b)=>b.i-a.i)}
 function pgLib(sk){const l=libList(),gc=`grid-template-columns:repeat(${cols()},minmax(0,1fr))`;
  if(sk)return`<div class="grid" style="${gc}">${`<div><div class="sk" style="aspect-ratio:2/3;border-radius:6px"></div><div class="sk" style="width:70%;height:13px;margin:10px 0 2px"></div></div>`.repeat(12)}</div><div class="sw"></div>`;
@@ -152,7 +166,7 @@ function drawChrome(){const t=/^title-(\d+)/.exec(route);let o='';
  chrome.innerHTML=o}
 const body=sk=>{const t=/^title-(\d+)/.exec(route);return t?pgTitle(T[t[1]],sk):route=='home'?pgHome(sk):route=='library'?pgLib(sk):`<div class="empty">${route=='calendar'?'The Calendar':'For You'} isn't in the demo yet.</div>`};
 function saveRails(){view.querySelectorAll('[data-rail]').forEach(r=>rails[route+r.dataset.rail]=r.scrollLeft)}
-function fill(top,fresh){view.innerHTML=body();view.scrollTop=top||0;view.querySelectorAll('[data-rail]').forEach(r=>{const k=route+r.dataset.rail;if(k in rails){r.style.scrollSnapType='none';r.scrollLeft=rails[k];requestAnimationFrame(()=>r.style.scrollSnapType='')}});const er=$('#er');if(er){if(!(route+'ep' in rails))toEp(er,season*6-6+(season==2?3:0),0);er.addEventListener('scroll',()=>{const w=rowW(211)+17,i=Math.round(er.scrollLeft/w),s=Math.min(3,Math.floor(i/6)+1);if(s!=season&&!er.busy){season=s;pillsOn()}},{passive:true});er.addEventListener('pointerdown',()=>er.busy=0)}onScroll()}
+function fill(top,fresh){view.innerHTML=body();heroOn();view.scrollTop=top||0;view.querySelectorAll('[data-rail]').forEach(r=>{const k=route+r.dataset.rail;if(k in rails){r.style.scrollSnapType='none';r.scrollLeft=rails[k];requestAnimationFrame(()=>r.style.scrollSnapType='')}});const er=$('#er');if(er){if(!(route+'ep' in rails))toEp(er,season*6-6+(season==2?3:0),0);er.addEventListener('scroll',()=>{const w=rowW(211)+17,i=Math.round(er.scrollLeft/w),s=Math.min(3,Math.floor(i/6)+1);if(s!=season&&!er.busy){season=s;pillsOn()}},{passive:true});er.addEventListener('pointerdown',()=>er.busy=0)}onScroll()}
 function toEp(er,i,smooth){er.busy=1;er.scrollTo({left:i*(rowW(211)+17),behavior:smooth?'smooth':'instant'});if(smooth)setTimeout(()=>er.busy=0,700);else er.busy=0}
 const pillsOn=()=>document.querySelectorAll('[data-season]').forEach(b=>b.classList.toggle('on',b.dataset.season==season));
 let wait,cur;
@@ -204,12 +218,14 @@ document.addEventListener('click',e=>{const q=s=>e.target.closest(s);let b;
  if(b=q('[data-season]')){season=+b.dataset.season;pillsOn();if(st.ep=='A')toEp($('#er'),season*6-6,1);else{$('#eps').innerHTML=eps()}return}
  if(q('[data-read]'))return sheet(T[route.slice(6)].n,[],`<p>${SYN}</p>`);
  if(b=q('[data-act]')){const t=T[route.slice(6)],k=b.dataset.act;if(k=='more')return sheet(t.n,[['play','Start over',()=>say('Nothing plays in the demo')],['film','Trailer',()=>say('Nothing plays in the demo')],['info','Audio and subtitles',()=>say("Not in the demo")]]);st[k][t.i]=!st[k][t.i];b.parentNode.innerHTML=acts(t);return}
+ if(b=q('[data-dot]'))return heroGo(+b.dataset.dot);
  if(q('[data-libs]'))return sheet('Libraries',['Movies','Series'].map((n,i)=>[st.lib==i?'check':'',n,()=>{st.lib=i;view.scrollTop=0;redraw()}]));
  if(q('[data-sort]'))return sheet('Sort',['Title','Recently added','Year'].map(v=>pick('sort',v)));
  if(q('[data-filt]'))return sheet('Filter',['','Unwatched','Shorts'].map(v=>pick('filt',v)));
  if(q('[data-clear]')){st.filt='';return redraw()}
  if(q('[data-az]')){if(cur==route&&libList().length)az();return}
  if(b=q('[data-t]'))go('title-'+b.dataset.t)});
+addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.matches('[role=link]'))e.target.click()});
 addEventListener('hashchange',show);
 let rw=innerWidth;addEventListener('resize',()=>{if(innerWidth!=rw||Math.abs(app.clientHeight-H)>120){rw=innerWidth;redraw()}});
 show();
