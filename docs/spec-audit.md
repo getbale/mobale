@@ -206,3 +206,9 @@ accent yet, so it uses the default one.
 - The strip's days swipe by the week; the month opens a picker with Today, whose month and year each
   open a grid to choose from (Bale's months and years levels); tapping the tab again returns to today.
 - A day jumped to rests under the header; swipes from there stop rows on the bottom line, as everywhere.
+
+## Score boxes (owner 2026-12-11)
+
+- Every score of a source gets the same box, as wide as its longest score, with the score in the middle. A perfect
+  score shows as "10". Boxes with the source's name in them fit their text.
+- The scores are in Inter, as on the Xbox.

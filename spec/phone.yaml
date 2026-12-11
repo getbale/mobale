@@ -40,4 +40,7 @@ phone:
     logo_top: "phone.detail.logo_bottom - logo_slot_max_height"
     art_bottom: "max(phone.detail.meta_top, snap(W * 9 / 16))"
   pressed: {card_veil: "0.14", step_up: "0.04"}
+  # One width for a source's score boxes: its longest score (8.8; a perfect one is "10") at caption size in bold, and
+  # the padding. Boxes with the source's name in them fit their text.
+  score_width: "26"
   sheet: {radius: "radius.panel", row: "button_height", pad: "gap.M"}

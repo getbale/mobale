@@ -29,12 +29,14 @@ export function facts(i: Item, narrow: boolean) {
     narrow ? '' : (i.genres?.[0] ?? ''),
   ].filter(Boolean);
 }
+const outOfTen = (n: number) => n.toFixed(1).replace('10.0', '10');
 /** At most two scores: the server's list, or its raw scores when it sent no list. */
 export function scores(i: Item): Rating[] {
-  if (i.ratings) return i.ratings.slice(0, 2);
+  // A perfect score as "10", so every score of a source fits its box.
+  if (i.ratings) return i.ratings.slice(0, 2).map((r) => (r.display === '10.0' ? { ...r, display: '10' } : r));
   const raw: Rating[] = [];
-  if (i.rating_imdb) raw.push({ source: 'imdb', display: i.rating_imdb.toFixed(1) });
-  if (i.rating_tmdb) raw.push({ source: 'tmdb', display: i.rating_tmdb.toFixed(1) });
+  if (i.rating_imdb) raw.push({ source: 'imdb', display: outOfTen(i.rating_imdb) });
+  if (i.rating_tmdb) raw.push({ source: 'tmdb', display: outOfTen(i.rating_tmdb) });
   return raw;
 }
 export const language = (c: string) => {
