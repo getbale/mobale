@@ -116,7 +116,8 @@ h2 { font-size: 17px; line-height: 22px; font-weight: 600; }
 .hero .btn { margin-bottom: 17px; }
 .hero .acts { margin-bottom: 17px; }
 .syn { margin-bottom: 8px; min-height: 34px; align-content: start; }
-.score { display: inline-block; height: 15px; padding: 0 4px; border-radius: 3px; font: 700 11px/15px 'Plus Jakarta Sans Variable'; vertical-align: middle; background: #3a3d45; }
+/* Plus Jakarta Sans figures sit 0.0355em below their line's middle; the shorter line centres them. The lift puts the box on the middle of Inter's capitals. */
+.score { display: inline-block; position: relative; top: -1.2px; height: 15px; padding: 0 4px; border-radius: 3px; font: 700 11px/calc(15px - 0.071em) 'Plus Jakarta Sans Variable'; vertical-align: middle; background: #3a3d45; }
 .score.imdb { background: #f5c518; color: #000; }
 .score.tmdb { background: #0d253f; color: #90cea1; box-shadow: inset 0 0 0 1px #01b4e4; }
 
