@@ -3,6 +3,14 @@
 import { api, ApiError, store } from './api.svelte.ts';
 import type { Plan, Track, WatchVersion } from './types.ts';
 
+// crypto.randomUUID is missing on plain http pages, such as a copy run at home.
+const uuid = () => {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6]! & 15) | 64;
+  b[8] = (b[8]! & 63) | 128;
+  return Array.from(b, (n) => n.toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
+};
+
 // ---- what this phone can play. After Silo's web player (web/src/player/hooks/useCodecDetection.ts).
 const says = (mime: string) => {
   try { if (typeof MediaSource !== 'undefined' && MediaSource.isTypeSupported(mime)) return true; } catch { /* ask the element */ }
@@ -100,7 +108,7 @@ export class Viewing {
   id = '';
   quality = 'auto';
   #install = '';
-  #attempt = crypto.randomUUID();
+  #attempt = uuid();
   #tried: string[] = [];
   #sequence = 0;
   #over = false;
@@ -146,8 +154,8 @@ export class Viewing {
     const p = this.plan;
     this.#take(await api<Decision>(`/playback/${this.id}/replan`, { method: 'POST', body: {
       ...(await (phone ??= probe())), installation_id: this.#install, protocol_version: 3, client_features: FEATURES,
-      playback_attempt_id: this.#attempt, plan_attempt_id: crypto.randomUUID(), plan_attempt_key: p.plan_attempt_key, failed_plan_id: p.plan_id,
-      replan_request_id: crypto.randomUUID(), attempt_count: this.#tried.length, attempted_plan_keys: [...new Set(this.#tried)], operation,
+      playback_attempt_id: this.#attempt, plan_attempt_id: uuid(), plan_attempt_key: p.plan_attempt_key, failed_plan_id: p.plan_id,
+      replan_request_id: uuid(), attempt_count: this.#tried.length, attempted_plan_keys: [...new Set(this.#tried)], operation,
       position_seconds: Math.max(0, position), selected_tracks: tracks, quality_preference: this.quality,
       ...(problem ? { failure: { classification: problem } } : {}),
     } }));
@@ -159,6 +167,6 @@ export class Viewing {
   async stop(position: number) {
     if (this.#over || !this.id) return;
     this.#over = true;
-    await api(`/playback/${this.id}`, { method: 'DELETE', body: { ...this.#sample(position, true), stop_id: crypto.randomUUID() }, keepalive: true }).catch(() => {});
+    await api(`/playback/${this.id}`, { method: 'DELETE', body: { ...this.#sample(position, true), stop_id: uuid() }, keepalive: true }).catch(() => {});
   }
 }

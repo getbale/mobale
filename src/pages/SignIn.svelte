@@ -20,7 +20,14 @@
       if (offline(e) && !info) error += ' Check the address. The server also needs Silo from December 2026 or later.';
     } finally { busy = false; }
   }
-  const find = () => attempt(async () => { info = await connect(FIXED_SERVER ? '' : address(server)); });
+  const find = () => attempt(async () => {
+    const at = FIXED_SERVER ? '' : address(server);
+    info = await connect(at).catch((e) => {
+      // A server at home may have no https, which only a page without it may call.
+      if (!offline(e) || location.protocol !== 'http:' || /^https?:/i.test(server.trim()) || !at) throw e;
+      return connect(at.replace('https:', 'http:'));
+    });
+  });
   const enter = () => attempt(() => signIn(info!.base, { username: username.trim(), password }));
   const submit = (e: Event) => { e.preventDefault(); info ? enter() : find(); };
   if (FIXED_SERVER) find();
