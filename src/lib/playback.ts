@@ -1,0 +1,161 @@
+// One viewing on the server: Silo's playback protocol v3 (docs/playback-api.md there). The phone says what it can play,
+// and the server answers with the file as it is or, where it must, a converted stream.
+import { api, ApiError, store } from './api.svelte.ts';
+import type { Plan, Track, WatchVersion } from './types.ts';
+
+// ---- what this phone can play. After Silo's web player (web/src/player/hooks/useCodecDetection.ts).
+const says = (mime: string) => {
+  try { if (typeof MediaSource !== 'undefined' && MediaSource.isTypeSupported(mime)) return true; } catch { /* ask the element */ }
+  return document.createElement(mime.startsWith('audio') ? 'audio' : 'video').canPlayType(mime) !== '';
+};
+const sure = (mime: string) => document.createElement('video').canPlayType(mime) === 'probably';
+const able = (all: Record<string, string[]>) => Object.keys(all).filter((k) => all[k]!.some(says));
+const both = (c: string) => [`audio/mp4; codecs="${c}"`, `video/mp4; codecs="${c}"`];
+const AUDIO: Record<string, string[]> = {
+  aac: both('mp4a.40.2'), opus: both('opus'), flac: ['audio/flac', ...both('flac')], ac3: both('ac-3'), eac3: both('ec-3'),
+};
+
+/** Tries a 4K HDR10 stream on the decoder: the fastest frame rate it keeps up with, or 0. */
+async function hdr10() {
+  const plays = async (framerate: number) => {
+    try {
+      const r = await navigator.mediaCapabilities.decodingInfo({ type: 'file', video: {
+        contentType: 'video/mp4; codecs="hvc1.2.4.L153.B0"', width: 3840, height: 2160, bitrate: 80_000_000, framerate,
+        colorGamut: 'rec2020', transferFunction: 'pq', hdrMetadataType: 'smpteSt2086',
+      } });
+      return r.supported && r.smooth;
+    } catch { return false; }
+  };
+  return (await plays(24)) ? ((await plays(60)) ? 60 : 24) : 0;
+}
+async function tallest() {
+  const plays = async (codec: string, width: number, height: number) => {
+    try {
+      const r = await navigator.mediaCapabilities.decodingInfo({ type: 'file', video: { contentType: `video/mp4; codecs="${codec}"`, width, height, bitrate: width > 2000 ? 20_000_000 : 10_000_000, framerate: 30 } });
+      return r.supported && (r.smooth || r.powerEfficient);
+    } catch { return false; }
+  };
+  const uhd = await Promise.all(['avc1.640033', 'hvc1.1.6.L150.B0', 'vp09.00.51.08', 'av01.0.12M.08'].map((c) => plays(c, 3840, 2160)));
+  return uhd.some(Boolean) || !(await plays('avc1.640028', 1920, 1080)) ? '2160p' : '1080p';
+}
+
+async function probe() {
+  const [rate, max] = await Promise.race([
+    Promise.all([hdr10(), tallest()]),
+    new Promise<[number, string]>((r) => setTimeout(() => r([0, '2160p']), 2000)),
+  ]);
+  const firefox = /firefox/i.test(navigator.userAgent);
+  const containers = able({
+    mp4: ['video/mp4; codecs="avc1.640028"'], webm: ['video/webm; codecs="vp09.00.10.08"'],
+    // Firefox downloads a whole Matroska file before it starts one.
+    ...(firefox ? {} : { mkv: ['video/x-matroska; codecs="avc1.640028"'] }),
+    mp3: ['audio/mpeg'], flac: ['audio/flac'], ogg: ['audio/ogg'],
+  });
+  const video = able({ h264: ['video/mp4; codecs="avc1.640028"'], hevc: ['video/mp4; codecs="hev1.1.6.L120.90"'], av1: ['video/mp4; codecs="av01.0.08M.08"'], vp9: ['video/mp4; codecs="vp09.00.10.08"'] });
+  const audio = able({ ...AUDIO, mp3: ['audio/mpeg'], vorbis: ['audio/ogg; codecs="vorbis"', 'audio/webm; codecs="vorbis"'] });
+  const inMp4 = able({ ...AUDIO, flac: both('flac') });
+  const dolby = [[5, 'dvh1.05.06'], [8, 'dvh1.08.06']].filter(([, c]) => sure(`video/mp4; codecs="${c}"`)).map(([n]) => n as number);
+  const plain = { hdr10: false, hdr10_plus: false, hlg: false, dolby_vision_profiles: [] as number[] };
+  const hdr = { ...plain, dolby_vision_profiles: dolby, hdr10: false,
+    dolby_vision_profile_levels: dolby.map((profile) => ({ profile, max_level: 6, ...(profile === 8 ? { bl_compatibility_ids: [1] } : {}) })),
+    ...(rate ? { hdr10: true, hdr10_max_width: 3840, hdr10_max_height: 2160, hdr10_max_frame_rate: rate, hdr10_max_bitrate_kbps: 80_000 } : {}) };
+  const progressiveVideo = (rate || dolby.length) && !video.includes('hevc') ? [...video, 'hevc'] : video;
+  const way = (over: object) => ({
+    enabled: true, supported_on_device: true, containers, video_codecs: video, audio_decode_codecs: audio, audio_passthrough_codecs: [], hdr_details: plain,
+    subtitles: { embedded_text: true, sidecar_text: true, ass_styling: false, embedded_bitmap: false, sidecar_bitmap: false, font_attachments: false },
+    features: [], auth_header_refresh: false, validated_claims: [], transformations: [], ...over,
+  });
+  const native = document.createElement('video').canPlayType('application/vnd.apple.mpegurl') !== '';
+  return {
+    client_capabilities: {
+      video_evidence: 'declared', audio_evidence: 'declared', codecs_video: progressiveVideo, codecs_video_hardware: progressiveVideo,
+      codecs_audio: audio, containers, max_resolution: max, hdr: matchMedia('(dynamic-range: high), (video-dynamic-range: high)').matches, hdr_details: hdr,
+      ...(video.includes('h264') ? { video_decode: [{ codec: 'h264', hardware: false, bit_depths: [8, ...(says('video/mp4; codecs="avc1.6e0028"') ? [10] : [])] }] } : {}),
+    },
+    client_playback_context: {
+      protocol_version: 3, form_factor: 'phone', app_version: 'mobale',
+      device: { platform: 'web', platform_details: { user_agent: navigator.userAgent.slice(0, 128) } },
+      output: { hdr_details: hdr },
+      deliveries: {
+        original_http: way({}),
+        progressive: way({ video_codecs: progressiveVideo, audio_decode_codecs: inMp4, hdr_details: hdr }),
+        hls: way({ containers: ['hls'], supported_on_device: native || typeof MediaSource !== 'undefined' }),
+      },
+    },
+  };
+}
+let phone: ReturnType<typeof probe> | undefined;
+
+// ---- a viewing
+const FEATURES = ['playback_plan_v3', 'neutral_playback_v3_contract_v1', 'seek_reanchor_v1', 'output_change_v1', 'paused_timeout_v1'];
+interface Decision { session_id?: string; playback_plan?: Plan; terminal?: { message: string } }
+export type Change = 'failure_recovery' | 'seek_reanchor' | 'track_change' | 'quality_change';
+const installs: Record<string, string> = {};
+
+export class Viewing {
+  plan!: Plan;
+  id = '';
+  quality = 'auto';
+  #install = '';
+  #attempt = crypto.randomUUID();
+  #tried: string[] = [];
+  #sequence = 0;
+  #over = false;
+
+  /** `small`: the screen's short side. A 4K conversion would be wasted on it, so one is asked for at 1080p instead. */
+  static async start(file: WatchVersion, position: number, quality: string, small: number): Promise<Viewing> {
+    const v = new Viewing();
+    v.quality = quality;
+    const base = store.session!.base;
+    if (!installs[base]) {
+      const c = await api<{ installation_id: string; allowed: boolean; protocol_versions: number[] }>('/playback/capabilities');
+      if (!c.allowed || !c.protocol_versions.includes(3)) throw new ApiError(400, 'This server can’t play videos for Mobale.');
+      installs[base] = c.installation_id;
+    }
+    v.#install = installs[base]!;
+    const me = await (phone ??= probe());
+    const hdr = me.client_capabilities.hdr_details;
+    // Known beforehand, it needn't be asked for twice.
+    const surely = file.hdr && file.resolution === '2160p' && !hdr.hdr10 && !hdr.dolby_vision_profiles.length;
+    try {
+      v.#take(await api<Decision>('/playback/start', { method: 'POST', body: {
+        ...me, installation_id: v.#install, protocol_version: 3, client_features: FEATURES, file_id: file.file_id,
+        profile_id: store.session!.profile!.id, playback_attempt_id: v.#attempt, quality_preference: quality === 'auto' && surely && small <= 1440 ? '1080p-high' : quality,
+        subtitle_fidelity_preference: 'compatible', start_position: position,
+        ...((navigator as any).connection?.saveData ? { metered: true } : {}),
+      } }));
+    } catch (e) { delete installs[base]; throw e; }
+    const rung = v.plan.available_qualities.find((q) => q.label.startsWith('1080p'));
+    if (quality === 'auto' && rung && small <= 1440 && v.plan.delivery === 'server_transcode_hls' && (v.plan.effective_recipe.height ?? 0) > 1080) {
+      v.quality = rung.label;
+      await v.change('quality_change', position).catch(() => {});
+      v.quality = 'auto';
+    }
+    return v;
+  }
+  #take(d: Decision) {
+    if (!d.playback_plan) throw new ApiError(400, d.terminal?.message ?? 'The server can’t play this.');
+    this.plan = d.playback_plan;
+    if (d.session_id) this.id = d.session_id;
+    this.#tried.push(this.plan.plan_attempt_key);
+  }
+  async change(operation: Change, position: number, tracks: { audio?: Track; subtitle?: Track } = this.plan.selected_tracks, problem?: string) {
+    const p = this.plan;
+    this.#take(await api<Decision>(`/playback/${this.id}/replan`, { method: 'POST', body: {
+      ...(await (phone ??= probe())), installation_id: this.#install, protocol_version: 3, client_features: FEATURES,
+      playback_attempt_id: this.#attempt, plan_attempt_id: crypto.randomUUID(), plan_attempt_key: p.plan_attempt_key, failed_plan_id: p.plan_id,
+      replan_request_id: crypto.randomUUID(), attempt_count: this.#tried.length, attempted_plan_keys: [...new Set(this.#tried)], operation,
+      position_seconds: Math.max(0, position), selected_tracks: tracks, quality_preference: this.quality,
+      ...(problem ? { failure: { classification: problem } } : {}),
+    } }));
+  }
+  #sample = (position: number, is_paused: boolean) => ({ installation_id: this.#install, sequence: ++this.#sequence, position: Math.max(0, position), is_paused });
+  async progress(position: number, paused: boolean) {
+    if (!this.#over) await api(`/playback/${this.id}/progress`, { method: 'POST', body: this.#sample(position, paused), keepalive: true });
+  }
+  async stop(position: number) {
+    if (this.#over || !this.id) return;
+    this.#over = true;
+    await api(`/playback/${this.id}`, { method: 'DELETE', body: { ...this.#sample(position, true), stop_id: crypto.randomUUID() }, keepalive: true }).catch(() => {});
+  }
+}

@@ -1,0 +1,674 @@
+<script lang="ts">
+  // The player (demo/player.html, approved). Layout and gestures after Silo's Android player.
+  import type HlsType from 'hls.js';
+  import { onDestroy, onMount, tick } from 'svelte';
+  import { api, ApiError, art, explain, media, query } from '../lib/api.svelte.ts';
+  import { Viewing, type Change } from '../lib/playback.ts';
+  import { cues, pick, shown, type Cue } from '../lib/subtitles.ts';
+  import { clock, code, language } from '../lib/text.ts';
+  import type { Episode, Marker, Season, Subtitle, Track, Trickplay, Watch, WatchVersion } from '../lib/types.ts';
+  import { sideways, ui, type Play } from '../lib/ui.svelte.ts';
+  import Icon from '../ui/Icon.svelte';
+
+  let { first }: { first: Play } = $props();
+  const saved = (k: string, or: string) => { try { return localStorage.getItem(`mobale.${k}`) ?? or; } catch { return or; } };
+  const keep = (k: string, v: string) => { try { localStorage.setItem(`mobale.${k}`, v); } catch { /* until the page closes */ } };
+
+  let video: HTMLVideoElement;
+  let bar = $state<HTMLDivElement>();
+  let w = $state(innerWidth);
+  let h = $state(innerHeight);
+  const tall = $derived(w < h);
+
+  // ---- what is playing
+  let viewing: Viewing | null = null;
+  let hls: HlsType | null = null;
+  let turn = 0; // rises with everything newly opened, so answers to earlier questions are dropped
+  let what = $state.raw<Watch | null>(null);
+  let version: WatchVersion | null = null;
+  let id = '';
+  let starting = $state('Starting');
+  let loading = $state(true);
+  let problem = $state('');
+  let offset = 0; // player time + offset = time in the title
+  let t = $state(0);
+  let length = $state(0);
+  let buffered = $state(0);
+  let on = $state(false);
+  let waiting = $state(false);
+  let wanted: number | null = null; // where a seek is heading
+  let recovered = 0;
+  let sent = 0;
+  let subtitles = $state.raw<Subtitle[]>([]);
+  let subtitle = $state.raw<Subtitle | null>(null);
+  let lines: Cue[] = [];
+  let words = $state('');
+  let marks: Marker[] = [];
+  let pictures = $state.raw<Trickplay | null>(null);
+  let next = $state.raw<Episode | null>(null);
+  let quality = $state('auto');
+  let speed = $state(1);
+  let delay = $state(0);
+  let size = $state(saved('subsize', 'Normal'));
+  let intros = $state(saved('intros', 'Ask'));
+  let fill = $state(false);
+  let sleepAt = $state(0);
+
+  const eyebrow = $derived(what?.type === 'episode' ? [what.series_title, code(what.season_number, what.episode_number)].filter(Boolean).join(' · ') : '');
+  const bg = $derived(art(first.backdrop));
+
+  async function open(content: string, fromStart: boolean, at?: number) {
+    const mine = ++turn;
+    const last = viewing;
+    viewing = null;
+    if (last) void last.stop(t);
+    detach();
+    id = content;
+    loading = true; problem = ''; starting = at ? `Resuming at ${clock(at)}` : 'Starting';
+    subtitles = []; subtitle = null; lines = []; words = ''; marks = []; pictures = null; next = null; nextLeft = null; nextNo = false; skipping = null;
+    try {
+      const got = await api<Watch>(`/watch/${encodeURIComponent(content)}`);
+      if (mine !== turn) return;
+      what = got;
+      const u = got.user_data;
+      const files = got.versions ?? [];
+      const usual = got.playback_variants?.[0]?.default_file_id;
+      version = files.find((v) => v.file_id === u?.last_file_id) ?? files.find((v) => v.file_id === usual) ?? files[0] ?? null;
+      if (!version) throw new ApiError(404, 'There’s no video for this yet.');
+      length = version.duration_seconds ?? 0;
+      const from = at ?? (!fromStart && u?.position_seconds && (u.is_in_progress || !u.played) && u.position_seconds < (length || Infinity) - 5 ? u.position_seconds : 0);
+      t = from;
+      if (from) starting = `Resuming at ${clock(from)}`;
+      const v = await Viewing.start(version, from, quality, Math.min(screen.width, screen.height) * devicePixelRatio);
+      if (mine !== turn) return void v.stop(from);
+      viewing = v;
+      sent = Date.now();
+      version = files.find((x) => x.file_id === v.plan.effective_media_file_id) ?? version;
+      marks = version.marker_segments ?? [];
+      await attach(from);
+      firstSubtitle(got);
+      void extras(mine, got, version);
+      nowPlaying();
+    } catch (e) {
+      if (mine === turn) problem = explain(e);
+    }
+  }
+  async function extras(mine: number, got: Watch, v: WatchVersion) {
+    if (v.trickplay_available) {
+      const p = await api<Trickplay>(`/watch/${encodeURIComponent(got.content_id)}/trickplay?${query({ file_id: v.file_id })}`).catch(() => null);
+      if (mine === turn) pictures = p;
+    }
+    if (got.type !== 'episode' || !got.series_id) return;
+    try {
+      const series = `/catalog/series/${encodeURIComponent(got.series_id)}/seasons`;
+      const read = async (n: number) => (await api<{ items: Episode[] }>(`${series}/${n}/episodes?still_width=640`)).items;
+      const list = await read(got.season_number!);
+      let after = list[list.findIndex((e) => e.content_id === got.content_id) + 1];
+      if (!after && got.season_number) {
+        const all = (await api<{ items: Season[] }>(`${series}?include_artwork=false`)).items;
+        const n = all.map((x) => x.season_number).filter((x) => x > got.season_number!).sort((a, b) => a - b)[0];
+        if (n) after = (await read(n))[0];
+      }
+      if (mine === turn && after) next = after;
+    } catch { /* no Up Next */ }
+  }
+
+  // ---- the stream
+  function detach() {
+    hls?.destroy();
+    hls = null;
+    if (video) { video.removeAttribute('src'); video.load(); }
+    buffered = 0;
+  }
+  async function attach(to: number) {
+    const mine = turn;
+    const plan = viewing!.plan;
+    detach();
+    const url = media(plan.stream.url);
+    subtitles = plan.subtitle.inventory.filter((s) => !s.unplayable);
+    length = plan.source.duration_seconds ?? length;
+    waiting = true;
+    wanted = to;
+    offset = plan.timeline.timeline_offset_seconds;
+    const start = plan.timeline.player_start_seconds;
+    if (plan.stream.protocol === 'hls') {
+      const { default: Hls } = await import('hls.js');
+      if (mine !== turn || viewing?.plan !== plan) return;
+      if (Hls.isSupported()) {
+        hls = new Hls({ startPosition: start, maxBufferLength: 60, backBufferLength: 30 });
+        let nudged = false;
+        hls.on(Hls.Events.ERROR, (_, e) => {
+          if (!e.fatal) return;
+          if (e.type === Hls.ErrorTypes.MEDIA_ERROR && !nudged) { nudged = true; hls?.recoverMediaError(); }
+          else void failed(e.type === Hls.ErrorTypes.MEDIA_ERROR ? 'decoder_error' : 'network_error');
+        });
+        hls.loadSource(url);
+        hls.attachMedia(video);
+        return go();
+      }
+    }
+    video.addEventListener('loadedmetadata', () => {
+      if (viewing?.plan !== plan) return;
+      // A Matroska file may not count from 0 (protocol v3 §5).
+      if (plan.delivery === 'original_http') offset -= video.currentTime;
+      if (start) video.currentTime = start - (plan.delivery === 'original_http' ? offset - plan.timeline.timeline_offset_seconds : 0);
+    }, { once: true });
+    video.src = url;
+    go();
+  }
+  function go() {
+    video.playbackRate = speed;
+    // A browser that won't start by itself shows Play instead.
+    video.play().catch((e) => { if (e?.name === 'NotAllowedError') { loading = false; show(true); } });
+  }
+  async function failed(why: string) {
+    const at = wanted ?? t;
+    if (!viewing || problem) return;
+    if (recovered++ < 3) return change('failure_recovery', at, undefined, why);
+    viewing.stop(at);
+    viewing = null;
+    detach();
+    problem = 'This video stopped playing.';
+  }
+  async function change(op: Change, at: number, tracks?: { audio?: Track; subtitle?: Track }, why?: string) {
+    const v = viewing;
+    if (!v) return;
+    waiting = true;
+    wanted = at;
+    try {
+      await v.change(op, at, tracks, why);
+      if (viewing === v) await attach(at);
+    } catch (e) { if (viewing === v) gone(e, at); }
+  }
+  /** The server no longer has this viewing: ended there (410), or run out (404). */
+  function gone(e: unknown, at: number) {
+    const status = e instanceof ApiError ? e.status : 0;
+    if (status === 410) { ui.say('Stopped by the server'); return leave(); }
+    if (status === 404 && recovered++ < 3) return void open(id, false, at);
+    problem = explain(e);
+    detach();
+  }
+  function report() {
+    const v = viewing;
+    if (!v || loading) return;
+    sent = Date.now();
+    v.progress(t, !on).catch((e) => { if (viewing === v && e instanceof ApiError && (e.status === 404 || e.status === 410)) gone(e, t); });
+  }
+  function seek(to: number) {
+    const v = viewing;
+    if (!v) return;
+    const at = Math.max(0, Math.min((length || Infinity) - 1, to));
+    t = at;
+    wanted = at;
+    if (nextLeft !== null && at < endsAt()) nextLeft = null;
+    let have = v.plan.timeline.can_seek_anywhere;
+    for (let k = 0; k < video.buffered.length; k++) have ||= at - offset >= video.buffered.start(k) && at - offset <= video.buffered.end(k);
+    if (have) video.currentTime = at - offset;
+    else void change('seek_reanchor', at);
+  }
+  function toggle() { if (video.paused) go(); else { video.pause(); } }
+  function ended() {
+    // A stream cut short is not the end.
+    if (length && t < length - 15) return void change('seek_reanchor', t);
+    if (next && !nextNo) playNext(); else leave();
+  }
+
+  // ---- subtitles
+  function firstSubtitle(got: Watch) {
+    const a = version?.audio_tracks?.[viewing?.plan.selected_tracks.audio?.index ?? 0];
+    const s = pick(subtitles, { language: got.effective_subtitle_language, mode: got.effective_subtitle_mode, forced: got.effective_show_forced_subtitles, audio: a?.language });
+    if (s) void useSubtitle(s);
+  }
+  async function useSubtitle(s: Subtitle | null) {
+    const before = subtitle;
+    const mine = turn;
+    subtitle = s; lines = []; words = '';
+    const burnt = (x: Subtitle | null) => !!x && !x.url;
+    if (burnt(s) || burnt(before)) {
+      const { audio } = viewing!.plan.selected_tracks;
+      await change('track_change', wanted ?? t, { audio, ...(s && burnt(s) ? { subtitle: { id: s.track_id, index: s.combined_index } } : {}) });
+    }
+    if (!s?.url) return;
+    try {
+      const r = await fetch(media(s.url), { credentials: 'omit' });
+      if (!r.ok) throw r;
+      const list = cues(await r.text());
+      if (mine === turn && subtitle === s) lines = list;
+    } catch { if (mine === turn && subtitle === s) { subtitle = null; ui.say('Those subtitles couldn’t be loaded'); } }
+  }
+
+  // ---- ten times a second
+  let skipping = $state.raw<Marker | null>(null);
+  let skipUntil = 0;
+  let skipped: Marker | null = null;
+  let nextLeft = $state<number | null>(null);
+  let nextNo = $state(false);
+  const endsAt = () => marks.find((m) => m.kind === 'credits' && m.start_seconds > length / 2)?.start_seconds ?? length - 30;
+  function beat() {
+    if (!video || loading || problem) return;
+    if (wanted === null && scrub === null) t = Math.max(0, video.currentTime + offset);
+    const b = video.buffered;
+    for (let k = 0; k < b.length; k++) if (b.start(k) <= video.currentTime + 0.5) buffered = b.end(k) + offset;
+    words = scrub === null && subtitle ? shown(lines, t - delay) : '';
+    const m = marks.find((x) => (x.kind === 'intro' || x.kind === 'recap') && t >= x.start_seconds && t < x.end_seconds - 2) ?? null;
+    if (m !== skipped) {
+      skipped = m;
+      if (m && intros === 'Always') { seek(m.end_seconds); skipping = null; } else { skipping = m; skipUntil = Date.now() + 8000; }
+    } else if (skipping && Date.now() > skipUntil) skipping = null;
+    if (next && !nextNo && length && t >= endsAt()) {
+      nextLeft ??= 10;
+      if (on && !panel && scrub === null) nextLeft -= 0.1;
+      if (nextLeft <= 0) return playNext();
+    } else nextLeft = null;
+    if (sleepAt && Date.now() > sleepAt) { sleepAt = 0; video.pause(); ui.say('Sleep timer'); }
+    if (Date.now() - sent > 10_000) report();
+  }
+  function playNext() { if (next) { recovered = 0; void open(next.content_id, true); } }
+
+  // ---- controls
+  let up = $state(false);
+  let hideTimer = 0;
+  let scrub = $state<number | null>(null);
+  let hint = $state('');
+  let flash = $state('');
+  let flashTimer = 0;
+  function show(v: boolean) {
+    up = v;
+    clearTimeout(hideTimer);
+    if (v) hideTimer = window.setTimeout(() => { if (on && scrub === null && !panel) up = false; }, 3000);
+  }
+  function skip(forward: boolean, quiet = false) {
+    seek((wanted ?? t) + (forward ? 30 : -10));
+    if (!quiet) return show(true);
+    flash = forward ? 'f' : 'k';
+    clearTimeout(flashTimer);
+    flashTimer = window.setTimeout(() => (flash = ''), 700);
+  }
+  function leave() { ui.endPlay(); }
+  async function turnScreen() {
+    show(true);
+    const now = tall ? 'landscape' : 'portrait';
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      await (screen.orientation as any).lock(now);
+    } catch { ui.say('This phone won’t let a page turn the screen'); }
+  }
+  let quiet = false; // we closed full screen ourselves
+  async function small() {
+    quiet = true;
+    try {
+      await video.requestPictureInPicture();
+      if (document.fullscreenElement) await document.exitFullscreen();
+    } catch { quiet = false; ui.say('Picture in picture isn’t available'); }
+  }
+  function onfullscreen() {
+    if (document.fullscreenElement) { quiet = false; return; }
+    if (quiet) { quiet = false; return; }
+    // The phone's Back, which leaves full screen first.
+    if (panel) panel = null; else leave();
+  }
+
+  // ---- panels
+  interface Option { label: string; on?: boolean; value?: string; run: () => void; stay?: boolean }
+  interface Group { title?: string; rows: Option[] }
+  let panel = $state.raw<{ title: string; groups: Group[] } | null>(null);
+  const named = (s: Subtitle) => s.label || (s.language && s.language !== 'und' ? language(s.language) : `Subtitles ${s.combined_index + 1}`);
+  const audioNow = () => viewing?.plan.selected_tracks.audio?.index ?? 0;
+  let audioTick = $state(0);
+  const audioName = (a?: { language?: string; layout?: string }) => [a?.language && a.language !== 'und' ? language(a.language) : 'Unknown', a?.layout?.replace(/^stereo/, 'Stereo').replace(/\(.*\)/, '')].filter(Boolean).join(' ');
+  const tracksValue = $derived.by(() => { audioTick; loading; const l = version?.audio_tracks?.[audioNow()]?.language; return l && l !== 'und' ? language(l) : ''; });
+  const qualityName = (q: string) => (q === 'auto' ? 'Auto' : (viewing?.plan.available_qualities.find((x) => x.label === q)?.display_name ?? q));
+  function tracks() {
+    panel = { title: 'Audio & subtitles', groups: [
+      { title: 'Audio', rows: (version?.audio_tracks ?? []).map((a, k) => ({
+        label: [audioName(a), a.codec?.toUpperCase()].filter(Boolean).join(' · '), on: k === audioNow(),
+        run: async () => {
+          const file = viewing!.plan.effective_media_file_id;
+          await change('track_change', wanted ?? t, { ...viewing!.plan.selected_tracks, audio: { id: `file:${file}:audio:${k}`, index: k } });
+          audioTick++;
+        },
+      })) },
+      { title: 'Subtitles', rows: [
+        { label: 'Off', on: !subtitle, run: () => void useSubtitle(null) },
+        ...subtitles.map((s) => ({ label: named(s), on: s.track_id === subtitle?.track_id, run: () => void useSubtitle(s) })),
+      ] },
+    ] };
+  }
+  function qualities() {
+    const list = ['auto', ...(viewing?.plan.available_qualities ?? []).filter((q) => !q.preserves_source).map((q) => q.label)];
+    panel = { title: 'Quality', groups: [{ rows: list.map((q) => ({ label: qualityName(q), on: q === quality, run: () => {
+      if (!viewing || q === quality) return;
+      quality = viewing.quality = q;
+      void change('quality_change', wanted ?? t);
+    } })) }] };
+  }
+  const one = (title: string, list: [string, boolean, () => void][]) => () => { panel = { title, groups: [{ rows: list.map(([label, isOn, run]) => ({ label, on: isOn, run })) }] }; };
+  function timing() {
+    const by = (n: number) => () => { delay = Math.round((delay + n) * 10) / 10; timing(); };
+    panel = { title: `Subtitle timing · ${delay.toFixed(1)} s`, groups: [{ rows: [
+      { label: 'Earlier', value: '−0.1 s', run: by(-0.1), stay: true }, { label: 'Later', value: '+0.1 s', run: by(0.1), stay: true }, { label: 'Reset', run: () => { delay = 0; } },
+    ] }] };
+  }
+  const HOW: Record<string, string> = { original_http: 'Original file, played on this phone', server_remux_progressive: 'Original picture, repackaged by the server', server_remux_hls: 'Original picture, repackaged by the server', server_transcode_hls: 'Converted by the server' };
+  function info() {
+    const p = viewing?.plan;
+    if (!p) return;
+    const r = p.effective_recipe;
+    const nothing = () => {};
+    panel = { title: 'Playback info', groups: [{ rows: [
+      { label: HOW[p.delivery] ?? p.delivery, run: nothing, stay: true },
+      { label: 'Picture', value: [r.height ? `${r.height}p` : '', r.video_codec?.toUpperCase(), r.dynamic_range && r.dynamic_range !== 'sdr' ? r.dynamic_range.toUpperCase() : ''].filter(Boolean).join(' '), run: nothing, stay: true },
+      { label: 'Sound', value: [r.audio_codec?.toUpperCase(), r.audio_layout].filter(Boolean).join(' '), run: nothing, stay: true },
+      ...(r.bitrate_kbps ? [{ label: 'Speed', value: `${(r.bitrate_kbps / 1000).toFixed(1)} Mbps`, run: nothing, stay: true }] : []),
+    ] }] };
+  }
+  function more() {
+    const pages = {
+      speed: one('Speed', [0.75, 1, 1.25, 1.5, 2].map((x) => [x === 1 ? 'Normal' : `${x}×`, x === speed, () => { speed = video.playbackRate = x; }])),
+      size: one('Subtitle size', ['Small', 'Normal', 'Large'].map((x) => [x, x === size, () => { size = x; keep('subsize', x); }])),
+      sleep: one('Sleep timer', [0, 15, 30, 60].map((m) => [m ? `${m} minutes` : 'Off', m === 0 && !sleepAt, () => { sleepAt = m ? Date.now() + m * 60_000 : 0; }])),
+      intros: one('Skip intros', ['Ask', 'Always'].map((x) => [x, x === intros, () => { intros = x; keep('intros', x); }])),
+    };
+    panel = { title: 'Playback', groups: [
+      { title: 'Picture', rows: [{ label: 'Picture size', value: fill ? 'Fill' : 'Fit', run: () => { fill = !fill; } }, { label: 'Speed', value: speed === 1 ? 'Normal' : `${speed}×`, run: pages.speed, stay: true }] },
+      { title: 'Subtitles', rows: [{ label: 'Size', value: size, run: pages.size, stay: true }, { label: 'Timing', value: `${delay.toFixed(1)} s`, run: timing, stay: true }] },
+      { title: 'This session', rows: [
+        { label: 'Sleep timer', value: sleepAt ? `${Math.ceil((sleepAt - Date.now()) / 60_000)} min left` : 'Off', run: pages.sleep, stay: true },
+        { label: 'Skip intros', value: intros, run: pages.intros, stay: true }, { label: 'Playback info', run: info, stay: true },
+      ] },
+    ] };
+  }
+  async function choose(o: Option) {
+    if (!o.stay) { panel = null; show(true); }
+    o.run();
+  }
+
+  // ---- gestures on the picture
+  let down: { x: number; y: number; moved: boolean; held: boolean } | null = null;
+  const points = new Map<number, PointerEvent>();
+  let spread = 0;
+  let holdTimer = 0, tapTimer = 0, lastTap = 0;
+  const apart = () => { const [a, b] = [...points.values()]; return a && b ? Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) : 0; };
+  function tapDown(e: PointerEvent) {
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    points.set(e.pointerId, e);
+    clearTimeout(holdTimer);
+    if (points.size === 2) { down = null; spread = apart(); return; }
+    down = { x: e.clientX, y: e.clientY, moved: false, held: false };
+    holdTimer = window.setTimeout(() => { if (down && on) { down.held = true; video.playbackRate = 2; hint = '2× speed'; } }, 500);
+  }
+  function tapMove(e: PointerEvent) {
+    if (!points.has(e.pointerId)) return;
+    points.set(e.pointerId, e);
+    if (!down || down.held) return;
+    const dx = e.clientX - down.x, dy = e.clientY - down.y;
+    if (Math.hypot(dx, dy) <= 10) return;
+    clearTimeout(holdTimer);
+    down.moved = true;
+    hint = dy > 20 && dy > Math.abs(dx) * 1.5 ? (dy > 140 ? 'Release to close' : 'Pull down to close') : '';
+  }
+  function tapUp(e: PointerEvent) {
+    const fingers = points.size;
+    if (fingers === 2 && spread) {
+      const z = apart() / spread;
+      spread = 0;
+      if (z > 1.15 || z < 0.87) fill = z > 1;
+    }
+    points.delete(e.pointerId);
+    clearTimeout(holdTimer);
+    const d = down;
+    down = null;
+    hint = '';
+    if (d?.held) { video.playbackRate = speed; return; }
+    if (!d || fingers > 1 || e.type === 'pointercancel') return;
+    const dy = e.clientY - d.y;
+    if (d.moved) { if (dy > 140 && dy > Math.abs(e.clientX - d.x) * 1.5) leave(); return; }
+    if (!document.fullscreenElement && e.pointerType === 'touch' && !tall) void sideways();
+    const x = e.clientX / w;
+    const side = x < 0.35 || x > 0.65;
+    const now = performance.now();
+    if (side && now - lastTap < 300) { clearTimeout(tapTimer); skip(x > 0.5, true); }
+    else tapTimer = window.setTimeout(() => show(!up), side ? 260 : 0);
+    lastTap = now;
+  }
+  // ---- the bar
+  const along = (e: PointerEvent) => { const r = bar!.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * length; };
+  function barDown(e: PointerEvent) { bar!.setPointerCapture(e.pointerId); clearTimeout(hideTimer); scrub = along(e); }
+  function barMove(e: PointerEvent) { if (scrub !== null) scrub = along(e); }
+  function barUp(e: PointerEvent) {
+    const to = scrub;
+    scrub = null;
+    if (to !== null && e.type === 'pointerup') seek(to);
+    show(true);
+  }
+  function barKey(e: KeyboardEvent) { if (e.key === 'ArrowLeft') skip(false); else if (e.key === 'ArrowRight') skip(true); }
+  const shownAt = $derived(scrub ?? t);
+  const share = $derived(length ? (shownAt / length) * 100 : 0);
+  const tile = $derived.by(() => {
+    if (scrub === null || !pictures) return '';
+    const p = pictures;
+    const k = Math.max(0, Math.min(p.thumbnail_count - 1, Math.floor((scrub * 1000) / p.interval_ms)));
+    const per = p.tile_columns * p.tile_rows;
+    const url = p.sheets.find((s) => s.index === Math.floor(k / per))?.url;
+    if (!url) return '';
+    const z = 154 / p.thumbnail_width;
+    const c = k % per;
+    return `height:${p.thumbnail_height * z}px;background:url("${encodeURI(decodeURI(art(url)!))}") ${-(c % p.tile_columns) * 154}px ${-Math.floor(c / p.tile_columns) * p.thumbnail_height * z}px/${p.tile_columns * 154}px auto`;
+  });
+
+  // ---- the phone's own controls
+  function nowPlaying() {
+    const m = navigator.mediaSession;
+    if (!m || !what) return;
+    m.metadata = new MediaMetadata({ title: what.title, artist: eyebrow || 'Mobale', artwork: bg ? [{ src: bg }] : [] });
+    const acts: [MediaSessionAction, MediaSessionActionHandler][] = [
+      ['play', () => go()], ['pause', () => video.pause()], ['seekbackward', () => skip(false)], ['seekforward', () => skip(true)],
+      ['seekto', (d) => seek(d.seekTime ?? t)],
+    ];
+    for (const [a, f] of acts) try { m.setActionHandler(a, f); } catch { /* not on this phone */ }
+  }
+  function keys(e: KeyboardEvent) {
+    if (e.key === 'Escape') { if (panel) panel = null; else if (!document.fullscreenElement) leave(); }
+    else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); toggle(); show(true); }
+    else if (e.target === document.body && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) barKey(e);
+  }
+
+  onMount(() => {
+    ui.inPlayer = () => { if (!panel) return false; panel = null; return true; };
+    void open(first.id, !!first.fromStart);
+    const timer = setInterval(beat, 100);
+    return () => clearInterval(timer);
+  });
+  onDestroy(() => {
+    turn++;
+    ui.inPlayer = null;
+    clearTimeout(hideTimer);
+    quiet = true;
+    try { screen.orientation.unlock(); } catch { /* it was never locked */ }
+    if (document.pictureInPictureElement) void document.exitPictureInPicture().catch(() => {});
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    if (navigator.mediaSession) {
+      navigator.mediaSession.metadata = null;
+      for (const a of ['play', 'pause', 'seekbackward', 'seekforward', 'seekto'] as const) try { navigator.mediaSession.setActionHandler(a, null); } catch { /* as above */ }
+    }
+    const v = viewing;
+    viewing = null;
+    const at = t;
+    detach();
+    if (v) void v.stop(at).then(() => ui.played++);
+  });
+</script>
+
+<svelte:window bind:innerWidth={w} bind:innerHeight={h} onkeydown={keys} onpagehide={() => { viewing?.stop(t); }} />
+<svelte:document onfullscreenchange={onfullscreen} onvisibilitychange={() => { if (document.hidden) report(); }} />
+
+<main class="player" class:tall class:up class:fill class:scrub={scrub !== null} aria-label={what?.title ?? first.title}>
+  <!-- svelte-ignore a11y_media_has_caption -->
+  <video bind:this={video} playsinline preload="auto"
+    onplaying={() => { on = true; waiting = false; wanted = null; if (loading) { loading = false; show(true); report(); } }}
+    onplay={() => { on = true; show(up); }} onpause={() => { on = false; if (!loading) { show(true); report(); } }}
+    onwaiting={() => (waiting = true)} oncanplay={() => (waiting = false)}
+    onseeked={() => { wanted = null; waiting = false; report(); }}
+    onended={ended} onerror={() => { if (!hls && video.getAttribute('src')) void failed(video.error?.code === 2 ? 'network_error' : 'decoder_error'); }}></video>
+  {#if words}<div class="sub {size}">{words}</div>{/if}
+  <div class="tap" role="presentation" onpointerdown={tapDown} onpointermove={tapMove} onpointerup={tapUp} onpointercancel={tapUp} oncontextmenu={(e) => e.preventDefault()}></div>
+  <div class="flash {flash}" class:hid={!flash}>{flash === 'f' ? '+30 s' : '−10 s'}</div>
+
+  <div class="c" class:hid={!up} inert={!up}>
+    <div class="topbar">
+      <button class="round" aria-label="Back" onclick={leave}><Icon name="back" /></button>
+      <div>{#if eyebrow}<div class="eb one">{eyebrow}</div>{/if}<h2 class="one">{what?.title ?? first.title}</h2></div>
+      {#if document.pictureInPictureEnabled}<button class="round" aria-label="Picture in picture" onclick={small}><Icon name="pip" /></button>{/if}
+      {#if 'orientation' in screen}<button class="round" aria-label="Turn the screen" onclick={turnScreen}><Icon name="turn" /></button>{/if}
+    </div>
+    <div class="mid">
+      <button class="s" aria-label="Back 10 seconds" onclick={() => skip(false)}><Icon name="restart" size={30} /><b>10</b></button>
+      <button class="pp" aria-label={on ? 'Pause' : 'Play'} onclick={() => { toggle(); show(true); }}><Icon name={on ? 'pause' : 'play'} size={26} fill="currentColor" /></button>
+      <button class="s" aria-label="Forward 30 seconds" onclick={() => skip(true)}><Icon name="forward" size={30} /><b>30</b></button>
+    </div>
+    <div class="bot">
+      <div class="times"><span>{clock(shownAt)}</span><span>-{clock(length - shownAt)}</span></div>
+      <div class="seek" bind:this={bar} role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuemax={Math.round(length)} aria-valuenow={Math.round(shownAt)} aria-valuetext={clock(shownAt)}
+        onpointerdown={barDown} onpointermove={barMove} onpointerup={barUp} onpointercancel={barUp} onkeydown={barKey}>
+        <div class="tr"><i class="bf" style:width="{length ? Math.min(100, (buffered / length) * 100) : 0}%"></i><i class="pl" style:width="{share}%"></i></div>
+        <div class="kn" style:left="{share}%"></div>
+        {#if scrub !== null}<div class="bub" style:left="clamp(77px, {share}%, calc(100% - 77px))">{#if tile}<i style={tile}></i>{/if}{clock(scrub)}</div>{/if}
+      </div>
+      <div class="chips">
+        <button class="chip" onclick={tracks}>Audio &amp; subtitles <span class="one">{tracksValue}</span></button>
+        <button class="chip" onclick={qualities}>Quality <span>{qualityName(quality)}</span></button>
+        <button class="chip dots" aria-label="More" onclick={more}><Icon name="ellipsis" /></button>
+      </div>
+    </div>
+  </div>
+
+  {#if waiting && !loading && !up && !problem}<div class="busy"><i></i></div>{/if}
+  {#if up && waiting && !loading}<div class="busy high"><i></i></div>{/if}
+  {#if skipping && nextLeft === null && !loading}
+    <button class="skip" onclick={() => { const m = skipping; skipping = null; if (m) seek(m.end_seconds); }}><i></i><span>Skip {skipping.kind}</span></button>
+  {/if}
+  {#if nextLeft !== null && next}
+    <div class="next">
+      {#if next.still_url}<img src={art(next.still_url)} alt="" />{/if}
+      <div><div class="eb one">Next · {code(next.season_number, next.episode_number)}</div><h2 class="one">{next.title}</h2></div>
+      <div class="pair"><button class="btn primary" onclick={playNext}>Play · {Math.ceil(nextLeft)}</button><button class="btn" onclick={() => { nextNo = true; nextLeft = null; }}>Not now</button></div>
+    </div>
+  {/if}
+  <div class="hint" class:hid={!hint}>{hint}</div>
+
+  {#if loading || problem}
+    <div class="start">
+      {#if bg}<img class="back" src={bg} alt="" />{/if}
+      <button class="round" aria-label="Back" onclick={leave}><Icon name="back" /></button>
+      <div class="in">
+        {#if first.logo}<img class="mark" src={art(first.logo)} alt={first.title} />{:else}<div class="name two">{first.title}</div>{/if}
+        {#if problem}
+          <p>{problem}</p>
+          <div class="pair"><button class="btn primary" onclick={() => { recovered = 0; void open(id, false, t || undefined); }}>Try again</button><button class="btn" onclick={leave}>Close</button></div>
+        {:else}
+          <p>{#if what?.type === 'episode'}{code(what.season_number, what.episode_number)} · {what.title}<br />{/if}{starting}</p>
+          <div class="ln"><i></i></div>
+        {/if}
+      </div>
+    </div>
+  {/if}
+
+  {#if panel}
+    <div class="over" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) { panel = null; show(true); } }}>
+      <div class="side" role="dialog" aria-label={panel.title}>
+        <h2>{panel.title}</h2>
+        {#each panel.groups as g, n (n)}
+          {#if g.title}<h3>{g.title}</h3>{/if}
+          {#each g.rows as o, k (k)}
+            <button onclick={() => choose(o)}>{#if o.on}<Icon name="check" />{:else if o.on === false}<em></em>{/if}<span class="one">{o.label}</span>{#if o.value}<b>{o.value}</b>{/if}</button>
+          {/each}
+        {/each}
+      </div>
+    </div>
+  {/if}
+</main>
+
+<style>
+  .player { position: fixed; inset: 0; z-index: 30; background: #000; overflow: hidden; touch-action: none; --x: max(16px, env(safe-area-inset-left), env(safe-area-inset-right)); --t: max(8px, env(safe-area-inset-top)); --b: max(8px, env(safe-area-inset-bottom)); }
+  .player > * { position: absolute; }
+  video { inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .fill video { object-fit: cover; }
+  .hid { opacity: 0 !important; pointer-events: none !important; }
+  .sub { left: 0; right: 0; bottom: calc(var(--b) + 26px); text-align: center; font: 500 17px/22px 'Inter Variable', sans-serif; text-shadow: 0 0 4px #000, 0 1px 3px #000; padding: 0 44px; transition: bottom 0.18s; pointer-events: none; white-space: pre-line; }
+  .sub.Small { font-size: 13px; line-height: 17px; }
+  .sub.Large { font-size: 26px; line-height: 30px; }
+  .tall .sub { bottom: calc(50% - 100px); }
+  .up:not(.tall) .sub { bottom: calc(var(--b) + 118px); }
+  .tap { inset: 0; touch-action: none; }
+  .c { inset: 0; pointer-events: none; transition: opacity 0.18s; background: linear-gradient(#0009, #0000 116px), linear-gradient(#0000 calc(100% - 200px), #000c), #0000001f; }
+  .c > * { position: absolute; }
+  .c button, .seek { pointer-events: auto; }
+  .c.hid button, .c.hid .seek { pointer-events: none; }
+  .topbar { left: var(--x); right: var(--x); top: var(--t); height: 44px; display: flex; align-items: center; gap: 14px; }
+  .topbar div { flex: 1; }
+  .eb { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--t3); }
+  .mid { inset: 0; display: flex; align-items: center; justify-content: center; gap: 52px; }
+  .mid .s { position: relative; width: 44px; height: 44px; border-radius: 50%; background: #2a2c31b3; display: grid; place-items: center; }
+  .mid .s:active { background: #5a5d66; }
+  .mid .s b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 8px 'Inter Variable', sans-serif; padding-top: 1px; }
+  .pp { width: 66px; height: 66px; border-radius: 50%; background: #fff; color: #111; display: grid; place-items: center; }
+  .pp:active { background: #c9ccd2; }
+  .bot { left: var(--x); right: var(--x); bottom: var(--b); }
+  .times { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; color: var(--t2); }
+  .times span + span { color: var(--t4); }
+  .seek { position: relative; height: 44px; margin: -8px 0 0; touch-action: none; cursor: pointer; }
+  .tr { position: absolute; left: 0; right: 0; top: 20px; height: 4px; border-radius: 2px; background: #fff3; overflow: hidden; }
+  .tr i { position: absolute; inset: 0 auto 0 0; background: #ffffff4d; }
+  .tr .pl { background: var(--acc); }
+  .kn { position: absolute; top: 15.5px; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%; background: #fff; }
+  .bub { position: absolute; bottom: 40px; width: 154px; margin-left: -77px; text-align: center; font: 600 13px/17px 'Inter Variable', sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .bub i { display: block; border-radius: 13px; margin-bottom: 8px; box-shadow: 0 0 0 1px #fff3, 0 8px 26px #000a; }
+  .chips { display: flex; gap: 8px; margin-top: -1px; padding-bottom: 7px; }
+  .chip { position: relative; height: 30px; border-radius: 15px; padding: 0 15px; background: #ffffff26; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .chip::after { content: ''; position: absolute; inset: -7px 0; }
+  .chip:active { background: #ffffff40; }
+  .chip span { color: var(--t3); }
+  .chip.dots { flex: none; padding: 0; width: 30px; justify-content: center; margin-left: auto; }
+  .topbar, .mid, .chips { transition: opacity 0.18s; }
+  .scrub .topbar, .scrub .mid, .scrub .chips { opacity: 0.12; }
+  .flash { top: 0; bottom: 0; width: 38%; display: grid; place-items: center; font: 600 17px 'Inter Variable', sans-serif; background: #ffffff1f; pointer-events: none; transition: opacity 0.18s; }
+  .flash.f { right: 0; border-radius: 50% 0 0 50% / 60% 0 0 60%; }
+  .flash.k { left: 0; border-radius: 0 50% 50% 0 / 0 60% 60% 0; }
+  .hint { left: 50%; top: calc(var(--t) + 8px); translate: -50% 0; background: #000000a6; border-radius: 15px; height: 30px; padding: 0 15px; display: flex; align-items: center; font-weight: 600; pointer-events: none; white-space: nowrap; transition: opacity 0.18s; }
+  .skip { right: var(--x); bottom: calc(var(--b) + 26px); height: 44px; border-radius: 22px; padding: 0 26px; background: #1c1e23e6; font-weight: 600; overflow: hidden; transition: bottom 0.18s; }
+  .skip i { position: absolute; inset: 0; background: #fff3; transform-origin: left; animation: run 8s linear forwards; }
+  .skip span { position: relative; }
+  @keyframes run { from { transform: scaleX(0); } }
+  .up .skip, .up .next { bottom: calc(var(--b) + 104px); }
+  .next { right: var(--x); bottom: calc(var(--b) + 26px); width: 272px; background: var(--panel); border-radius: 17px; padding: 17px; box-shadow: 0 13px 44px #000a; }
+  .next img { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 13px; display: block; margin-bottom: 8px; }
+  .pair { display: flex; gap: 8px; margin-top: 13px; }
+  .pair .btn { flex: 1; padding: 0; max-width: 200px; background: #ffffff1a; }
+  .pair .btn.primary { background: #fff; }
+  .player:not(.tall) .next { width: 306px; display: grid; grid-template-columns: 102px 1fr; column-gap: 13px; align-items: center; }
+  .player:not(.tall) .next img { margin: 0; }
+  .player:not(.tall) .next .pair { grid-column: 1/3; }
+  .busy { left: var(--x); right: var(--x); bottom: calc(var(--b) + 61px); height: 4px; border-radius: 2px; background: #fff3; overflow: hidden; pointer-events: none; animation: in 0.2s 0.3s backwards; }
+  .busy i, .ln i { position: absolute; inset: 0 70% 0 0; background: #fff; border-radius: 2px; animation: sw 1.4s linear infinite; }
+  @keyframes sw { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+  .start { inset: 0; z-index: 2; background: #000; overflow: hidden; }
+  .start .back { position: absolute; inset: -30px; width: calc(100% + 60px); height: calc(100% + 60px); object-fit: cover; filter: blur(18px) brightness(0.42); }
+  .start .round { position: absolute; left: var(--x); top: calc(var(--t) + 7px); }
+  .start .in { position: absolute; left: var(--x); right: var(--x); bottom: calc(var(--b) + 26px); }
+  .start .mark { display: block; max-width: min(100%, 320px); max-height: 88px; object-fit: contain; object-position: left bottom; margin-bottom: 17px; }
+  .start .name { font: 800 36px/40px 'Inter Tight Variable'; letter-spacing: -0.02em; margin-bottom: 17px; }
+  .start p { color: var(--t2); margin-bottom: 17px; }
+  .ln { position: relative; height: 4px; border-radius: 2px; background: #fff3; overflow: hidden; }
+  .over { inset: 0; z-index: 3; background: #0006; display: flex; animation: in 0.12s; }
+  .side { background: var(--panel); overflow: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; }
+  .tall .over { align-items: flex-end; }
+  .tall .side { width: 100%; max-height: 75%; border-radius: 17px 17px 0 0; padding: 17px 0 calc(17px + var(--b)); }
+  .player:not(.tall) .over { justify-content: flex-end; }
+  .player:not(.tall) .side { width: min(340px, 60%); height: 100%; border-radius: 17px 0 0 17px; padding: 17px max(0px, env(safe-area-inset-right)) 17px 0; }
+  .side h2 { padding: 0 17px 8px; }
+  .side h3 { font: 400 11px/17px 'Inter Variable', sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: var(--t4); padding: 17px 17px 0; }
+  .side button { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 17px; padding: 0 17px; }
+  .side button:active { background: #ffffff0f; }
+  .side b { margin-left: auto; flex: none; font-weight: 400; color: var(--t4); }
+  .side em { flex: none; width: 17px; }
+</style>

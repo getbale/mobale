@@ -15,6 +15,7 @@ export interface Item {
 }
 export interface Person { name: string; character?: string; job?: string; photo_url?: string; photo_thumbhash?: string }
 export interface Version {
+  file_id?: string;
   resolution?: string; codec_video?: string; hdr?: boolean; container?: string; file_size?: number;
   effective_audio_track_index?: number;
   audio_tracks?: { language?: string; layout?: string; channels?: number; codec?: string }[];
@@ -39,3 +40,33 @@ export interface Section {
 }
 export interface Library { id: string; name: string; type: string }
 export interface Profile { id: string; name: string; avatar?: string; has_pin: boolean }
+
+// ---- playback
+export interface Marker { kind: 'intro' | 'credits' | 'recap' | 'preview'; start_seconds: number; end_seconds: number }
+export interface WatchVersion extends Version { file_id: string; trickplay_available?: boolean; marker_segments?: Marker[]; duration_seconds?: number }
+export interface Watch {
+  content_id: string; type: string; title: string; series_id?: string; series_title?: string;
+  season_number?: number; episode_number?: number; backdrop_url?: string; versions?: WatchVersion[];
+  playback_variants?: { default_file_id?: string }[];
+  effective_subtitle_language?: string; effective_subtitle_mode?: string; effective_show_forced_subtitles?: boolean;
+  user_data?: { position_seconds?: number; duration_seconds?: number; played?: boolean; is_in_progress?: boolean; last_file_id?: string };
+}
+export interface Track { id: string; index?: number }
+export interface Subtitle {
+  track_id: string; combined_index: number; label?: string; language?: string; forced: boolean; default: boolean;
+  hearing_impaired: boolean; delivery: string; url?: string; codec?: string; unplayable?: boolean;
+}
+export interface Plan {
+  plan_id: string; plan_attempt_key: string; delivery: string; effective_media_file_id: string;
+  stream: { url: string; protocol: string };
+  timeline: { player_start_seconds: number; timeline_offset_seconds: number; can_seek_anywhere: boolean };
+  selected_tracks: { audio?: Track; subtitle?: Track };
+  subtitle: { mode: string; inventory: Subtitle[] };
+  available_qualities: { label: string; display_name?: string; preserves_source: boolean }[];
+  effective_recipe: { video_codec?: string; audio_codec?: string; audio_layout?: string; height?: number; bitrate_kbps?: number; dynamic_range?: string };
+  source: { duration_seconds?: number; container?: string; height?: number };
+}
+export interface Trickplay {
+  interval_ms: number; thumbnail_width: number; thumbnail_height: number; thumbnail_count: number;
+  tile_columns: number; tile_rows: number; sheets: { index: number; url: string }[];
+}

@@ -22,5 +22,10 @@ export const ICONS = {
   'down': '<path d="m6 9 6 6 6-6"/>',
   'right': '<path d="m9 18 6-6-6-6"/>',
   'heart': '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+  'restart': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  'forward': '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+  'pause': '<rect x="14" y="4" width="4" height="16" rx="1"/> <rect x="6" y="4" width="4" height="16" rx="1"/>',
+  'pip': '<path d="M2 10h6V4"/> <path d="m2 4 6 6"/> <path d="M21 10V7a2 2 0 0 0-2-2h-7"/> <path d="M3 14v2a2 2 0 0 0 2 2h3"/> <rect x="12" y="14" width="10" height="7" rx="1"/>',
+  'turn': '<path d="M12 5H6a2 2 0 0 0-2 2v3"/> <path d="m9 8 3-3-3-3"/> <path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>',
 } as const;
 export type IconName = keyof typeof ICONS;

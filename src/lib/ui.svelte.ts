@@ -1,5 +1,6 @@
 import type { IconName } from './icons.ts';
 import { api, explain } from './api.svelte.ts';
+import { screen } from './screen.svelte.ts';
 import type { Item, UserState } from './types.ts';
 
 // ---- pages. Landing pages and the pages under the current one stay in place, hidden, so Back finds them as they were.
@@ -21,11 +22,19 @@ function parse(): Route {
 export interface Row { icon?: IconName; label: string; run: () => void }
 export interface Sheet { title: string; text?: string; rows: Row[] }
 
+/** What the player opens with; it asks the server for the rest. */
+export interface Play { id: string; title: string; logo?: string; backdrop?: string; fromStart?: boolean }
+
 class Ui {
   pages = $state.raw<Page[]>([]);
   current = $state('');
   sheet = $state.raw<Sheet | null>(null);
   toast = $state('');
+  player = $state.raw<Play | null>(null);
+  /** Rises when something has been played, so pages can show the new progress. */
+  played = $state(0);
+  /** Back, inside the player: true when there was something of its own to close. */
+  inPlayer: (() => boolean) | null = null;
   /** Rises when the current tab is tapped again. */
   toTop = $state(0);
   get page() { return this.pages.find((p) => p.key === this.current); }
@@ -36,13 +45,20 @@ class Ui {
 
   start() {
     this.#depth = history.state?.d ?? 0;
-    history.replaceState({ d: this.#depth }, '');
+    // Reloaded inside the player: its step is gone.
+    if (history.state?.player) history.back();
+    else history.replaceState({ d: this.#depth }, '');
     addEventListener('popstate', (e) => {
       if (this.sheet) {
         this.sheet = null;
         const done = this.#closed;
         this.#closed = null;
         done?.();
+        return;
+      }
+      if (this.player) {
+        if (this.inPlayer?.()) history.pushState({ d: this.#depth, player: true }, '');
+        else { this.player = null; screen.held = false; }
         return;
       }
       this.#depth = e.state?.d ?? 0;
@@ -89,6 +105,18 @@ class Ui {
       history.back();
     });
   }
+  /** Opens the player. Full screen and turning need the tap itself, so they start here. */
+  play(what: Play) {
+    if (this.player) return;
+    screen.held = true;
+    this.player = what;
+    history.pushState({ d: this.#depth, player: true }, '');
+    if (matchMedia('(pointer: coarse)').matches) sideways();
+  }
+  endPlay() {
+    this.inPlayer = null;
+    if (this.player) history.back();
+  }
   say(text: string) {
     this.toast = text;
     clearTimeout(this.#toastTimer);
@@ -97,6 +125,14 @@ class Ui {
 }
 export const ui = new Ui();
 
+/** Full screen, sideways. An iPhone allows neither to a page; the player then fills the page as it is held. */
+export async function sideways() {
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    await (window.screen.orientation as any).lock('landscape');
+  } catch { /* as it is held */ }
+}
+
 // ---- titles
 export const openTitle = (i: Item) => {
   const series = i.type === 'episode' || i.type === 'season' ? i.series_id : undefined;
@@ -104,7 +140,11 @@ export const openTitle = (i: Item) => {
   const at = series && i.season_number !== undefined ? `?s=${i.season_number}${i.episode_number ? `&e=${i.episode_number}` : ''}` : '';
   ui.go(`#/title/${id}${at}`);
 };
-export const noPlayback = () => ui.say('Playback isn’t ready yet');
+/** Plays a title: a series plays where it was left, unless one episode is named. */
+export const play = (i: Item, episode?: string, fromStart = false) => ui.play({
+  id: episode ?? i.play_content_id ?? i.content_id, title: i.series_title ?? i.title, logo: i.logo_url,
+  backdrop: i.backdrop_url ?? i.series_backdrop_url ?? i.poster_url, fromStart,
+});
 
 // ---- favorite, watchlist, watched: what was changed here wins over what a page loaded earlier
 const PATH = { is_favorite: '/favorites/', in_watchlist: '/watchlist/', played: '/watched/' };
@@ -162,7 +202,8 @@ export function hold(node: HTMLElement, run: (() => void) | undefined) {
 }
 export function cardMenu(i: Item) {
   const rows: Row[] = [
-    { icon: 'play', label: i.position_seconds ? 'Resume' : 'Play', run: noPlayback },
+    { icon: 'play', label: i.position_seconds ? 'Resume' : 'Play', run: () => ((i.type === 'series' || i.type === 'season') && !i.play_content_id ? openTitle(i) : play(i)) },
+    ...(i.position_seconds ? [{ icon: 'restart' as const, label: 'Play from the start', run: () => play(i, undefined, true) }] : []),
     { icon: 'info', label: i.type === 'movie' ? 'Go to movie' : 'Go to series', run: () => openTitle(i) },
   ];
   if (i.type !== 'episode') {

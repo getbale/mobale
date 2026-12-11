@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { api, query } from '../lib/api.svelte.ts';
   import { GAP } from '../lib/layout.ts';
   import { px, screen } from '../lib/screen.svelte.ts';
   import { code, details, fileLine, minutes, progress } from '../lib/text.ts';
   import type { Detail, Episode, Item, Season } from '../lib/types.ts';
-  import { marks, noPlayback, ui, type Mark, type Route } from '../lib/ui.svelte.ts';
+  import { marks, play, ui, type Mark, type Route } from '../lib/ui.svelte.ts';
   import Card from '../ui/Card.svelte';
   import Facts from '../ui/Facts.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -27,15 +27,17 @@
   const id = $derived(encodeURIComponent(route.id));
   const s = $derived(screen.at);
 
-  async function load() {
+  const asked = new Set<number>();
+  async function load(again = false) {
     failed = null;
     try {
+      if (again) asked.clear();
       const got = await api<Detail>(`/catalog/items/${id}?${query({ backdrop_width: px(Math.min(1280, (s.detailArt * 16) / 9)), logo_width: px(320), photo_width: px(s.cast) })}`);
       if (got.type === 'series') {
         const all = (await api<{ items: Season[] }>(`/catalog/series/${id}/seasons?include_artwork=false`)).items;
         // Specials come after the numbered seasons.
         seasons = all.filter((x) => x.episode_count !== 0).sort((a, b) => (a.season_number || 1e6) - (b.season_number || 1e6));
-        const want = route.season ?? got.play_season_number;
+        const want = (again ? undefined : route.season) ?? got.play_season_number;
         season = seasons.some((x) => x.season_number === want) ? want! : (seasons[0]?.season_number ?? 0);
         await read(season);
       }
@@ -43,17 +45,18 @@
       await tick();
       if (rail) {
         const list = episodes[season] ?? [];
-        const k = list.findIndex((e) => (route.episode ? e.episode_number === route.episode : e.content_id === got.play_content_id));
+        const k = list.findIndex((e) => (route.episode && !again ? e.episode_number === route.episode : e.content_id === got.play_content_id));
         toSlot(start(season) + Math.max(0, k), 'instant');
         around();
       }
-    } catch (e) { failed = e; }
+    } catch (e) { if (!d) failed = e; }
+    if (again) return;
     similar = (await api<{ items: Item[] }>(`/recommendations/similar/${id}?limit=12&poster_width=${px(s.poster)}`).catch(() => ({ items: [] }))).items;
   }
   load();
+  $effect(() => { if (ui.played) untrack(() => load(true)); });
 
   // ---- episodes: one row across all seasons. Seasons not read yet hold their places.
-  const asked = new Set<number>();
   async function read(n: number) {
     if (asked.has(n)) return;
     asked.add(n);
@@ -111,6 +114,7 @@
   const trailer = $derived(d?.videos?.map((v) => (v.site?.toLowerCase() === 'youtube' && v.site_key ? `https://www.youtube.com/watch?v=${encodeURIComponent(v.site_key)}` : '')).find(Boolean));
   const file = $derived(d?.versions?.map(fileLine).join('\n') ?? '');
   const more = () => ui.open({ title: d!.title, rows: [
+    ...(p ? [{ icon: 'restart' as const, label: 'Play from the start', run: () => play(d!, next?.content_id, true) }] : []),
     ...(trailer ? [{ icon: 'film' as const, label: 'Trailer', run: () => { window.open(trailer, '_blank', 'noopener'); } }] : []),
     ...(file ? [{ icon: 'info' as const, label: 'File details', run: () => ui.open({ title: 'File details', text: file, rows: [] }) }] : []),
   ] });
@@ -124,7 +128,7 @@
       <div class="art" style:height="{s.detailArt}px"><Pic src={d.backdrop_url ?? d.poster_url} hash={d.backdrop_url ? d.backdrop_thumbhash : d.poster_thumbhash} eager /></div>
       <Logo item={d} />
       <Facts item={d} />
-      <button class="btn primary" onclick={noPlayback} style:background="linear-gradient(to right,#c9ccd2 {p?.percent ?? 0}%,#fff {p?.percent ?? 0}%)">
+      <button class="btn primary" onclick={() => play(d!, next?.content_id)} style:background="linear-gradient(to right,#c9ccd2 {p?.percent ?? 0}%,#fff {p?.percent ?? 0}%)">
         <Icon name="play" size={13} fill="currentColor" /> {playLabel}{#if p}<small>{p.left}</small>{/if}
       </button>
       <div class="acts">
@@ -132,7 +136,7 @@
           {@const on = marks.get(d, k)}
           <button class:on aria-pressed={on} onclick={() => marks.toggle(d!, k)}><i><Icon name={on && k !== 'is_favorite' ? 'check' : icon} fill={on && k === 'is_favorite' ? '#fff' : 'none'} /></i>{label}</button>
         {/each}
-        {#if trailer || file}<button onclick={more}><i><Icon name="ellipsis" /></i>More</button>{/if}
+        {#if trailer || file || p}<button onclick={more}><i><Icon name="ellipsis" /></i>More</button>{/if}
       </div>
       <div class="syn two" role="button" tabindex="0" onclick={reader} onkeydown={(e) => e.key === 'Enter' && reader()}>{d.overview ?? ''}</div>
       <div class="q one">{details(d) || ' '}</div>
@@ -149,7 +153,7 @@
           {#each { length: count(x.season_number) } as _, k (k)}
             {@const e = episodes[x.season_number]?.[k]}
             {@const ep = progress(e?.user_data?.is_in_progress ? e.user_data : undefined)}
-            <button class="card wide" style:width="{s.wide}px" onclick={noPlayback}>
+            <button class="card wide" style:width="{s.wide}px" onclick={() => e && play(d!, e.content_id)}>
               <span class="pic">
                 {#if e}<Pic src={e.still_url ?? d.backdrop_url} hash={e.still_url ? e.still_thumbhash : d.backdrop_thumbhash} fallback={e.title} />{/if}
                 {#if e?.user_data?.played}<span class="seen"><Icon name="check" size={13} /></span>{/if}
@@ -176,7 +180,7 @@
       <Row title="More Like This">{#each similar as item (item.content_id)}<Card {item} width={s.poster} />{/each}</Row>
     {/if}
     <div style="height:calc(var(--bottom) + 26px)"></div>
-  {:else if failed}<Problem error={failed} retry={load} />
+  {:else if failed}<Problem error={failed} retry={() => load()} />
   {:else}
     <div class="hero" style:min-height="{s.line}px">
       <div class="sk" style="width:60%;height:88px;border-radius:13px;margin-bottom:19px"></div>

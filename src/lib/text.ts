@@ -2,7 +2,16 @@ import type { Detail, Item, Rating, Version } from './types.ts';
 
 export const VIDEO = ['movie', 'series', 'season', 'episode'];
 export const minutes = (m?: number) => (!m ? '' : m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
-export const code = (s?: number, e?: number) => (s === undefined || e === undefined ? '' : `S${s}:E${e}`);
+const two = (n: number) => `${n}`.padStart(2, '0');
+/** As Bale writes it: S02E04. */
+export const code = (s?: number, e?: number) => (s === undefined || e === undefined ? '' : `S${two(s)}E${two(e)}`);
+/** 1:02:03, or 2:03 under an hour. */
+export function clock(seconds: number) {
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return `${h ? `${h}:${two(m)}` : m}:${two(s % 60)}`;
+}
 
 export function progress(i: { position_seconds?: number; duration_seconds?: number } | undefined) {
   const { position_seconds: p = 0, duration_seconds: d = 0 } = i ?? {};
@@ -28,7 +37,7 @@ export function scores(i: Item): Rating[] {
   if (i.rating_tmdb) raw.push({ source: 'tmdb', display: i.rating_tmdb.toFixed(1) });
   return raw;
 }
-const language = (c: string) => {
+export const language = (c: string) => {
   try { return new Intl.DisplayNames(undefined, { type: 'language' }).of(c) ?? c; } catch { return c; }
 };
 const quality = (r?: string) => (r === '2160p' || r === '4320p' ? '4K' : r === '1080p' || r === '720p' ? 'HD' : '');

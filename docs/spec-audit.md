@@ -136,3 +136,13 @@ Owner 2026-12-10: phase 1 shows the Play button, though nothing plays yet.
 - **Code:** `POST /auth/device/start`, then approve at the server's `/activate`. Also covers accounts that sign in
   through a provider, whose own redirect can't return to another origin.
 - Tokens in a web page are readable by any script on it, so Mobale loads no third-party scripts.
+
+## Playback (2026-12-11)
+
+- The owner approved the player mockup (`demo/player.html`); `src/pages/Player.svelte` follows it.
+- Episode codes as in Bale: `S02E04`.
+- The video goes straight from the Silo server to the phone. On the public demo the relay answers stream links with a
+  redirect, so nothing but the API passes through it.
+- A 4K video the server has to convert is asked for at 1080p: a phone's screen shows no more, and 4K took the demo
+  server three times as long to start.
+- Next: decoding on the phone with Silo's own browser engine, so the server converts less.

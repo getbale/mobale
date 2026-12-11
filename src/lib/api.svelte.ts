@@ -44,13 +44,13 @@ function deviceId() {
   } catch { return 'mobale'; }
 }
 
-interface Options { method?: string; body?: unknown; signal?: AbortSignal }
+interface Options { method?: string; body?: unknown; signal?: AbortSignal; keepalive?: boolean }
 
 async function send<T>(base: string, path: string, o: Options, headers: Record<string, string> = {}): Promise<T> {
   let r: Response;
   try {
     r = await fetch(`${base}/api/v2${path}`, {
-      method: o.method ?? 'GET', signal: o.signal, credentials: 'omit',
+      method: o.method ?? 'GET', signal: o.signal, keepalive: o.keepalive, credentials: 'omit',
       headers: { ...headers, ...(o.body === undefined ? {} : { 'Content-Type': 'application/json' }) },
       body: o.body === undefined ? undefined : JSON.stringify(o.body),
     });
@@ -141,5 +141,7 @@ export async function api<T = any>(path: string, o: Options = {}): Promise<T> {
 }
 /** Artwork links are signed; the server's own start with "/". */
 export const art = (url?: string) => (url?.startsWith('/') ? (store.session?.base ?? '') + url : url);
+/** A stream's link, which carries its own pass; the server's own start with "/", sometimes without the API's path. */
+export const media = (url: string) => (!url.startsWith('/') ? url : (store.session?.base ?? '') + (url.startsWith('/api/') ? '' : '/api/v2') + url);
 export const query = (o: Record<string, string | number | undefined>) =>
   new URLSearchParams(Object.entries(o).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, `${v}`])).toString();

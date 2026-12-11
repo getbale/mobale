@@ -307,7 +307,7 @@ def home(hero=False, top=False, loading=False, lang="en", **kw):
             y += h + f.S + 17 + f.G
         f.o.append("<div style='position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.05) 50%,transparent 65%)'></div>")
     else:
-        y = f.row(y, "wide", cw, [3, 6], ["Slow Comet", "Juniper Station"], [left(54), "S2:E4 · " + left(21)], [.46, .6])
+        y = f.row(y, "wide", cw, [3, 6], ["Slow Comet", "Juniper Station"], [left(54), "S02E04 · " + left(21)], [.46, .6])
         if not hero:
             y = f.row(y, "poster", ra, [0, 1, 2], badges=True)
             y = f.row(y, "poster", "Ready to start", [8, 9, 10], badges=True)
@@ -399,7 +399,7 @@ def season_pills(f, y):
 
 def series(lang="en", lines=1, **kw):
     f = Phone(lang=lang, **kw)
-    f.detail("Juniper Station", 6, ["2022", "4", "TV-14"] if lang != "en" else ["2022", "4 Seasons", "TV-14", "Drama"], SYN, "Mira Okafor · English 5.1 · Subtitles off · HD", f.s("detail_resumeEpisodeCode", "S2:E4"),
+    f.detail("Juniper Station", 6, ["2022", "4", "TV-14"] if lang != "en" else ["2022", "4 Seasons", "TV-14", "Drama"], SYN, "Mira Okafor · English 5.1 · Subtitles off · HD", f.s("detail_resumeEpisodeCode", "S02E04"),
              prog=.6, sub=f.s("shell_card_minutesLeft", 21), lines=lines)
     y = f.p["line"]
     season_pills(f, y)

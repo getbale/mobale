@@ -11,6 +11,9 @@ export async function onRequest({ request, env }: { request: Request; env: Env }
   const path = /^\/api\/v2\/([\w\-./%:~]+)$/.exec(url.pathname)?.[1];
   if (!path || path.startsWith('admin/') || (path.startsWith('auth/') && !AUTH.includes(path.slice(5))))
     return Response.json({ detail: 'Not part of the demo.' }, { status: 404 });
+  // Video goes straight from the server to the phone: its link carries its own pass, and any page may read it.
+  if (path.startsWith('stream/') && !path.includes('/subtitles/') || path.startsWith('playback/transcode/'))
+    return Response.redirect(`${new URL(env.SERVER).origin}/api/v2/${path}${url.search}`, 302);
   const headers = new Headers();
   for (const name of FORWARD) {
     const value = request.headers.get(name);

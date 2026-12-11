@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { api, query } from '../lib/api.svelte.ts';
   import { px, screen } from '../lib/screen.svelte.ts';
   import { VIDEO } from '../lib/text.ts';
@@ -38,6 +39,7 @@
     loading = false;
   }
   load();
+  $effect(() => { if (ui.played) untrack(load); });
 
   const isHero = (s: Section) => s.featured && !s.collections?.length;
   const hero = $derived(sections?.find(isHero));

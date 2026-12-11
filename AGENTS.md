@@ -8,5 +8,5 @@ The app's name is **Mobale**, everywhere users see it.
 - Look and layout derive from the spec's tokens and formulas with phone inputs; no hand-picked numbers.
 - Behaviour follows Silo's official apps.
 - Spec and mockups first; the owner approves mockups before they are built.
-- Phase 1: Home, one library grid and Detail, browse only. No playback.
+- Built: browsing (Home, libraries, title pages) and playback. The phone plays what its browser can; the Silo server converts the rest.
 - Never commit the owner's real name (set git's user.name in every new repo first), server addresses, account names, media titles, credentials or local paths.

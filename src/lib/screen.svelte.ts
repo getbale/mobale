@@ -12,8 +12,11 @@ function measure() {
 
 class Screen {
   at = $state.raw(measure());
+  /** The player may be sideways; the pages under it keep their shape. */
+  held = false;
   constructor() {
     addEventListener('resize', () => {
+      if (this.held) return;
       const next = measure();
       // A browser's own bars sliding away also "resize"; following that would shift the page under the finger.
       if (next.w !== this.at.w || Math.abs(next.h - this.at.h) > 120) this.at = next;
