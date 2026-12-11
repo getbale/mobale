@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mobale player</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000">
+<style>
+/* Player mockup. Spec tokens with phone inputs, u = 2.2 px: button 20u = 44, Play 30u = 66, gaps 8/17/26, text 11/13/17.
+   Layout and gestures after Silo's Android player. The picture is drawn; nothing is a real video. */
+@font-face{font-family:Inter;font-weight:100 900;src:url(inter.woff2),url(../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2)}
+[hidden]{display:none!important}
+:root{color-scheme:dark;--t2:#d6d6d6;--t3:#c8ccd2;--t4:#8a8e96;--acc:#2bb3e8;--panel:#1c1e23}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#2b2d33;overscroll-behavior:none}
+body{font:400 13px/17px Inter,system-ui,sans-serif;color:#fff;display:grid;place-items:center;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+:focus{outline:0}:focus-visible{outline:2px solid #fff;outline-offset:4px}
+#p{position:relative;width:100%;height:100%;background:#000;overflow:hidden;touch-action:none;--x:max(16px,env(safe-area-inset-left),env(safe-area-inset-right));--t:max(8px,env(safe-area-inset-top));--b:max(8px,env(safe-area-inset-bottom))}
+@media(min-width:1000px) and (min-height:600px){#p{width:844px;height:390px;border-radius:40px}#p.tall{width:390px;height:844px}}
+#p>*{position:absolute}
+.fade{transition:opacity .18s}.hid{opacity:0!important;pointer-events:none!important}
+/* picture */
+#pic{inset:0;display:grid;place-items:center}#pic{container-type:size}#pic svg{width:min(100%,177.78cqh);aspect-ratio:16/9;overflow:hidden;transition:transform .25s}
+#p.fill #pic svg{width:auto;height:100%;max-height:none;min-width:100%}
+#sub{left:0;right:0;bottom:calc(var(--b) + 26px);text-align:center;font:500 17px/22px Inter,sans-serif;text-shadow:0 0 4px #000,0 1px 3px #000;padding:0 44px;transition:bottom .18s;pointer-events:none}
+#p.tall #sub{bottom:calc(50% - 100px)}#p.up:not(.tall) #sub{bottom:calc(var(--b) + 118px)}
+#tap{inset:0}
+/* controls */
+#c{inset:0;pointer-events:none;background:linear-gradient(#0009,#0000 116px),linear-gradient(#0000 calc(100% - 200px),#000c),#0000001f}
+#c>*{position:absolute}#c button,#bar{pointer-events:auto}
+#top{left:var(--x);right:var(--x);top:var(--t);height:44px;display:flex;align-items:center;gap:14px}
+#top div{flex:1}.eb{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--t3)}.one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h2{font-size:17px;line-height:22px;font-weight:600}
+.r{position:relative;flex:none;width:30px;height:30px;border-radius:50%;background:#2a2c31b3;display:grid;place-items:center}.r::after{content:"";position:absolute;inset:-7px}.r:active{background:#5a5d66}.r.on{background:#fff;color:#111}
+#mid{inset:0;display:flex;align-items:center;justify-content:center;gap:52px}
+#mid .s{position:relative;width:44px;height:44px;border-radius:50%;background:#2a2c31b3;display:grid;place-items:center}#mid .s:active{background:#5a5d66}#mid .s b{position:absolute;inset:0;display:grid;place-items:center;font:700 8px Inter,sans-serif;padding-top:1px}
+#pp{width:66px;height:66px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center}#pp:active{background:#c9ccd2}
+#bot{left:var(--x);right:var(--x);bottom:var(--b)}
+.times{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;color:var(--t2)}.times span+span{color:var(--t4)}
+#bar{position:relative;height:44px;margin:-8px 0 0;touch-action:none;cursor:pointer}
+#bar .tr{position:absolute;left:0;right:0;top:20px;height:4px;border-radius:2px;background:#fff3;overflow:hidden}
+#bar .bf,#bar .pl{position:absolute;inset:0 auto 0 0;background:#ffffff4d}#bar .pl{background:var(--acc)}
+#bar .in{position:absolute;top:0;bottom:0;background:#ffffff59}
+#bar .kn{position:absolute;top:15.5px;width:13px;height:13px;margin-left:-6.5px;border-radius:50%;background:#fff;transition:scale .12s}
+#bub{position:absolute;bottom:40px;width:154px;margin-left:-77px;text-align:center;font:600 13px/17px Inter,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none}#bub svg{display:block;width:100%;border-radius:13px;margin-bottom:8px;box-shadow:0 0 0 1px #fff3,0 8px 26px #000a}
+.pills{display:flex;gap:8px;margin-top:-1px;padding-bottom:7px}.pill{position:relative;height:30px;border-radius:15px;padding:0 15px;background:#ffffff26;display:flex;align-items:center;gap:8px;white-space:nowrap;color:#fff}.pill::after{content:"";position:absolute;inset:-7px 0}.pill:active{background:#ffffff40}.pill span{color:var(--t3);overflow:hidden;text-overflow:ellipsis}.pill.w30{padding:0;width:30px;justify-content:center;margin-left:auto}
+.scrub #top,.scrub #mid,.scrub .pills{opacity:.12}#top,#mid,.pills{transition:opacity .18s}
+/* floating */
+#flash{top:0;bottom:0;width:38%;display:grid;place-items:center;font:600 17px Inter,sans-serif;background:#ffffff1f;pointer-events:none}#flash.f{right:0;border-radius:50% 0 0 50%/60% 0 0 60%}#flash.k{left:0;border-radius:0 50% 50% 0/0 60% 60% 0}
+#hint{left:50%;top:calc(var(--t) + 8px);translate:-50% 0;background:#000000a6;border-radius:15px;height:30px;padding:0 15px;display:flex;align-items:center;font-weight:600;pointer-events:none;white-space:nowrap}
+#skip{right:var(--x);bottom:calc(var(--b) + 26px);height:44px;border-radius:22px;padding:0 26px;background:#1c1e23e6;font-weight:600;overflow:hidden;transition:bottom .18s}#skip i{position:absolute;inset:0;background:#fff3;transform-origin:left;animation:run 8s linear forwards}#skip span{position:relative}@keyframes run{from{transform:scaleX(0)}}
+#p.up #skip{bottom:calc(var(--b) + 104px)}
+#next{right:var(--x);bottom:calc(var(--b) + 26px);width:272px;background:var(--panel);border-radius:17px;padding:17px;box-shadow:0 13px 44px #000a}#next svg{width:100%;border-radius:13px;display:block;margin:8px 0}#next .two{display:flex;gap:8px;margin-top:13px}
+#p.up #next{bottom:calc(var(--b) + 104px)}#p:not(.tall) #next{width:306px;display:grid;grid-template-columns:102px 1fr;column-gap:13px;align-items:center}#p:not(.tall) #next svg{margin:0;grid-row:1/3}#p:not(.tall) #next .two{grid-column:1/3}
+.btn{flex:1;height:44px;border-radius:22px;background:#ffffff1a;font-weight:600}.btn:active{background:#fff3}.btn.w{background:#fff;color:#111}
+#buf{left:var(--x);right:var(--x);bottom:calc(var(--b) + 61px);height:4px;border-radius:2px;background:#fff3;overflow:hidden;pointer-events:none}#buf i,#st .ln i{position:absolute;inset:0 70% 0 0;background:#fff;border-radius:2px;animation:sw 1.4s linear infinite}@keyframes sw{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
+#st{inset:0;z-index:8;background:#000}#st>svg{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);filter:blur(18px) brightness(.42)}#st .in{position:absolute;left:var(--x);right:var(--x);bottom:calc(var(--b) + 26px)}#st .lg{font:800 36px/40px Inter,sans-serif;letter-spacing:-.02em;margin-bottom:17px}#st p{color:var(--t2);margin-bottom:17px}#st .ln{position:relative;height:4px;border-radius:2px;background:#fff3;overflow:hidden}#st .r{position:absolute;left:var(--x);top:calc(var(--t) + 7px)}
+/* panel: bottom sheet upright, right-hand panel sideways */
+#ov{inset:0;z-index:9;background:#0006;display:flex}#sh{background:var(--panel);overflow:auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:none}
+#p.tall #ov{align-items:flex-end}#p.tall #sh{width:100%;max-height:75%;border-radius:17px 17px 0 0;padding:17px 0 calc(17px + var(--b))}
+#p:not(.tall) #ov{justify-content:flex-end}#p:not(.tall) #sh{width:min(340px,60%);height:100%;border-radius:17px 0 0 17px;padding:17px max(0px,env(safe-area-inset-right)) 17px 0}
+#sh h2{padding:0 17px 8px}#sh h3{font:400 11px/17px Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--t4);padding:17px 17px 0}
+#sh button{width:100%;height:44px;display:flex;align-items:center;gap:17px;padding:0 17px;text-align:start}#sh button:active{background:#ffffff0f}#sh button span{margin-left:auto;color:var(--t4)}#sh button svg,#sh button em{flex:none;width:17px}
+/* page before */
+#pre{inset:0;z-index:10;background:#0c0d10;display:flex;flex-direction:column;justify-content:flex-end;padding:26px var(--x) calc(var(--b) + 44px)}#pre>svg{position:absolute;inset:0 0 40%;width:100%;height:60%;-webkit-mask:linear-gradient(#000 60%,#0000);mask:linear-gradient(#000 60%,#0000)}#pre>*{position:relative}#pre>svg{position:absolute}#pre .lg{font:800 36px/40px Inter,sans-serif;margin-bottom:17px}#pre .btn{flex:none;margin:17px 0;background:linear-gradient(to right,#c9ccd2 60%,#fff 60%);color:#111}#pre p{color:var(--t2)}
+#p:not(.tall) #pre{align-items:flex-start}#p:not(.tall) #pre .btn{width:300px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main id="p"><div id="pic"></div><div id="sub"></div><div id="tap"></div>
+<div id="flash" class="fade hid"></div><div id="c" class="fade">
+<div id="top"><button class="r" data-a="leave" aria-label="Back"></button><div><div class="eb one">Juniper Station · S2:E4</div><h2 class="one">All Hands</h2></div><button class="r" data-a="pip" aria-label="Picture in picture"></button><button class="r" data-a="turn" aria-label="Turn the screen"></button></div>
+<div id="mid"><button class="s" data-a="back" aria-label="Back 10 seconds"></button><button id="pp" data-a="pp" aria-label="Pause"></button><button class="s" data-a="fwd" aria-label="Forward 30 seconds"></button></div>
+<div id="bot"><div class="times"><span id="el"></span><span id="rm"></span></div><div id="bar"><div class="tr"><div class="bf"></div><div class="pl"></div></div><div class="kn"></div><div id="bub" hidden></div></div>
+<div class="pills"><button class="pill" data-a="tracks">Audio &amp; subtitles <span id="tv"></span></button><button class="pill" data-a="quality">Quality <span id="qv"></span></button><button class="pill w30" data-a="more" aria-label="More"></button></div></div></div>
+<div id="buf" hidden><i></i></div><button id="skip" hidden><i></i><span>Skip intro</span></button><div id="next" hidden></div><div id="hint" class="fade hid"></div><div id="st" hidden></div><div id="ov" hidden><div id="sh"></div></div><div id="pre"></div></main>
+<script src="player.js"></script></body></html>
