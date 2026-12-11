@@ -49,7 +49,7 @@ h2 { font-size: 17px; line-height: 22px; font-weight: 600; }
 .head { padding: 0 var(--G); margin-bottom: var(--M); display: flex; align-items: center; gap: var(--S); width: 100%; }
 .head small { font: 500 13px/17px 'Inter Variable'; color: var(--t3); }
 .head svg { color: var(--t4); }
-.rail { display: flex; gap: var(--M); overflow-x: auto; padding: 0 var(--G); scroll-snap-type: x mandatory; scroll-padding: 0 var(--G); scrollbar-width: none; overscroll-behavior-x: contain; }
+.rail { display: flex; gap: var(--M); overflow: auto hidden; padding: 0 var(--G); scroll-snap-type: x mandatory; scroll-padding: 0 var(--G); scrollbar-width: none; overscroll-behavior-x: contain; }
 .rail > * { flex: none; scroll-snap-align: start; }
 .card { display: block; }
 .pic { position: relative; overflow: hidden; display: block; background: var(--rest); }
@@ -70,7 +70,7 @@ h2 { font-size: 17px; line-height: 22px; font-weight: 600; }
 .poster .seen { right: 5px; top: 5px; }
 
 /* pills, buttons */
-.pills { display: flex; gap: 8px; overflow-x: auto; padding: 7px var(--G); margin: -7px 0; scrollbar-width: none; }
+.pills { display: flex; gap: 8px; overflow: auto hidden; padding: 7px var(--G); margin: -7px 0; scrollbar-width: none; }
 .pill { position: relative; flex: none; height: 30px; border-radius: 15px; padding: 0 15px; background: #ffffff1a; color: #fff9; display: flex; align-items: center; gap: 4px; white-space: nowrap; transition: background 0.12s; }
 .pill::after { content: ''; position: absolute; inset: -7px 0; }
 .pill:active { background: var(--pressed); color: #fff; }

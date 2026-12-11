@@ -21,7 +21,8 @@ export function layout(w: number, h: number, top: number, bottom: number) {
   const wide = rowFit(w, 211);
   const line = h - bottom - 30 - GAP.M - Math.floor(Math.floor((wide * 9) / 16) / 2);
   const synopsis = line - GAP.L - 17 - GAP.S - 34;
-  const artMin = Math.floor((w * 9) / 16);
+  // 16:9 across the screen, but never below the first row's line: a wide window would push the art past the hero.
+  const artMin = Math.min(Math.floor((w * 9) / 16), line);
   return {
     w, h, top, bottom, poster, wide, line,
     cast: poster,

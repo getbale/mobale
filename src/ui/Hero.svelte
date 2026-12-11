@@ -81,7 +81,7 @@
 </div>
 
 <style>
-  .track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .track { display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
   .track::-webkit-scrollbar { display: none; }
   .hero { flex: none; width: 100%; scroll-snap-align: start; scroll-snap-stop: always; cursor: pointer; padding-bottom: 43px; }
   .dots { position: relative; z-index: 2; height: 44px; margin: -44px 0 9px; display: flex; justify-content: center; }
