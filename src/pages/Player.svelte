@@ -506,9 +506,12 @@
   function barUp(e: PointerEvent) {
     const to = scrub;
     scrub = null;
-    if (to !== null && e.type === 'pointerup') seek(to);
+    if (to !== null && e.type === 'pointerup') { slid = true; seek(to); }
     show(true);
   }
+  // A slide on the bar that has to load gets out of the way of the picture: only the loading line stays (owner 2026-12-11).
+  let slid = false;
+  $effect(() => { if (waiting && on && !loading && scrub === null && !panel) untrack(() => { if (slid) { slid = false; show(false); } }); });
   function barKey(e: KeyboardEvent) { if (e.key === 'ArrowLeft') skip(false); else if (e.key === 'ArrowRight') skip(true); }
   const shownAt = $derived(scrub ?? t);
   const share = $derived(length ? (shownAt / length) * 100 : 0);
@@ -595,9 +598,9 @@
   <!-- svelte-ignore a11y_media_has_caption -->
   <video bind:this={video} playsinline preload="auto"
     onplaying={() => { slipped(); tell('playing'); on = true; waiting = false; wanted = null; if (loading) { loading = false; show(true); report(); } }}
-    onplay={() => { on = true; tell('playing'); show(up); }} onpause={() => { on = false; if (!waiting) tell('paused'); if (!loading) { show(true); report(); } }}
+    onplay={() => { on = true; tell('playing'); show(up); }} onpause={() => { on = false; if (!waiting) tell('paused'); if (!loading && !waiting) { show(true); report(); } }}
     onwaiting={() => (waiting = true)} oncanplay={() => (waiting = false)}
-    onseeked={() => { wanted = null; waiting = false; report(); }}
+    onseeked={() => { slid = false; wanted = null; waiting = false; report(); }}
     onended={ended} onerror={() => { if (!hls && video.getAttribute('src')) void failed(video.error?.code === 2 ? 'network_error' : 'decoder_error'); }}></video>
   {#if words}<div class="sub {size}">{words}</div>{/if}
   <div class="tap" role="presentation" onpointerdown={tapDown} onpointermove={tapMove} onpointerup={tapUp} onpointercancel={tapUp} oncontextmenu={(e) => e.preventDefault()}></div>
