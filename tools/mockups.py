@@ -230,7 +230,7 @@ class Phone:
         c = self.c["rating"][src]
         ink = f"background:linear-gradient(90deg,{c['ink']},{c['ink_to']});-webkit-background-clip:text;background-clip:text;color:transparent" if c.get("ink_to") else f"color:{c['ink']}"
         b = self.t["rating_box"]
-        return (f"<span style='display:inline-block;box-sizing:border-box;min-width:{self.t['phone']['score_width']}px;text-align:center;height:{b['height']}px;line-height:{b['height']}px;padding:0 {b['padding_x']}px;border-radius:{b['radius']}px;background:{c['fill']};"
+        return (f"<span style='display:inline-block;box-sizing:border-box;min-width:{self.t['phone']['score_width'].get(src, 0)}px;text-align:center;height:{b['height']}px;line-height:{b['height']}px;padding:0 {b['padding_x']}px;border-radius:{b['radius']}px;background:{c['fill']};"
                 f"box-shadow:inset 0 0 0 1px {c['outline']};font:700 {self.x['caption']['size']}px Inter;line-height:{b['height']}px;vertical-align:middle;text-shadow:none'><span style='{ink}'>{score}</span></span>")
 
     def detail(self, title, seed, meta, syn, details, play, prog=None, sub=None, lines=1, loading=False, on=()):

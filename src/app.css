@@ -116,12 +116,18 @@ h2 { font-size: 17px; line-height: 22px; font-weight: 600; }
 .hero .btn { margin-bottom: 17px; }
 .hero .acts { margin-bottom: 17px; }
 .syn { margin-bottom: 8px; min-height: 34px; align-content: start; }
-/* The lift puts the box on the middle of the line's capitals. */
-.score { display: inline-block; position: relative; top: -1.2px; height: 15px; padding: 0 4px; border-radius: 3px; font: 700 11px/15px 'Inter Variable'; vertical-align: middle; background: #3a3d45; }
-/* One width for a source: its longest score, 8.8. */
-.score.imdb, .score.tmdb { min-width: 26px; text-align: center; }
-.score.imdb { background: #f5c518; color: #000; }
-.score.tmdb { background: #0d253f; color: #90cea1; box-shadow: inset 0 0 0 1px #01b4e4; }
+/* Whole pixels from the top of its 17 px line, whose middle is the capitals': between pixels, browsers round the box and its text apart. */
+.score { display: inline-block; position: relative; top: 1px; height: 15px; padding: 0 3px; border: 1px solid var(--line, #ffffff59); border-radius: 3px; font: 700 11px/13px 'Inter Variable'; vertical-align: top; min-width: var(--w, 0); text-align: center; text-shadow: none; color: #fff; background: #2a2c31 border-box; }
+/* Each source's colours, and one width for all its scores: its longest, 8.8, 100 or 100% (spec/phone.yaml). */
+.score.imdb { --w: 26px; --line: #000; background: #f5c518; color: #000; }
+.score.tmdb { --w: 26px; --line: #01b4e4; --ink: #90cea1, #01b4e4; background: #0d253f; }
+.score.rt { --w: 39px; --line: #ffffffb3; background: #fa320a; }
+.score.metacritic { --w: 28px; --line: #000; background: #6c3; color: #000; }
+.score.letterboxd { --w: 26px; --line: #40bcf4; --ink: #ff8000, #40bcf4; background: #14181c; }
+.score.trakt { --w: 39px; --line: #ffffffb3; background: #ed1c24; }
+/* No hairline of the fill around a solid outline. */
+:is(.score.imdb, .score.tmdb, .score.metacritic, .score.letterboxd) { background-clip: padding-box; }
+:is(.score.tmdb, .score.letterboxd) span { background: linear-gradient(90deg, var(--ink)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 .do { display: contents; }
 /* Unfolded phones, tablets and wide windows: Bale's TV layout. Text in the left half, picture across the top. */

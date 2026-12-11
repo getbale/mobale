@@ -8,6 +8,6 @@
 
 <div class="facts one">
   {facts(item, screen.at.w < 360).join('  ·  ')}{#each scores(item) as s (s.source)}
-    {'\u00a0 ·\u00a0 '}<span class="score {s.source}">{s.source === 'imdb' || s.source === 'tmdb' ? '' : `${s.name ?? s.source} `}{s.display}</span>
+    {'\u00a0 ·\u00a0 '}<span class="score {s.look}"><span>{s.text}</span></span>
   {/each}
 </div>

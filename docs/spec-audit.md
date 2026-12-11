@@ -210,5 +210,6 @@ accent yet, so it uses the default one.
 ## Score boxes (owner 2026-12-11)
 
 - Every score of a source gets the same box, as wide as its longest score, with the score in the middle. A perfect
-  score shows as "10". Boxes with the source's name in them fit their text.
+  score shows as "10". The colours stand for the source; its name shows, as the spec says, only for a
+  source without colours or when both scores share theirs (Rotten Tomatoes), and those boxes fit their text.
 - The scores are in Inter, as on the Xbox.

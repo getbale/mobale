@@ -29,15 +29,27 @@ export function facts(i: Item, narrow: boolean) {
     narrow ? '' : (i.genres?.[0] ?? ''),
   ].filter(Boolean);
 }
-const outOfTen = (n: number) => n.toFixed(1).replace('10.0', '10');
-/** At most two scores: the server's list, or its raw scores when it sent no list. */
-export function scores(i: Item): Rating[] {
-  // A perfect score as "10", so every score of a source fits its box.
-  if (i.ratings) return i.ratings.slice(0, 2).map((r) => (r.display === '10.0' ? { ...r, display: '10' } : r));
-  const raw: Rating[] = [];
-  if (i.rating_imdb) raw.push({ source: 'imdb', display: outOfTen(i.rating_imdb) });
-  if (i.rating_tmdb) raw.push({ source: 'tmdb', display: outOfTen(i.rating_tmdb) });
-  return raw;
+/** The look of each source that has its own colours (app.css); a source's colours stand for its name. */
+const LOOKS: Record<string, string> = {
+  imdb: 'imdb', tmdb: 'tmdb', rt_critic: 'rt', rt_audience: 'rt', metacritic: 'metacritic', letterboxd: 'letterboxd', trakt: 'trakt',
+};
+/** At most two scores: the server's list, or its raw scores when it sent no list. A source's name shows only where its
+    colours don't tell it: it has none, or both scores share theirs. */
+export function scores(i: Item): { source: string; look: string; text: string }[] {
+  let list: Rating[] = i.ratings ?? [];
+  if (!i.ratings) {
+    if (i.rating_imdb) list.push({ source: 'imdb', display: i.rating_imdb.toFixed(1) });
+    if (i.rating_tmdb) list.push({ source: 'tmdb', display: i.rating_tmdb.toFixed(1) });
+  }
+  list = list.filter((r) => r.display?.trim()).slice(0, 2);
+  const looks = list.map((r) => (Object.hasOwn(LOOKS, r.source) ? LOOKS[r.source]! : 'other'));
+  return list.map((r, n) => {
+    const look = looks[n]!;
+    // A perfect score as "10", so every score of a source fits its box.
+    const score = r.display.trim().replace(/^10\.0$/, '10');
+    const named = look === 'other' || looks.indexOf(look) !== looks.lastIndexOf(look);
+    return { source: r.source, look, text: named ? `${r.name?.trim() || r.source} ${score}` : score };
+  });
 }
 export const language = (c: string) => {
   try { return new Intl.DisplayNames(undefined, { type: 'language' }).of(c) ?? c; } catch { return c; }
