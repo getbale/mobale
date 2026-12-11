@@ -10,11 +10,6 @@ export const nextMonth = (day: string, n: number) => {
   const d = at(month(day));
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1)).toISOString().slice(0, 10);
 };
-/** The weeks a month touches, as days. */
-export function monthDays(day: string) {
-  const last = monday(plus(nextMonth(day, 1), -1));
-  const out: string[] = [];
-  for (let w = monday(month(day)); w <= last; w = plus(w, 7)) out.push(...week(w));
-  return out;
-}
+/** A month's page: six weeks from the one it starts in. */
+export const monthDays = (day: string) => Array.from({ length: 42 }, (_, k) => plus(monday(month(day)), k));
 export const say = (day: string, o: Intl.DateTimeFormatOptions) => at(day).toLocaleDateString('en-US', { ...o, timeZone: 'UTC' });

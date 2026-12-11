@@ -11,6 +11,6 @@ test('days, weeks and months', () => {
   assert.equal(nextMonth('2026-12-31', 1), '2027-01-01');
   assert.equal(nextMonth('2026-01-31', -1), '2025-12-01');
   const d = monthDays('2026-12-11');
-  assert.deepEqual([d.length, d[0], d.at(-1)], [35, '2026-11-30', '2027-01-03']);
-  assert.equal(monthDays('2027-02-01').length, 28);
+  assert.deepEqual([d.length, d[0], d.at(-1)], [42, '2026-11-30', '2027-01-10']);
+  assert.equal(nextMonth('2026-12-01', -120), '2016-12-01');
 });

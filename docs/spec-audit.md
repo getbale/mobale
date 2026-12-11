@@ -203,5 +203,6 @@ accent yet, so it uses the default one.
 
 - A Monday–Sunday week on one page, as Silo's phone app; Bale's day view would leave most phone pages nearly empty.
 - Posters in the grid's columns (calendar entries carry no wide art), each with its episode code and time.
-- The strip's days swipe by the week; the month opens a picker with Today; tapping the tab again returns to today.
+- The strip's days swipe by the week; the month opens a picker with Today, whose month and year each
+  open a grid to choose from (Bale's months and years levels); tapping the tab again returns to today.
 - A day jumped to rests under the header; swipes from there stop rows on the bottom line, as everywhere.
