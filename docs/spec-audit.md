@@ -146,3 +146,11 @@ Owner 2026-12-10: phase 1 shows the Play button, though nothing plays yet.
 - A 4K video the server has to convert is asked for at 1080p: a phone's screen shows no more, and 4K took the demo
   server three times as long to start.
 - Next: decoding on the phone with Silo's own browser engine, so the server converts less.
+
+## Unfolded phones and other wide screens (owner 2026-12-11: option A)
+
+- From 600 px wide (Silo's app switches there too), pages use Bale's TV layout: text in the left half of the content
+  width, Play at its own width with the other buttons beside it, the picture across the whole top.
+- The tabs keep a phone's width, centred. Home's first row starts a tab bar higher, so the tabs don't cover it.
+- Rows and grids needed nothing: the spec's fit formulas already fill any width.
+- Not built: the half-folded player (picture above the crease, controls below), until a phone shows Safari reports it.

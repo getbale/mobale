@@ -32,7 +32,7 @@
     failed = null;
     try {
       if (again) asked.clear();
-      const got = await api<Detail>(`/catalog/items/${id}?${query({ backdrop_width: px(Math.min(1280, (s.detailArt * 16) / 9)), logo_width: px(320), photo_width: px(s.cast) })}`);
+      const got = await api<Detail>(`/catalog/items/${id}?${query({ backdrop_width: px(Math.min(1280, Math.max(s.w, (s.detailArt * 16) / 9))), logo_width: px(320), photo_width: px(s.cast) })}`);
       if (got.type === 'series') {
         const all = (await api<{ items: Season[] }>(`/catalog/series/${id}/seasons?include_artwork=false`)).items;
         // Specials come after the numbered seasons.
@@ -128,15 +128,17 @@
       <div class="art" style:height="{s.detailArt}px"><Pic src={d.backdrop_url ?? d.poster_url} hash={d.backdrop_url ? d.backdrop_thumbhash : d.poster_thumbhash} eager /></div>
       <Logo item={d} />
       <Facts item={d} />
+      <div class="do">
       <button class="btn primary" onclick={() => play(d!, next?.content_id)} style:background="linear-gradient(to right,#c9ccd2 {p?.percent ?? 0}%,#fff {p?.percent ?? 0}%)">
         <Icon name="play" size={13} fill="currentColor" /> {playLabel}{#if p}<small>{p.left}</small>{/if}
       </button>
       <div class="acts">
         {#each ACTS as [k, icon, label] (k)}
           {@const on = marks.get(d, k)}
-          <button class:on aria-pressed={on} onclick={() => marks.toggle(d!, k)}><i><Icon name={on && k !== 'is_favorite' ? 'check' : icon} fill={on && k === 'is_favorite' ? '#fff' : 'none'} /></i>{label}</button>
+          <button class:on aria-pressed={on} onclick={() => marks.toggle(d!, k)}><i><Icon name={on && k !== 'is_favorite' ? 'check' : icon} fill={on && k === 'is_favorite' ? '#fff' : 'none'} /></i><span>{label}</span></button>
         {/each}
-        {#if trailer || file || p}<button onclick={more}><i><Icon name="ellipsis" /></i>More</button>{/if}
+        {#if trailer || file || p}<button onclick={more}><i><Icon name="ellipsis" /></i><span>More</span></button>{/if}
+      </div>
       </div>
       <div class="syn two" role="button" tabindex="0" onclick={reader} onkeydown={(e) => e.key === 'Enter' && reader()}>{d.overview ?? ''}</div>
       <div class="q one">{details(d) || ' '}</div>

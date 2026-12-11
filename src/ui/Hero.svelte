@@ -62,7 +62,7 @@
 <div class="track" role="group" aria-label="Featured" bind:this={track} {onscroll} ontouchstart={() => (touching = true)} ontouchend={lift} ontouchcancel={lift}>
   {#each loop as item, k (k)}
     {@const copy = n > 1 && (k === 0 || k === n + 1)}
-    <div class="hero" role="link" tabindex={copy ? -1 : 0} aria-hidden={copy} style:min-height="{screen.at.line + 17}px"
+    <div class="hero" role="link" tabindex={copy ? -1 : 0} aria-hidden={copy} style:min-height="{screen.at.homeLine + 17}px"
       onclick={() => openTitle(item)} onkeydown={(e) => e.key === 'Enter' && openTitle(item)}>
       <div class="art" style:height="{screen.at.heroArt}px"><Pic src={item.backdrop_url ?? item.poster_url} hash={item.backdrop_url ? item.backdrop_thumbhash : item.poster_thumbhash} eager={k < 2} /></div>
       <Logo {item} />

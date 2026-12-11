@@ -104,6 +104,21 @@ h2 { font-size: 17px; line-height: 22px; font-weight: 600; }
 .score.imdb { background: #f5c518; color: #000; }
 .score.tmdb { background: #0d253f; color: #90cea1; box-shadow: inset 0 0 0 1px #01b4e4; }
 
+.do { display: contents; }
+/* Unfolded phones, tablets and wide windows: Bale's TV layout. Text in the left half, picture across the top. */
+@media (min-width: 600px) {
+  .hero > .logo, .hero > .facts, .hero > .syn, .hero > .q, .hero > .sk { max-width: max(50%, 340px); }
+  .hero > .do { display: flex; gap: 8px; margin-bottom: 17px; }
+  .hero .do .btn, .hero .do .acts { margin: 0; }
+  .do .acts { gap: 8px; }
+  .do .acts button { flex: none; }
+  .do .acts i { background: #ffffff1f; }
+  .do .acts span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .hero .art::after { background:
+    linear-gradient(#0c0d1059, var(--bg0) 76px, var(--bg0) 62%, #0c0d10d9 90%, var(--bg)),
+    linear-gradient(to right, #0c0d10cc, #0c0d1073 40%, var(--bg0) 75%); }
+}
+
 /* placeholders */
 .sk { background: var(--rest); border-radius: 7px; flex: none; }
 .sweep { position: absolute; inset: 0; z-index: 3; background: linear-gradient(100deg, transparent 35%, #ffffff12 50%, transparent 65%) no-repeat; background-size: 200% 100%; animation: sweep 1.6s linear infinite; pointer-events: none; }

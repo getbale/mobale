@@ -29,7 +29,7 @@
     failed = null;
     try {
       const s = screen.at;
-      const r = await api<{ sections: Section[] }>(`/home/sections?${query({ poster_width: px(s.poster), backdrop_width: px(Math.min(1280, (s.heroArt * 16) / 9)), logo_width: px(320) })}`);
+      const r = await api<{ sections: Section[] }>(`/home/sections?${query({ poster_width: px(s.poster), backdrop_width: px(Math.min(1280, Math.max(s.w, (s.heroArt * 16) / 9))), logo_width: px(320) })}`);
       sections = r.sections
         .map((x) => ({ ...x, items: x.items.filter((i) => VIDEO.includes(i.type)) }))
         .filter((x) => x.items.length);
@@ -69,4 +69,4 @@
   {/if}
 </div>
 {#if !sections && !failed}<div class="sweep"></div>{/if}
-<TopBar clear={!!(hero || (!sections && expectHero)) && y < screen.at.line - 160} />
+<TopBar clear={!!(hero || (!sections && expectHero)) && y < screen.at.homeLine - 160} />
