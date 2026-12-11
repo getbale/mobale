@@ -54,7 +54,7 @@
 
 <div class="view" class:solid={lit} class:plain={!lit} bind:this={view} onscroll={() => (y = view.scrollTop)}>
   {#if sections}
-    <div class="fadein" style:padding-top={hero ? '0' : 'var(--content-top)'} style="padding-bottom:calc(var(--tabs) + 30px)">
+    <div class="fadein" style:padding-top={hero ? '0' : 'var(--content-top)'} style="padding-bottom:var(--tabs)">
       {#if hero}<Hero items={hero.items.slice(0, 10)} idle={!active || y > screen.at.h * 0.4} />{/if}
       {#each rows as s (s.id)}
         <Row title={s.title} onall={wide(s) ? undefined : () => ui.go(`#/section/${encodeURIComponent(s.id)}?t=${encodeURIComponent(s.title)}`)}>

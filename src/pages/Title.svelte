@@ -122,7 +122,7 @@
   const reader = () => { if (d?.overview) ui.open({ title: d.title, text: d.overview, rows: [] }); };
 </script>
 
-<div class="view solid" bind:this={view} onscroll={() => (y = view.scrollTop)}>
+<div class="view solid" style="--foot:var(--bottom)" bind:this={view} onscroll={() => (y = view.scrollTop)}>
   {#if d}
     <div class="hero fadein" style:min-height="{s.line}px">
       <div class="art" style:height="{s.detailArt}px"><Pic src={d.backdrop_url ?? d.poster_url} hash={d.backdrop_url ? d.backdrop_thumbhash : d.poster_thumbhash} eager /></div>
@@ -144,13 +144,13 @@
       <div class="q one">{details(d) || ' '}</div>
     </div>
     {#if seasons.length}
-      <div class="pills stop" style="margin-bottom:10px">
+      <div class="pills" style="margin-bottom:10px">
         {#each seasons as x (x.season_number)}
           <button class="pill" class:on={x.season_number === season} onclick={() => choose(x.season_number)}
             style:background-image={share(x) ? `linear-gradient(to right,transparent ${share(x)}%,#00000073 ${share(x)}%)` : undefined}>{x.title}</button>
         {/each}
       </div>
-      <div class="rail eps" role="group" aria-label="Episodes" bind:this={rail} onscroll={onrail} onpointerdown={() => (moving = false)}>
+      <div class="rail eps stop" role="group" aria-label="Episodes" bind:this={rail} onscroll={onrail} onpointerdown={() => (moving = false)}>
         {#each seasons as x (x.season_number)}
           {#each { length: count(x.season_number) } as _, k (k)}
             {@const e = episodes[x.season_number]?.[k]}
@@ -181,7 +181,7 @@
     {#if similar.length}
       <Row title="More Like This">{#each similar as item (item.content_id)}<Card {item} width={s.poster} />{/each}</Row>
     {/if}
-    <div style="height:calc(var(--bottom) + 26px)"></div>
+    <div style="height:var(--bottom)"></div>
   {:else if failed}<Problem error={failed} retry={() => load()} />
   {:else}
     <div class="hero" style:min-height="{s.line}px">

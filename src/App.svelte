@@ -1,6 +1,7 @@
 <script lang="ts">
   import { store } from './lib/api.svelte.ts';
   import { screen } from './lib/screen.svelte.ts';
+  import { swipes } from './lib/swipe.ts';
   import { marks, ui } from './lib/ui.svelte.ts';
   import ForYou from './pages/ForYou.svelte';
   import Home from './pages/Home.svelte';
@@ -18,6 +19,7 @@
   import Tabs from './ui/Tabs.svelte';
 
   ui.start();
+  if (matchMedia('(pointer: coarse)').matches) swipes();
   const lying = $derived(screen.sideways && !ui.player);
   const kept = $derived(screen.sideways || !!ui.player);
   const who = $derived(store.session?.profile ? `${store.session.base} ${store.session.user} ${store.session.profile.id}` : '');

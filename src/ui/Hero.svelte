@@ -59,7 +59,7 @@
   });
 </script>
 
-<div class="track stop" role="group" aria-label="Featured" bind:this={track} {onscroll} ontouchstart={() => (touching = true)} ontouchend={lift} ontouchcancel={lift}>
+<div class="track" role="group" aria-label="Featured" bind:this={track} {onscroll} ontouchstart={() => (touching = true)} ontouchend={lift} ontouchcancel={lift}>
   {#each loop as item, k (k)}
     {@const copy = n > 1 && (k === 0 || k === n + 1)}
     <div class="hero" role="link" tabindex={copy ? -1 : 0} aria-hidden={copy} style:min-height="{screen.at.homeLine + 17}px"

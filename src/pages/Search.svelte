@@ -79,7 +79,7 @@
 <!-- Scrolling puts the keyboard away. -->
 <div ontouchmove={() => field.blur()} onwheel={() => field.blur()} role="presentation">
   {#if q}
-    <Grid bind:view bind:total query={{ q, type }} {top} foot="calc(var(--bottom) + 30px)" lead={people?.length || total !== 0 ? lead : undefined}>
+    <Grid bind:view bind:total query={{ q, type }} {top} foot="var(--bottom)" lead={people?.length || total !== 0 ? lead : undefined}>
       {#snippet empty()}
         {#if people}<div class="mid" style:height="{room}px"><h2>No matches for “{q}”</h2><div class="q">Try a shorter title or name.</div></div>{/if}
       {/snippet}

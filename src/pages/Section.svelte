@@ -8,7 +8,7 @@
   let total = $state<number | null>(null);
 </script>
 
-<Grid query={{ source: 'section', scope: 'home', section_id: route.id }} top={head + 17} foot="calc(var(--bottom) + 30px)" bind:total>
+<Grid query={{ source: 'section', scope: 'home', section_id: route.id }} top={head + 17} foot="var(--bottom)" bind:total>
   {#snippet empty()}<div>Nothing here yet.</div>{/snippet}
 </Grid>
 <div class="lib" bind:clientHeight={head}><h1 class="one">{route.title ?? ''}</h1></div>

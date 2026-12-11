@@ -8,7 +8,7 @@
   import Card from './Card.svelte';
   import Problem from './Problem.svelte';
 
-  let { query, top, empty, lead, total = $bindable(null), view = $bindable(), y = $bindable(0), foot = 'calc(var(--tabs) + 30px)' }: {
+  let { query, top, empty, lead, total = $bindable(null), view = $bindable(), y = $bindable(0), foot = 'var(--tabs)' }: {
     query: Record<string, string | undefined>; top: number; empty: import('svelte').Snippet; /** What scrolls above the cards. */ lead?: import('svelte').Snippet; total?: number | null;
     view?: HTMLDivElement; y?: number; foot?: string;
   } = $props();
@@ -66,17 +66,20 @@
     untrack(() => { for (let p = a; p <= b; p++) read(p); });
   });
   export function reveal(position: number) {
-    if (view) view.scrollTop = Math.floor(position / col) * pitch;
+    if (!view) return;
+    // The nearest place a swipe could have stopped at that shows the whole row.
+    const rest = (view.scrollHeight - view.clientHeight) % pitch;
+    view.scrollTop = Math.max(0, Math.floor((Math.floor(position / col) * pitch - rest) / pitch) * pitch + rest);
   }
 </script>
 
-<div class="view" style:mask-image="linear-gradient(transparent {top - GAP.M}px,#000 {top}px)" style:scroll-padding-top="{top}px" bind:this={view} onscroll={() => (y = view!.scrollTop)}>
+<div class="view" style:mask-image="linear-gradient(transparent {top - GAP.M}px,#000 {top}px)" style:--foot={foot} style:scroll-padding-top="{top}px" bind:this={view} onscroll={() => (y = view!.scrollTop)}>
   {#if failed}<Problem error={failed} retry={restart} />
   {:else if total === 0 && !lead}<div class="message">{@render empty()}</div>
   {:else}
-    <div style:height="calc({from + rows * pitch}px + {foot})" style="position:relative">
+    <div style:height="calc({from + rows * pitch}px + {foot} + {GAP.L - GAP.M}px)" style="position:relative">
       {#if lead}<div class="lead" style:top="{top}px" bind:clientHeight={led}>{@render lead()}</div>{/if}
-      {#each { length: rows } as _, r (r)}{#if r || !lead}<i class="mark" style:top="{from + r * pitch}px"></i>{/if}{/each}
+      {#each { length: rows } as _, r (r)}<i class="mark" style:top="{from + (r + 1) * pitch - GAP.M - 1}px"></i>{/each}
       {#each shown as k (k)}
         <div class="cell" style:width="{w}px" style:transform="translate({SIDE + (k % col) * (w + GAP.M)}px,{from + Math.floor(k / col) * pitch}px)">
           {#if items[k]}<Card item={items[k]} />{:else}<div class="sk" style="aspect-ratio:2/3;border-radius:6px"></div><div class="sk" style="width:70%;height:13px;margin-top:10px"></div>{/if}
