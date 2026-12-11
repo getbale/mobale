@@ -1,0 +1,12 @@
+# Mobale
+
+A phone web app (PWA) for Silo media servers, and the test of whether Bale's UI spec works away from a TV.
+The app's name is **Mobale**, everywhere users see it.
+
+- `docs/ui` is Bale's UI spec (submodule getbale/bale-spec). Read `docs/ui/AGENTS.md` first. Never edit or commit
+  inside it: the Bale thread owns it. Send proposed spec changes there.
+- Look and layout derive from the spec's tokens and formulas with phone inputs; no hand-picked numbers.
+- Behaviour follows Silo's official apps.
+- Spec and mockups first; the owner approves mockups before they are built.
+- Phase 1: Home, one library grid and Detail, browse only. No playback.
+- Never commit server addresses, account names, media titles, credentials or local paths.
