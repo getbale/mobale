@@ -123,11 +123,14 @@ Pressed: white 14 % over a card (the spec's selected-tab fill), the next firmer 
 tint on the white button. Nothing grows or moves. Selected: as Bale (firmer pill, accent bar, check). The white ring
 appears only for a keyboard.
 
+Owner 2026-12-10: phase 1 shows the Play button, though nothing plays yet.
+
 ## Signing in and reaching the server (silo-server 57a91105d, read only)
 
 - **Cross-origin calls: allowed.** Every `/api/v2` answer carries `Access-Control-Allow-Origin: *` and preflights are
   answered (`internal/apiv2/cors.go`). Tokens go in the `Authorization` header; no cookies. Artwork links are signed
   and need no header. The exceptions are first-time setup and network sign-in.
+  Needs a server build from 2026-12-02 or later (silo-server 20cdf41f8); older ones refuse preflights.
 - **Catch: HTTPS.** Installing a PWA needs HTTPS, and an HTTPS page can't call a plain `http://` server.
 - **Password:** `POST /auth/login` returns tokens (8 hours, refreshed for 30 days by default). Simplest.
 - **Code:** `POST /auth/device/start`, then approve at the server's `/activate`. Also covers accounts that sign in
