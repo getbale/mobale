@@ -20,13 +20,13 @@ export function progress(i: { position_seconds?: number; duration_seconds?: numb
   return { percent: (p / d) * 100, left: m < 60 ? `${m}m left` : m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m left` : `${m / 60}h left` };
 }
 
-export function facts(i: Item, narrow: boolean) {
+export function facts(i: Item) {
   return [
     i.year ? `${i.year}` : '',
     i.type === 'series' ? (i.season_count ? `${i.season_count} ${i.season_count === 1 ? 'Season' : 'Seasons'}` : '') : minutes(i.runtime),
     i.type === 'episode' ? code(i.season_number, i.episode_number) : '',
     i.content_rating ?? '',
-    narrow ? '' : (i.genres?.[0] ?? ''),
+    i.genres?.[0] ?? '',
   ].filter(Boolean);
 }
 /** The look of each source that has its own colours (app.css); a source's colours stand for its name. */

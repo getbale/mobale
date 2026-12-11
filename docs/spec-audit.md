@@ -37,7 +37,7 @@ Marks: **shared** = use as written; **TV** = does not apply; **variant** = same 
 | §2.2 Gaps, text, corners, buttons, aspects | shared | 13 px body is one step under the Silo phone apps (14); sizes should follow the browser's text size |
 | §2.2 Focus ring | variant | Only with a keyboard. A finger gets a pressed state (below) |
 | §2.2 Pills, tabs, 14u | variant | Same look, 44 px touch area |
-| §2.2 Fonts, colours, text shadow, ratings | shared | Too narrow a ratings line: the genre is left out first |
+| §2.2 Fonts, colours, text shadow, ratings | shared | Too narrow a ratings line: the second score is left out whole, so one of each thing stays (owner 2026-12-11) |
 | §2.2 Accent: source and derived colours | shared | Xbox high contrast becomes the browser's forced colours |
 | §2.2 Accent gradient | shared | |
 | §2.3.1 Content edge | variant | = safe edge (no focus reach) |
@@ -209,7 +209,9 @@ accent yet, so it uses the default one.
 
 ## Score boxes (owner 2026-12-11)
 
-- Every score of a source gets the same box, as wide as its longest score, with the score in the middle. A perfect
-  score shows as "10". The colours stand for the source; its name shows, as the spec says, only for a
-  source without colours or when both scores share theirs (Rotten Tomatoes: RT for critics, RTA for the audience), and those boxes fit their text.
+- Every score of a source gets the same box, as wide as its widest usual score (Bale's rule: 4.4, 44 or 44%), with the
+  score in the middle; 100% stretches its box. A perfect score shows as "10".
+- The colours stand for the source. Its name shows, as the spec says, only for a source without colours or when both
+  scores share theirs (Rotten Tomatoes: RT for critics, RTA for the audience); those boxes fit their text.
+- The line keeps one of everything; a second score shows only if all of it fits. Last resort: the genre is cut short.
 - The scores are in Inter, as on the Xbox.

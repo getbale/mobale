@@ -40,7 +40,7 @@ phone:
     logo_top: "phone.detail.logo_bottom - logo_slot_max_height"
     art_bottom: "max(phone.detail.meta_top, snap(W * 9 / 16))"
   pressed: {card_veil: "0.14", step_up: "0.04"}
-  # One width for a source's score boxes: its longest score (8.8, 100 or 100%; a perfect 10 is "10") at caption size in
-  # bold, and the padding. Boxes with the source's name in them fit their text.
-  score_width: {imdb: "26", tmdb: "26", rt_critic: "39", rt_audience: "39", metacritic: "28", letterboxd: "26", trakt: "39"}
+  # One width for a source's score boxes: the widest usual score ("4.4", "44" or "44%", as Bale's; 4 is the widest figure) at caption size in
+  # bold, and the padding. A longer one (100%) stretches its box. Boxes with the source's name in them fit their text.
+  score_width: {imdb: "27", tmdb: "27", rt_critic: "35", rt_audience: "35", metacritic: "23", letterboxd: "27", trakt: "35"}
   sheet: {radius: "radius.panel", row: "button_height", pad: "gap.M"}

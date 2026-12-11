@@ -250,8 +250,8 @@ class Phone:
                       f"<div style='position:absolute;inset:0;background:linear-gradient(rgba(12,13,16,.35) 0,transparent {self.p['content_top']}px,transparent {d['logo_top'] - self.M}px,rgba(12,13,16,.85) {d['logo_bottom']}px,{self.bg} 100%)'></div></div>")
         self.a(self.L, d["logo_top"], self.cw, d["logo_bottom"] - d["logo_top"], f"display:flex;align-items:flex-end;font-weight:900;font-size:{40}px;line-height:40px;letter-spacing:-.04em;{shadow}", f"<div>{E(title)}</div>")
         dot = " &nbsp;·&nbsp; "
-        # Too narrow for the whole line: the genre goes first, the ratings stay.
-        m = dot.join([E(x) for x in (meta if self.W >= 360 else meta[:3])] + [self.rating("imdb", "7.6"), self.rating("tmdb", "7.4")])
+        # Too narrow for the whole line: the second score goes.
+        m = dot.join([E(x) for x in meta] + [self.rating("imdb", "7.6")] + ([self.rating("tmdb", "7.4")] if self.W >= 390 else []))
         one = "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"
         self.a(self.L, d["meta_top"], self.cw, None, self.font("body") + f"color:{self.c['text']['secondary']};{one}", m)
         self.a(self.L, d["play_top"], self.cw, None, "", self.button(play, "play", self.cw, prog=prog, sub=sub))
