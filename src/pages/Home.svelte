@@ -46,11 +46,13 @@
   const rows = $derived(sections?.filter((s) => s !== hero) ?? []);
   const wide = (s: Section) => s.section_type === 'continue_watching';
   $effect(() => { if (ui.toTop && active) view.scrollTo({ top: 0, behavior: 'smooth' }); });
+  // A hero is the page's own backdrop.
+  const lit = $derived(!!hero || (!sections && expectHero));
 </script>
 
 <svelte:document onvisibilitychange={() => { if (!document.hidden && Date.now() - loaded > 300_000) load(); }} />
 
-<div class="view" bind:this={view} onscroll={() => (y = view.scrollTop)}>
+<div class="view" class:solid={lit} class:plain={!lit} bind:this={view} onscroll={() => (y = view.scrollTop)}>
   {#if sections}
     <div class="fadein" style:padding-top={hero ? '0' : 'var(--content-top)'} style="padding-bottom:calc(var(--tabs) + 30px)">
       {#if hero}<Hero items={hero.items.slice(0, 10)} idle={!active || y > screen.at.h * 0.4} />{/if}
@@ -69,4 +71,4 @@
   {/if}
 </div>
 {#if !sections && !failed}<div class="sweep"></div>{/if}
-<TopBar clear={!!(hero || (!sections && expectHero)) && y < screen.at.homeLine - 160} />
+<TopBar clear={!lit || y < screen.at.homeLine - 160} />

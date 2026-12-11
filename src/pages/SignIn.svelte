@@ -61,7 +61,7 @@
 </div>
 
 <style>
-  .signin { position: absolute; inset: 0; overflow: auto; display: grid; background: radial-gradient(120% 90% at 30% 10%, color-mix(in srgb, color-mix(in srgb, var(--acc) 30%, #000) 40%, transparent), transparent 70%); }
+  .signin { position: absolute; inset: 0; overflow: auto; display: grid; }
   form { margin: auto 0; padding: var(--content-top) var(--G) calc(var(--bottom) + 26px); display: flex; flex-direction: column; gap: 8px; max-width: 460px; width: 100%; justify-self: center; }
   h1 { text-wrap: balance; overflow-wrap: anywhere; }
   p { color: var(--t2); margin-bottom: 18px; }

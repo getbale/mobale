@@ -69,7 +69,7 @@
   }
 </script>
 
-<div class="view" bind:this={view} onscroll={() => (y = view!.scrollTop)}>
+<div class="view" style:mask-image="linear-gradient(transparent {top - GAP.M}px,#000 {top}px)" bind:this={view} onscroll={() => (y = view!.scrollTop)}>
   {#if failed}<Problem error={failed} retry={restart} />
   {:else if total === 0}<div class="message">{@render empty()}</div>
   {:else}

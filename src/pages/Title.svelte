@@ -122,7 +122,7 @@
   const reader = () => { if (d?.overview) ui.open({ title: d.title, text: d.overview, rows: [] }); };
 </script>
 
-<div class="view" bind:this={view} onscroll={() => (y = view.scrollTop)}>
+<div class="view solid" bind:this={view} onscroll={() => (y = view.scrollTop)}>
   {#if d}
     <div class="hero fadein" style:min-height="{s.line}px">
       <div class="art" style:height="{s.detailArt}px"><Pic src={d.backdrop_url ?? d.poster_url} hash={d.backdrop_url ? d.backdrop_thumbhash : d.poster_thumbhash} eager /></div>

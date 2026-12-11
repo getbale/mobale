@@ -4,4 +4,4 @@
 </script>
 
 <div class="message">{name === 'calendar' ? 'The Calendar' : 'For You'} isn’t ready yet.</div>
-<TopBar />
+<TopBar clear />

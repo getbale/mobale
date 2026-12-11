@@ -77,7 +77,7 @@
 </div>
 
 <style>
-  .who { position: absolute; inset: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: calc(var(--top) + 7px) var(--G) calc(var(--bottom) + 26px); background: radial-gradient(120% 90% at 30% 10%, color-mix(in srgb, color-mix(in srgb, var(--acc) 30%, #000) 40%, transparent), transparent 70%); }
+  .who { position: absolute; inset: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: calc(var(--top) + 7px) var(--G) calc(var(--bottom) + 26px); }
   .word { flex: none; align-self: flex-start; }
   h1 { margin-top: auto; }
   p { color: var(--t4); margin-bottom: 44px; }

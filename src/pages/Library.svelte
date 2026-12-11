@@ -97,12 +97,11 @@
   </div>
 {:else if libraries}<div class="message">There are no movie or series libraries here.</div>
 {:else}<div class="sweep"></div>{/if}
-<TopBar />
+<TopBar clear />
 {#if letters}<Letters {letters} onpick={(p) => { letters = null; grid?.reveal(p); }} onclose={() => (letters = null)} />{/if}
 
 <style>
-  .lib { position: absolute; z-index: 4; inset: 0 0 auto; background: var(--bg); padding-top: var(--content-top); }
-  .lib::after { content: ''; position: absolute; inset: 100% 0 auto; height: 26px; background: linear-gradient(var(--bg), var(--bg0)); pointer-events: none; }
+  .lib { position: absolute; z-index: 4; inset: 0 0 auto; padding-top: var(--content-top); }
   .name button { display: flex; align-items: center; gap: 8px; min-height: 30px; }
   .name span { flex: none; }
 </style>

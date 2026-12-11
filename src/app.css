@@ -2,13 +2,16 @@
 :root {
   color-scheme: dark;
   --S: 8px; --M: 17px; --L: 26px; --G: 16px;
-  --bg: #0c0d10; --bg0: #0c0d1000; --t2: #d6d6d6; --t3: #c8ccd2; --t4: #8a8e96; --acc: #2bb3e8; --panel: #1c1e23; --bad: #ff6b78;
+  --bg: #0c0d10; --bg0: #0c0d1000; --t2: #d6d6d6; --t3: #c8ccd2; --t4: #8a8e96; --acc: #2bb3e8; --glow: #317e9d; --panel: #1c1e23; --bad: #ff6b78;
   --rest: #ffffff0f; --pressed: #ffffff24;
   --top: max(8px, env(safe-area-inset-top)); --bottom: env(safe-area-inset-bottom, 0px);
   --content-top: calc(var(--top) + 52px); --tabs: calc(54px + var(--bottom));
 }
 * { box-sizing: border-box; min-width: 0; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; overflow: hidden; background: var(--bg); overscroll-behavior: none; }
+/* The accent gradient (ui-tokens.md), behind every page without a backdrop of its own. Content fades out under a
+   page's header with a mask, as a painted header would cover the gradient. */
+body { background: radial-gradient(120% 90% at 30% 10%, color-mix(in srgb, var(--glow) 40%, transparent), transparent 70%) var(--bg); }
 body {
   font: 400 13px/17px 'Inter Variable', system-ui, sans-serif; color: #fff;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
@@ -29,6 +32,8 @@ h2 { font-size: 17px; line-height: 22px; font-weight: 600; }
 .page { position: absolute; animation: in 0.15s; }
 .page.off { visibility: hidden; pointer-events: none; }
 .view { position: absolute; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.view.plain { mask-image: linear-gradient(transparent calc(var(--content-top) * 0.6), #000 var(--content-top)); }
+.view.solid { background: var(--bg); }
 .view::-webkit-scrollbar, .rail::-webkit-scrollbar, .pills::-webkit-scrollbar { display: none; }
 .message { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--M); padding: 0 var(--G); text-align: center; color: var(--t2); }
 

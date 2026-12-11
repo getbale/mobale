@@ -164,3 +164,9 @@ Owner 2026-12-10: phase 1 shows the Play button, though nothing plays yet.
 - "Turn your phone sideways" shows for 4 s when the picture is sideways but the phone is held upright (drawn upright
   for that hold), and on iPhones, where a page can't turn the screen, when a video starts upright. Playback menu >
   Auto-rotate (on iPhones: Turn reminder) switches off both this and the turning (owner 2026-12-11).
+
+## Accent gradient (ui-tokens.md, owner 2026-12-10)
+
+Built on sign-in, Who's watching, Libraries, sections, the unfinished pages, and Home when the server has no hero.
+Pages with a header fade their content out with a mask, so the gradient shows through. Mobale doesn't read the server's
+accent yet, so it uses the default one.

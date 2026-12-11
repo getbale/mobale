@@ -268,7 +268,7 @@ class Phone:
         bar = (f"<div style='position:absolute;left:0;right:0;top:0;height:{self.TOP}px;display:flex;justify-content:space-between;align-items:center;padding:6px 30px 0;font:600 15px Inter;direction:ltr'><span>9:41</span>"
                f"<span style='font-size:11px;letter-spacing:1px;opacity:.9'>●●● ▮</span></div>") if self.TOP else ""
         ind = f"<div style='position:absolute;bottom:8px;left:50%;width:134px;margin-left:-67px;height:5px;border-radius:3px;background:rgba(255,255,255,.85)'></div>" if self.H - self.BOT else ""
-        return (f"<div class=ph><div class=cap>{E(label)}</div><div lang={self.lang} {ar} style='position:relative;width:{self.W}px;height:{self.H}px;border-radius:44px;overflow:hidden;background:{self.bg};color:#fff'>"
+        return (f"<div class=ph><div class=cap>{E(label)}</div><div lang={self.lang} {ar} style='position:relative;width:{self.W}px;height:{self.H}px;border-radius:44px;overflow:hidden;background:{GLOW + ',' if getattr(self, 'glow', False) else ''}{self.bg};color:#fff'>"
                 f"{''.join(self.o)}{bar}{ind}</div></div>")
 
 
@@ -466,7 +466,68 @@ def menu():
     return f
 
 
+GLOW = "radial-gradient(120% 90% at 30% 10%,rgba(49,126,157,.4),transparent 70%)"  # the spec's accent gradient, default accent
+PEOPLE = ["Mara Copperfield", "Ines Coppola-Reed", "Theo Copley"]
+
+
+def keyboard(f):
+    """A stand-in for the phone's own keyboard."""
+    h, o = 260 + f.H - f.BOT, ""
+    for r, keys in enumerate(["qwertyuiop", "asdfghjkl", "zxcvbnm"]):
+        o += "<div style='display:flex;justify-content:center;gap:6px;margin-top:11px'>" + "".join(f"<div style='width:32px;height:42px;border-radius:6px;background:#6b6c70;display:grid;place-items:center;font-size:20px'>{k}</div>" for k in keys) + "</div>"
+    o += "<div style='display:flex;gap:6px;margin:11px 6px 0'><div style='width:88px;height:42px;border-radius:6px;background:#47484c'></div><div style='flex:1;height:42px;border-radius:6px;background:#6b6c70'></div><div style='width:88px;height:42px;border-radius:6px;background:#2f7cf6;display:grid;place-items:center;font-size:15px'>search</div></div>"
+    f.o.append(f"<div style='position:absolute;left:0;right:0;bottom:0;height:{h}px;background:#2b2c30'>{o}</div>")
+
+
+def search(state="start", **kw):
+    f = Phone(**kw)
+    f.glow = True
+    t, bar = f.t, f.p["bar"]
+    d, g = t["tab_height"], t["top_bar_icon_size"]
+    field_h = t["button_height"]
+    x0 = f.L + d + f.p["touch_gap"]
+    text = {"start": "", "none": "zzyx"}.get(state, "copper")
+    pills_y = f.p["content_top"] + f.S
+    body_y = pills_y + d + f.G
+    cards = [0, 4, 13, 2, 7, 10, 8, 3, 12, 5, 1, 6]
+    names = ["The Copper Tide", "Copper & Salt", "Copperline", "The Coppersmith", "Coppermine", "Blue Copper", "A Copper Sky", "Copper Street", "Copperhead Road", "Old Copper", "Copper Wire", "Copper Bay"]
+    if state in ("results", "scrolled"):
+        mark = len(f.o)
+        y = body_y
+        slot = f.p["row"]["cast"]
+        off = 0 if state == "results" else slot["width"] + t["heading_to_art"] + 120
+        y = f.heading(y - off, "People") if off == 0 else y - off + t["heading_to_art"]
+        for i in range(3):
+            f.card(f.L + i * slot["pitch"], y, slot["width"], slot["width"], "cast", 20 + i, PEOPLE[i])
+        y += slot["width"] + f.S + f.x["body"]["line"] + f.G
+        y = f.heading(y, "Titles", "12")
+        grid = t["slots"]["poster"]
+        pitch = f.p["grid_art"] + f.S + f.x["body"]["line"] + f.p["grid_row_gap"]
+        for i in range(12):
+            r, col = divmod(i, grid["count"])
+            f.card(grid["left_positions"][col], y + r * pitch, grid["width"], f.p["grid_art"], "poster", cards[i], names[i], badge=["4K", "1080P", "1080P"][i % 3])
+        inner = "".join(f.o[mark:]).replace("The Copper Tide".upper(), "THE COPPER TIDE")
+        del f.o[mark:]
+        f.o.append(f"<div style='position:absolute;inset:0;-webkit-mask-image:linear-gradient(transparent {body_y - f.M}px,#000 {body_y}px);mask-image:linear-gradient(transparent {body_y - f.M}px,#000 {body_y}px)'>{inner}</div>")
+    if text:
+        f.pills(pills_y, [f.pill("All", sel=True), f.pill("Movies"), f.pill("Series")])
+    f.a(f.L, bar["top"], None, bar["height"], "display:flex;align-items:center;", f.circle("chevron-left"))
+    caret = f"<span style='display:inline-block;width:2px;height:20px;background:{f.accent};margin-inline-start:1px;vertical-align:middle'></span>" if state != "scrolled" else ""
+    typed = f"{text}{caret}" if text else f"{caret}<span style='color:#8a8e96'>Movies, series and people</span>"
+    f.a(x0, bar["top"], f.R - x0, field_h, f"border-radius:{field_h / 2}px;background:rgba(255,255,255,.1);display:flex;align-items:center;gap:{f.S}px;padding:0 {f.M}px;font-size:16px;",
+        icon("search", g, color="#8a8e96") + f"<div style='flex:1;white-space:nowrap'>{typed}</div>" + (f"<svg width='{g}' height='{g}' viewBox='0 0 24 24' stroke='#c8ccd2' stroke-width='2' stroke-linecap='round'><path d='M18 6 6 18M6 6l12 12'/></svg>" if text else ""))
+    if state in ("start", "none"):
+        kb = 260 + f.H - f.BOT
+        mid = (body_y + f.H - kb) / 2 if state == "start" else f.H / 2
+        head, hint = ("Find something to watch", "Type a title or a person’s name.") if state == "start" else ("No matches for “zzyx”", "Try a shorter title or name.")
+        f.a(f.L, mid - 20, f.cw, None, "text-align:center;", f"<div style='{f.font('heading', 600)}'>{head}</div><div style='{f.font('body')}color:{f.c['text']['quaternary']};margin-top:{f.S}px'>{hint}</div>")
+    if state in ("start",):
+        keyboard(f)
+    return f
+
+
 SHEETS = {
+    "search": lambda: [search().out("1 Just opened"), search("results").out("2 Results"), search("scrolled").out("3 Scrolled"), search("none").out("4 Nothing found")],
     "home": lambda: [home().out("A (recommended)"), home(hero=True).out("B: with Bale's hero"), home(top=True).out("C: menu at the top")],
     "library": lambda: [library().out("Movies"), library(scrolled=True, letters=True).out("Scrolled, letters open"), library(empty=True).out("Nothing matches the filters")],
     "detail": lambda: [movie().out("Movie"), series().out("Series"), series_scrolled().out("Series, scrolled")],
