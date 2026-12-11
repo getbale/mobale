@@ -159,4 +159,6 @@ Owner 2026-12-10: phase 1 shows the Play button, though nothing plays yet.
 
 - Android: a video starts sideways, then turns when the phone is turned, read from its motion sensor, so auto-rotate
   may be off. The Turn button's choice stands until the phone is turned again.
-- iPhone: a page can't turn the screen. Proposed: a "Turn your phone sideways" message; mockup shown, not yet approved.
+- "Turn your phone sideways" shows for 4 s when the picture is sideways but the phone is held upright (drawn upright
+  for that hold), and on iPhones, where a page can't turn the screen, when a video starts upright. Playback menu >
+  Turn reminder switches it off (owner 2026-12-11).

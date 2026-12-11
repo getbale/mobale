@@ -10,7 +10,7 @@ test('reads how the phone is held', () => {
 });
 test('follows only a steady change', () => {
   const got: Way[] = [];
-  const see = changes((w) => got.push(w));
+  const see = changes((w, first) => { if (!first) got.push(w); });
   let now = 0;
   const hold = (x: number, y: number, ms: number) => { for (const end = now + ms; now < end; now += 50) see(x, y, now); };
   hold(0, 9.8, 1000); assert.deepEqual(got, []); // as it was held at the start

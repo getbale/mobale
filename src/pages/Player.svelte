@@ -289,19 +289,41 @@
   async function turnScreen() {
     show(true);
     way = tall ? 'landscape' : 'portrait';
-    if (!(await turnTo(way))) ui.say('This phone won’t let a page turn the screen');
+    if (await turnTo(way)) return;
+    if (tall && coarse && way === 'landscape') asked++;
+    else ui.say('This phone won’t let a page turn the screen');
   }
   // The phone's Back leaves full screen before it closes a panel, and the phone then turns back to how it is held.
   // A browser may refuse to go back in by itself, so the next tap, or the phone being turned, tries again.
-  let way: Way = 'landscape';
+  let way = $state<Way>('landscape');
   function stay() {
-    if (matchMedia('(pointer: coarse)').matches && !document.fullscreenElement && !document.pictureInPictureElement) void turnTo(way);
+    if (coarse && !document.fullscreenElement && !document.pictureInPictureElement) void turnTo(way);
   }
   function touched(e: PointerEvent) {
     if (e.pointerType === 'touch' && !(e.target as Element).closest('[data-leave], [data-turn]')) stay();
   }
+  // Held upright while the picture is sideways, or upright on a phone that can't be turned for them: say so for a while.
+  let held = $state<Way | null>(null);
+  let reminders = $state(saved('reminders', 'On'));
+  let nudge = $state(false);
+  let asked = $state(0);
+  let answered = 0;
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const wrong = $derived(coarse && Math.min(w, h) < 600 && (tall ? way === 'landscape' && !loading : held === 'portrait'));
+  $effect(() => {
+    const now = asked !== answered; // by the Turn button
+    answered = asked;
+    if (!wrong || (!now && reminders === 'Off')) return;
+    let timer = window.setTimeout(() => {
+      nudge = !document.pictureInPictureElement;
+      timer = window.setTimeout(() => { nudge = false; }, 4000);
+    }, now ? 0 : 1000);
+    return () => { clearTimeout(timer); nudge = false; };
+  });
   /** The phone was turned: the picture turns with it, even with auto-rotate off. Until then Turn's choice stands. */
-  function turned(to: Way) {
+  function turned(to: Way, first: boolean) {
+    held = to;
+    if (first) return;
     way = to;
     if (!document.hidden && !document.pictureInPictureElement) void turnTo(to);
   }
@@ -382,10 +404,12 @@
       speed: one('Speed', [0.75, 1, 1.25, 1.5, 2].map((x) => [x === 1 ? 'Normal' : `${x}×`, x === speed, () => { speed = video.playbackRate = x; }])),
       size: one('Subtitle size', ['Small', 'Normal', 'Large'].map((x) => [x, x === size, () => { size = x; keep('subsize', x); }])),
       sleep: one('Sleep timer', [0, 15, 30, 60].map((m) => [m ? `${m} minutes` : 'Off', m === 0 && !sleepAt, () => { sleepAt = m ? Date.now() + m * 60_000 : 0; }])),
+      reminders: one('Turn reminder', ['On', 'Off'].map((x) => [x, x === reminders, () => { reminders = x; keep('reminders', x); }])),
       intros: one('Skip intros', ['Ask', 'Always'].map((x) => [x, x === intros, () => { intros = x; keep('intros', x); }])),
     };
     panel = { title: 'Playback', groups: [
-      { title: 'Picture', rows: [{ label: 'Picture size', value: fill ? 'Fill' : 'Fit', run: () => { fill = !fill; } }, { label: 'Speed', value: speed === 1 ? 'Normal' : `${speed}×`, run: pages.speed, stay: true }] },
+      { title: 'Picture', rows: [{ label: 'Picture size', value: fill ? 'Fill' : 'Fit', run: () => { fill = !fill; } }, { label: 'Speed', value: speed === 1 ? 'Normal' : `${speed}×`, run: pages.speed, stay: true },
+        ...(coarse ? [{ label: 'Turn reminder', value: reminders, run: pages.reminders, stay: true }] : [])] },
       { title: 'Subtitles', rows: [{ label: 'Size', value: size, run: pages.size, stay: true }, { label: 'Timing', value: `${delay.toFixed(1)} s`, run: timing, stay: true }] },
       { title: 'This session', rows: [
         { label: 'Sleep timer', value: sleepAt ? `${Math.ceil((sleepAt - Date.now()) / 60_000)} min left` : 'Off', run: pages.sleep, stay: true },
@@ -491,7 +515,7 @@
     ui.inPlayer = () => { if (!panel) return false; panel = null; return true; };
     void open(first.id, !!first.fromStart);
     const timer = setInterval(beat, 100);
-    const still = matchMedia('(pointer: coarse)').matches && 'lock' in (screen.orientation ?? {}) ? follow(turned) : null;
+    const still = coarse && 'lock' in (screen.orientation ?? {}) ? follow(turned) : null;
     return () => { clearInterval(timer); still?.(); };
   });
   onDestroy(() => {
@@ -589,6 +613,13 @@
     </div>
   {/if}
 
+  {#if nudge && !panel}
+    <!-- On a sideways screen it is drawn upright for the way the phone is held. -->
+    <div class="nudge" class:flip={screen.orientation?.angle === 270} style:--a="{tall ? 0 : -(screen.orientation?.angle ?? 0)}deg" role="status">
+      <svg width="66" height="66" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="14" rx="1.6" opacity="0.45" stroke-dasharray="1.6 2.2" /><rect x="7" y="14" width="14" height="8" rx="1.6" fill="#000" /><path d="M14.5 4.5a5.5 5.5 0 0 1 5.5 5.5M17.8 8.2l2.2 2.2 2.2-2.2" /></svg>
+      Turn your phone sideways
+    </div>
+  {/if}
   {#if panel}
     <div class="over" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) { panel = null; show(true); } }}>
       <div class="side" role="dialog" aria-label={panel.title}>
@@ -650,6 +681,9 @@
   .flash { top: 0; bottom: 0; width: 38%; display: grid; place-items: center; font: 600 17px 'Inter Variable', sans-serif; background: #ffffff1f; pointer-events: none; transition: opacity 0.18s; }
   .flash.f { right: 0; border-radius: 50% 0 0 50% / 60% 0 0 60%; }
   .flash.k { left: 0; border-radius: 0 50% 50% 0 / 0 60% 60% 0; }
+  .nudge { left: 78%; top: 50%; translate: -50% -50%; rotate: var(--a); display: flex; flex-direction: column; align-items: center; gap: 13px; padding: 17px; border-radius: 17px; background: #000000a6; font: 600 17px/22px 'Inter Variable', sans-serif; white-space: nowrap; pointer-events: none; }
+  .nudge.flip { left: 22%; }
+  .tall .nudge { left: 50%; top: calc(75% - 13px); background: none; }
   .hint { left: 50%; top: calc(var(--t) + 8px); translate: -50% 0; background: #000000a6; border-radius: 15px; height: 30px; padding: 0 15px; display: flex; align-items: center; font-weight: 600; pointer-events: none; white-space: nowrap; transition: opacity 0.18s; }
   .skip { right: var(--x); bottom: calc(var(--b) + 26px); height: 44px; border-radius: 22px; padding: 0 26px; background: #1c1e23e6; font-weight: 600; overflow: hidden; transition: bottom 0.18s; }
   .skip i { position: absolute; inset: 0; background: #fff3; transform-origin: left; animation: run 8s linear forwards; }

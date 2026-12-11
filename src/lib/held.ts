@@ -8,21 +8,21 @@ export function heldAs(x: number, y: number): Way | null {
   return tilt > 60 ? 'landscape' : tilt < 30 ? 'portrait' : null;
 }
 
-/** Says when a steady hold differs from the last one. The first hold is only remembered. */
-export function changes(run: (way: Way) => void, steady = 500) {
+/** Says when a steady hold differs from the last one, and whether it is the first. */
+export function changes(run: (way: Way, first: boolean) => void, steady = 500) {
   let last: Way | null = null, next: Way | null = null, since = 0;
   return (x: number, y: number, now: number) => {
     const at = heldAs(x, y);
     if (at !== next) { next = at; since = now; }
     if (!at || at === last || now - since < steady) return;
-    const before = last;
+    const first = !last;
     last = at;
-    if (before) run(at);
+    run(at, first);
   };
 }
 
 /** Watches until the returned function is called. */
-export function follow(run: (way: Way) => void): () => void {
+export function follow(run: (way: Way, first: boolean) => void): () => void {
   // Some tablets' sensors count sideways as upright.
   const o = window.screen.orientation;
   const swapped = !!o && o.type.startsWith('landscape') === (o.angle % 180 === 0);
