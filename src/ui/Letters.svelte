@@ -3,21 +3,39 @@
   let box: HTMLDivElement;
   let at = $state(0);
   let down = false;
+  let outside = false;
 
   function follow(e: PointerEvent) {
     const r = box.getBoundingClientRect();
     at = Math.max(0, Math.min(letters.length - 1, Math.floor(((e.clientY - r.top) / r.height) * letters.length)));
   }
   function start(e: PointerEvent) {
-    if (e.clientX < box.getBoundingClientRect().left - 20) return onclose();
+    if (!e.isPrimary) return;
+    outside = e.clientX < box.getBoundingClientRect().left - 20;
+    if (outside) return;
     down = true;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     follow(e);
   }
+  function end(e: PointerEvent) {
+    const l = letters[at];
+    if (!e.isPrimary || !(outside || down)) return;
+    swallow();
+    if (outside) onclose();
+    else if (l) onpick(l.position);
+  }
+  // The browser sends the tap's click once the column is gone, so it would open the title underneath.
+  function swallow() {
+    const eat = (e: Event) => { e.stopPropagation(); e.preventDefault(); stop(); };
+    const stop = () => { clearTimeout(timer); removeEventListener('click', eat, true); removeEventListener('pointerdown', stop, true); };
+    const timer = setTimeout(stop, 500);
+    addEventListener('click', eat, true);
+    addEventListener('pointerdown', stop, true); // a new tap is meant
+  }
 </script>
 
 <div class="veil" role="presentation" onpointerdown={start} onpointermove={(e) => down && follow(e)} onpointercancel={onclose}
-  onpointerup={() => { const l = letters[at]; if (down && l) onpick(l.position); }}>
+  onpointerup={end}>
   <div class="column" bind:this={box} style:max-height="{letters.length * 34}px">
     {#each letters as l, k (l.letter)}<b class="d{Math.abs(k - at)}">{l.letter}</b>{/each}
   </div>
