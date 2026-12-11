@@ -17,7 +17,9 @@ function stopsOf(view: HTMLElement) {
   const line = view.getBoundingClientRect().bottom - parseFloat(getComputedStyle(view).scrollPaddingBottom || '0');
   const max = view.scrollHeight - view.clientHeight;
   const rows = [...view.querySelectorAll('.mark, .stop, .sec:not(.wait)')].filter((e) => !e.parentElement!.closest('.lead'));
-  return [0, ...rows.map((e) => Math.max(0, Math.min(max, view.scrollTop + e.getBoundingClientRect().bottom - line)))];
+  // The day a calendar jumped to rests under the header.
+  const aim = [...view.querySelectorAll('.aim > .head')].map((e) => view.scrollTop + e.getBoundingClientRect().top - view.getBoundingClientRect().top - parseFloat(getComputedStyle(view).scrollPaddingTop || '0'));
+  return [0, ...aim.map((s) => Math.max(0, Math.min(max, s))), ...rows.map((e) => Math.max(0, Math.min(max, view.scrollTop + e.getBoundingClientRect().bottom - line)))];
 }
 
 export function swipes() {

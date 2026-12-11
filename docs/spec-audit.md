@@ -198,3 +198,10 @@ accent yet, so it uses the default one.
 - A swipe up or down acts like a key press: pages of rows move one row and stop with its bottom on one line,
   an L above the tabs (the spec's `content_bottom`), or above the screen's end where there are none. Grids stop on
   whole rows too, but a hard flick may pass several. Touch only; a mouse wheel scrolls freely.
+
+## Calendar (owner 2026-12-11)
+
+- A Monday–Sunday week on one page, as Silo's phone app; Bale's day view would leave most phone pages nearly empty.
+- Posters in the grid's columns (calendar entries carry no wide art), each with its episode code and time.
+- The strip's days swipe by the week; the month opens a picker with Today; tapping the tab again returns to today.
+- A day jumped to rests under the header; swipes from there stop rows on the bottom line, as everywhere.

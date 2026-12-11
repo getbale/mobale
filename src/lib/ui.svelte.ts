@@ -20,7 +20,7 @@ function parse(): Route {
 }
 
 export interface Row { icon?: IconName; label: string; run: () => void }
-export interface Sheet { title: string; text?: string; rows: Row[] }
+export interface Sheet { title: string; text?: string; rows: Row[]; /** Drawn instead of the title. */ body?: import('svelte').Snippet }
 
 /** What the player opens with; it asks the server for the rest. */
 export interface Play { id: string; title: string; logo?: string; backdrop?: string; fromStart?: boolean }

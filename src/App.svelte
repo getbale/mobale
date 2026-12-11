@@ -3,6 +3,7 @@
   import { screen } from './lib/screen.svelte.ts';
   import { swipes } from './lib/swipe.ts';
   import { marks, ui } from './lib/ui.svelte.ts';
+  import Calendar from './pages/Calendar.svelte';
   import ForYou from './pages/ForYou.svelte';
   import Home from './pages/Home.svelte';
   import Library from './pages/Library.svelte';
@@ -12,7 +13,6 @@
   import Section from './pages/Section.svelte';
   import Search from './pages/Search.svelte';
   import SignIn from './pages/SignIn.svelte';
-  import Soon from './pages/Soon.svelte';
   import Title from './pages/Title.svelte';
   import Icon from './ui/Icon.svelte';
   import Sheet from './ui/Sheet.svelte';
@@ -47,11 +47,11 @@
         {#if page.route.name === 'home'}<Home {active} />
         {:else if page.route.name === 'library'}<Library {active} />
         {:else if page.route.name === 'foryou'}<ForYou {active} />
+        {:else if page.route.name === 'calendar'}<Calendar {active} />
         {:else if page.route.name === 'title'}<Title route={page.route} {active} />
         {:else if page.route.name === 'person'}<Person route={page.route} />
         {:else if page.route.name === 'section'}<Section route={page.route} />
-        {:else if page.route.name === 'search'}<Search />
-        {:else}<Soon name={page.route.name} />{/if}
+        {:else if page.route.name === 'search'}<Search />{/if}
       </div>
     {/each}
     {#if ui.page?.landing}<Tabs />{/if}

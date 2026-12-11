@@ -15,7 +15,8 @@
 {#if ui.sheet}
   <div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && ui.close()}>
     <div class="sheet" role="dialog" aria-label={ui.sheet.title} style:translate="0 {pull}px">
-      <div class="grip" role="presentation" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}><h2>{ui.sheet.title}</h2></div>
+      <div class="grip" role="presentation" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>{#if !ui.sheet.body}<h2>{ui.sheet.title}</h2>{/if}</div>
+      {@render ui.sheet.body?.()}
       {#if ui.sheet.text}<p>{ui.sheet.text}</p>{/if}
       {#each ui.sheet.rows as row (row.label)}
         <button class="row" onclick={() => ui.close().then(row.run)}>
