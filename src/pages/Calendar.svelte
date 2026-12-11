@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import { airs, weekOf, type Airing, type Days } from '../lib/calendar.svelte.ts';
-  import { monday, plus, say, today, week } from '../lib/days.ts';
+  import { dayAt, monday, plus, say, today, week } from '../lib/days.ts';
   import { GAP } from '../lib/layout.ts';
   import { screen } from '../lib/screen.svelte.ts';
   import { code } from '../lib/text.ts';
@@ -81,10 +81,8 @@
   });
   function onscroll() {
     if (Date.now() < quiet || !view) return;
-    const line = view.scrollTop + top + grid.width;
-    const heads = [...view.querySelectorAll<HTMLElement>('.day')];
-    const at = heads.findLast((e) => e.offsetTop <= line);
-    if (at) day = at.dataset.day!;
+    const list = [...view.querySelectorAll<HTMLElement>('.day')];
+    day = list[dayAt(list.map((e) => e.offsetTop - top), view.scrollTop, view.scrollHeight - view.clientHeight)]?.dataset.day ?? day;
   }
   let tops = ui.toTop;
   $effect(() => { if (ui.toTop !== tops) { tops = ui.toTop; untrack(() => { if (active) go(today()); }); } });

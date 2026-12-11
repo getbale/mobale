@@ -1,8 +1,8 @@
 <script lang="ts">
   // The player (demo/player.html, approved). Layout and gestures after Silo's Android player.
   import type HlsType from 'hls.js';
-  import { onDestroy, onMount, tick } from 'svelte';
-  import { api, ApiError, art, explain, media, query } from '../lib/api.svelte.ts';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
+  import { api, ApiError, art, explain, media, query, words as file } from '../lib/api.svelte.ts';
   import { Viewing, type Change } from '../lib/playback.ts';
   import { cues, pick, shown, type Cue } from '../lib/subtitles.ts';
   import { follow, type Way } from '../lib/held.ts';
@@ -231,9 +231,7 @@
     }
     if (!s?.url) return;
     try {
-      const r = await fetch(media(s.url), { credentials: 'omit' });
-      if (!r.ok) throw r;
-      const list = cues(await r.text());
+      const list = cues(await file(s.url));
       if (mine === turn && subtitle === s) lines = list;
     } catch { if (mine === turn && subtitle === s) { subtitle = null; ui.say('Those subtitles couldn’t be loaded'); } }
   }
@@ -328,6 +326,17 @@
     if (first || turning === 'Off') return;
     way = to;
     if (!document.hidden && !document.pictureInPictureElement) void turnTo(to);
+  }
+  // Firefox for Android lets go of the screen whenever the video is loaded anew (its MediaSessionFullscreenFeature): after
+  // a seek or a change of sound, say. Asked again, it holds it as before.
+  let regrips = 0;
+  let regrip = 0;
+  function slipped() {
+    const now = screen.orientation?.type;
+    if (!canTurn || !document.fullscreenElement || document.pictureInPictureElement) return;
+    clearTimeout(regrip);
+    if (!now || now.startsWith(way)) { regrip = window.setTimeout(() => { regrips = 0; }, 3000); return; }
+    if (regrips++ < 5) regrip = window.setTimeout(() => void turnTo(way).then(() => { regrip = window.setTimeout(slipped, 500); }), 50);
   }
   let quiet = false; // we closed full screen ourselves
   async function small() {
@@ -484,16 +493,32 @@
   function barKey(e: KeyboardEvent) { if (e.key === 'ArrowLeft') skip(false); else if (e.key === 'ArrowRight') skip(true); }
   const shownAt = $derived(scrub ?? t);
   const share = $derived(length ? (shownAt / length) * 100 : 0);
+  // A preview shows once its sheet has loaded; until then, or without one, there is only the time.
+  let sheets = $state<Record<string, boolean>>({});
+  const sheet = $derived.by(() => {
+    if (scrub === null || !pictures) return;
+    const k = Math.max(0, Math.min(pictures.thumbnail_count - 1, Math.floor((scrub * 1000) / pictures.interval_ms)));
+    const n = Math.floor(k / (pictures.tile_columns * pictures.tile_rows));
+    return pictures.sheets.find((s) => s.index === n)?.url;
+  });
+  $effect(() => {
+    const url = sheet;
+    if (!url || untrack(() => sheets[url])) return;
+    const image = new Image();
+    image.onload = () => { sheets[url] = true; };
+    image.src = art(url)!;
+  });
   const tile = $derived.by(() => {
     if (scrub === null || !pictures) return '';
     const p = pictures;
     const k = Math.max(0, Math.min(p.thumbnail_count - 1, Math.floor((scrub * 1000) / p.interval_ms)));
     const per = p.tile_columns * p.tile_rows;
-    const url = p.sheets.find((s) => s.index === Math.floor(k / per))?.url;
+    const url = sheet;
     if (!url) return '';
     const z = 154 / p.thumbnail_width;
     const c = k % per;
-    return `height:${p.thumbnail_height * z}px;background:url("${encodeURI(decodeURI(art(url)!))}") ${-(c % p.tile_columns) * 154}px ${-Math.floor(c / p.tile_columns) * p.thumbnail_height * z}px/${p.tile_columns * 154}px auto`;
+    if (!sheets[url]) return '';
+    return `height:${p.thumbnail_height * z}px;background:url("${art(url)!.replace(/["\\\n]/g, encodeURIComponent)}") ${-(c % p.tile_columns) * 154}px ${-Math.floor(c / p.tile_columns) * p.thumbnail_height * z}px/${p.tile_columns * 154}px auto`;
   });
 
   // ---- the phone's own controls
@@ -518,7 +543,8 @@
     void open(first.id, !!first.fromStart);
     const timer = setInterval(beat, 100);
     const still = canTurn ? follow(turned) : null;
-    return () => { clearInterval(timer); still?.(); };
+    screen.orientation?.addEventListener('change', slipped);
+    return () => { screen.orientation?.removeEventListener('change', slipped); clearTimeout(regrip); clearInterval(timer); still?.(); };
   });
   onDestroy(() => {
     turn++;
@@ -548,7 +574,7 @@
 <main onpointerupcapture={touched} class="player" class:tall class:up class:fill class:scrub={scrub !== null} aria-label={what?.title ?? first.title}>
   <!-- svelte-ignore a11y_media_has_caption -->
   <video bind:this={video} playsinline preload="auto"
-    onplaying={() => { on = true; waiting = false; wanted = null; if (loading) { loading = false; show(true); report(); } }}
+    onplaying={() => { slipped(); on = true; waiting = false; wanted = null; if (loading) { loading = false; show(true); report(); } }}
     onplay={() => { on = true; show(up); }} onpause={() => { on = false; if (!loading) { show(true); report(); } }}
     onwaiting={() => (waiting = true)} oncanplay={() => (waiting = false)}
     onseeked={() => { wanted = null; waiting = false; report(); }}

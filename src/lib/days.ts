@@ -13,3 +13,11 @@ export const nextMonth = (day: string, n: number) => {
 /** A month's page: six weeks from the one it starts in. */
 export const monthDays = (day: string) => Array.from({ length: 42 }, (_, k) => plus(monday(month(day)), k));
 export const say = (day: string, o: Intl.DateTimeFormatOptions) => at(day).toLocaleDateString('en-US', { ...o, timeZone: 'UTC' });
+/** The day a scrolled week is at, each day's `tops` being where it would rest under the header. The last days can't
+ * scroll that far, so all are scaled to fit: the week's first day at the very top, its last at the very end. */
+export function dayAt(tops: number[], y: number, max: number) {
+  const last = tops.at(-1) ?? 0;
+  if (max <= 0 || last <= 0) return 0;
+  const scale = Math.min(1, max / last);
+  return Math.max(0, tops.findLastIndex((t) => t * scale <= y + 2));
+}

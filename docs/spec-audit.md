@@ -147,6 +147,10 @@ Owner 2026-12-10: phase 1 shows the Play button, though nothing plays yet.
   server three times as long to start.
 - Firefox for Android is never sent a progressive stream, always HLS: it crackles on the delay Silo puts at the start
   of the audio (silo-server issue 2441). To be undone once Silo or Firefox fixes it.
+- Subtitle links, unlike stream links, carry no pass: they are fetched with the `Authorization` header (protocol v3 §4.2).
+- Seek previews' links are signed, so they are used exactly as given.
+- Firefox for Android lets go of the sideways screen whenever a video reloads (`MediaSessionFullscreenFeature`); the
+  player then asks for it again.
 - Next: decoding on the phone with Silo's own browser engine, so the server converts less.
 
 ## Unfolded phones and other wide screens (owner 2026-12-11: option A)
@@ -205,6 +209,7 @@ accent yet, so it uses the default one.
 - Posters in the grid's columns (calendar entries carry no wide art), each with its episode code and time.
 - The strip's days swipe by the week; the month opens a picker with Today, whose month and year each
   open a grid to choose from (Bale's months and years levels); tapping the tab again returns to today.
+- The strip marks the first day at the very top and the last at the very end, though the last can't reach the header.
 - A day jumped to rests under the header; swipes from there stop rows on the bottom line, as everywhere.
 
 ## Score boxes (owner 2026-12-11)

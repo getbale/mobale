@@ -120,7 +120,17 @@ function refresh() {
   })().finally(() => { refreshing = null; }));
 }
 
-export async function api<T = any>(path: string, o: Options = {}): Promise<T> {
+export const api = <T = any>(path: string, o: Options = {}): Promise<T> => signed((s, h) => send<T>(s.base, path, o, h));
+/** A subtitle file. Its link, unlike a stream's, carries no pass of its own (Silo's playback protocol v3 §4.2). */
+export const words = (url: string) => signed(async (s, headers) => {
+  const at = media(url);
+  // Another server must never get this one's pass.
+  const ours = new URL(at, location.href).origin === new URL(s.base || location.href, location.href).origin;
+  const r = await fetch(at, { credentials: 'omit', headers: ours ? headers : {} });
+  if (!r.ok) throw new ApiError(r.status, `The server answered ${r.status}.`);
+  return r.text();
+});
+async function signed<T>(run: (s: Session, headers: Record<string, string>) => Promise<T>): Promise<T> {
   if (!store.session) throw new ApiError(401, 'Signed out.');
   if (store.session.expires < Date.now() + 30_000) await refresh();
   const call = () => {
@@ -129,7 +139,7 @@ export async function api<T = any>(path: string, o: Options = {}): Promise<T> {
     const h: Record<string, string> = { Authorization: `Bearer ${s.access}`, 'X-Silo-Client-Family': 'mobile', 'X-Silo-Device-Id': deviceId() };
     if (s.profile) h['X-Profile-Id'] = s.profile.id;
     if (s.profile?.token) h['X-Profile-Token'] = s.profile.token;
-    return send<T>(s.base, path, o, h);
+    return run(s, h);
   };
   try {
     return await call();
