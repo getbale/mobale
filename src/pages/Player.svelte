@@ -7,7 +7,7 @@
   import { cues, pick, shown, type Cue } from '../lib/subtitles.ts';
   import { clock, code, language } from '../lib/text.ts';
   import type { Episode, Marker, Season, Subtitle, Track, Trickplay, Watch, WatchVersion } from '../lib/types.ts';
-  import { sideways, ui, type Play } from '../lib/ui.svelte.ts';
+  import { turnTo, ui, type Play } from '../lib/ui.svelte.ts';
   import Icon from '../ui/Icon.svelte';
 
   let { first }: { first: Play } = $props();
@@ -287,11 +287,17 @@
   function leave() { ui.endPlay(); }
   async function turnScreen() {
     show(true);
-    const now = tall ? 'landscape' : 'portrait';
-    try {
-      if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-      await (screen.orientation as any).lock(now);
-    } catch { ui.say('This phone won’t let a page turn the screen'); }
+    way = tall ? 'landscape' : 'portrait';
+    if (!(await turnTo(way))) ui.say('This phone won’t let a page turn the screen');
+  }
+  // The phone's Back leaves full screen before it closes a panel, and the phone then turns back to how it is held.
+  // A browser may refuse to go back in by itself, so the next tap, or the phone being turned, tries again.
+  let way: 'landscape' | 'portrait' = 'landscape';
+  function stay() {
+    if (matchMedia('(pointer: coarse)').matches && !document.fullscreenElement && !document.pictureInPictureElement) void turnTo(way);
+  }
+  function touched(e: PointerEvent) {
+    if (e.pointerType === 'touch' && !(e.target as Element).closest('[data-leave], [data-turn]')) stay();
   }
   let quiet = false; // we closed full screen ourselves
   async function small() {
@@ -305,7 +311,10 @@
     if (document.fullscreenElement) { quiet = false; return; }
     if (quiet) { quiet = false; return; }
     // The phone's Back, which leaves full screen first.
-    if (panel) panel = null; else leave();
+    if (!panel) return leave();
+    panel = null;
+    show(true);
+    stay();
   }
 
   // ---- panels
@@ -423,7 +432,6 @@
     if (!d || fingers > 1 || e.type === 'pointercancel') return;
     const dy = e.clientY - d.y;
     if (d.moved) { if (dy > 140 && dy > Math.abs(e.clientX - d.x) * 1.5) leave(); return; }
-    if (!document.fullscreenElement && e.pointerType === 'touch' && !tall) void sideways();
     const x = e.clientX / w;
     const side = x < 0.35 || x > 0.65;
     const now = performance.now();
@@ -499,10 +507,11 @@
   });
 </script>
 
-<svelte:window bind:innerWidth={w} bind:innerHeight={h} onkeydown={keys} onpagehide={() => { viewing?.stop(t); }} />
+<svelte:window bind:innerWidth={w} bind:innerHeight={h} onkeydown={keys} onpagehide={() => { viewing?.stop(t); }} onorientationchange={stay} />
 <svelte:document onfullscreenchange={onfullscreen} onvisibilitychange={() => { if (document.hidden) report(); }} />
 
-<main class="player" class:tall class:up class:fill class:scrub={scrub !== null} aria-label={what?.title ?? first.title}>
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<main onpointerupcapture={touched} class="player" class:tall class:up class:fill class:scrub={scrub !== null} aria-label={what?.title ?? first.title}>
   <!-- svelte-ignore a11y_media_has_caption -->
   <video bind:this={video} playsinline preload="auto"
     onplaying={() => { on = true; waiting = false; wanted = null; if (loading) { loading = false; show(true); report(); } }}
@@ -516,10 +525,10 @@
 
   <div class="c" class:hid={!up} inert={!up}>
     <div class="topbar">
-      <button class="round" aria-label="Back" onclick={leave}><Icon name="back" /></button>
+      <button class="round" data-leave aria-label="Back" onclick={leave}><Icon name="back" /></button>
       <div>{#if eyebrow}<div class="eb one">{eyebrow}</div>{/if}<h2 class="one">{what?.title ?? first.title}</h2></div>
       {#if document.pictureInPictureEnabled}<button class="round" aria-label="Picture in picture" onclick={small}><Icon name="pip" /></button>{/if}
-      {#if 'orientation' in screen}<button class="round" aria-label="Turn the screen" onclick={turnScreen}><Icon name="turn" /></button>{/if}
+      {#if 'orientation' in screen}<button class="round" data-turn aria-label="Turn the screen" onclick={turnScreen}><Icon name="turn" /></button>{/if}
     </div>
     <div class="mid">
       <button class="s" aria-label="Back 10 seconds" onclick={() => skip(false)}><Icon name="restart" size={30} /><b>10</b></button>
@@ -559,12 +568,12 @@
   {#if loading || problem}
     <div class="start">
       {#if bg}<img class="back" src={bg} alt="" />{/if}
-      <button class="round" aria-label="Back" onclick={leave}><Icon name="back" /></button>
+      <button class="round" data-leave aria-label="Back" onclick={leave}><Icon name="back" /></button>
       <div class="in">
         {#if first.logo}<img class="mark" src={art(first.logo)} alt={first.title} />{:else}<div class="name two">{first.title}</div>{/if}
         {#if problem}
           <p>{problem}</p>
-          <div class="pair"><button class="btn primary" onclick={() => { recovered = 0; void open(id, false, t || undefined); }}>Try again</button><button class="btn" onclick={leave}>Close</button></div>
+          <div class="pair"><button class="btn primary" onclick={() => { recovered = 0; void open(id, false, t || undefined); }}>Try again</button><button class="btn" data-leave onclick={leave}>Close</button></div>
         {:else}
           <p>{#if what?.type === 'episode'}{code(what.season_number, what.episode_number)} · {what.title}<br />{/if}{starting}</p>
           <div class="ln"><i></i></div>
@@ -576,7 +585,7 @@
   {#if panel}
     <div class="over" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) { panel = null; show(true); } }}>
       <div class="side" role="dialog" aria-label={panel.title}>
-        <h2>{panel.title}</h2>
+        <div class="name-row"><h2>{panel.title}</h2><button class="x" aria-label="Close" onclick={() => { panel = null; show(true); }}><Icon name="x" /></button></div>
         {#each panel.groups as g, n (n)}
           {#if g.title}<h3>{g.title}</h3>{/if}
           {#each g.rows as o, k (k)}
@@ -665,7 +674,9 @@
   .tall .side { width: 100%; max-height: 75%; border-radius: 17px 17px 0 0; padding: 17px 0 calc(17px + var(--b)); }
   .player:not(.tall) .over { justify-content: flex-end; }
   .player:not(.tall) .side { width: min(340px, 60%); height: 100%; border-radius: 17px 0 0 17px; padding: 17px max(0px, env(safe-area-inset-right)) 17px 0; }
-  .side h2 { padding: 0 17px 8px; }
+  .side .name-row { display: flex; align-items: center; padding: 0 0 8px 17px; margin-top: -11px; }
+  .side h2 { flex: 1; }
+  .side .x { width: 51px; flex: none; justify-content: center; padding: 0; }
   .side h3 { font: 400 11px/17px 'Inter Variable', sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: var(--t4); padding: 17px 17px 0; }
   .side button { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 17px; padding: 0 17px; }
   .side button:active { background: #ffffff0f; }

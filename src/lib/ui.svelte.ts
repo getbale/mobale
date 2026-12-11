@@ -111,7 +111,7 @@ class Ui {
     screen.held = true;
     this.player = what;
     history.pushState({ d: this.#depth, player: true }, '');
-    if (matchMedia('(pointer: coarse)').matches) sideways();
+    if (matchMedia('(pointer: coarse)').matches) void turnTo('landscape');
   }
   endPlay() {
     this.inPlayer = null;
@@ -125,12 +125,21 @@ class Ui {
 }
 export const ui = new Ui();
 
-/** Full screen, sideways. An iPhone allows neither to a page; the player then fills the page as it is held. */
-export async function sideways() {
+/** Full screen, held sideways or upright. An iPhone allows neither to a page; the player then fills the page as it is. */
+export async function turnTo(way: 'landscape' | 'portrait'): Promise<boolean> {
   try {
     if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-    await (window.screen.orientation as any).lock('landscape');
+  } catch { /* an installed app can still turn */ }
+  let turned = false;
+  try {
+    if (ui.player) await (window.screen.orientation as any).lock(way);
+    turned = true;
   } catch { /* as it is held */ }
+  // Closed before the browser had answered.
+  if (!ui.player) {
+    try { window.screen.orientation.unlock(); if (document.fullscreenElement) await document.exitFullscreen(); } catch { /* neither was on */ }
+  }
+  return turned;
 }
 
 // ---- titles
