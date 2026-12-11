@@ -673,7 +673,7 @@
 </main>
 
 <style>
-  .player { position: fixed; inset: 0; z-index: 30; background: #000; overflow: hidden; touch-action: none; --x: max(16px, env(safe-area-inset-left), env(safe-area-inset-right)); --t: max(8px, env(safe-area-inset-top)); --b: max(8px, env(safe-area-inset-bottom)); }
+  .player { position: fixed; inset: 0; z-index: 30; background: #000; overflow: hidden; touch-action: none; --x: max(var(--L), env(safe-area-inset-left), env(safe-area-inset-right)); --t: max(var(--M), env(safe-area-inset-top)); --b: max(var(--M), env(safe-area-inset-bottom)); }
   .player > * { position: absolute; }
   video { inset: 0; width: 100%; height: 100%; object-fit: contain; }
   .fill video { object-fit: cover; }
@@ -751,7 +751,7 @@
   .tall .over { align-items: flex-end; }
   .tall .side { width: 100%; max-height: 75%; border-radius: 17px 17px 0 0; padding: 17px 0 calc(17px + var(--b)); }
   .player:not(.tall) .over { justify-content: flex-end; }
-  .player:not(.tall) .side { width: min(340px, 60%); height: 100%; border-radius: 17px 0 0 17px; padding: 17px max(0px, env(safe-area-inset-right)) 17px 0; }
+  .player:not(.tall) .side { width: min(340px, 60%); height: 100%; border-radius: 17px 0 0 17px; padding: 17px var(--x) calc(17px + var(--b)) 0; }
   .side .name-row { display: flex; align-items: center; padding: 0 0 8px 17px; margin-top: -11px; }
   .side h2 { flex: 1; }
   .side .x { width: 51px; flex: none; justify-content: center; padding: 0; }
