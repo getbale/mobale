@@ -170,3 +170,13 @@ Owner 2026-12-10: phase 1 shows the Play button, though nothing plays yet.
 Built on sign-in, Who's watching, Libraries, sections, the unfinished pages, and Home when the server has no hero.
 Pages with a header fade their content out with a mask, so the gradient shows through. Mobale doesn't read the server's
 accent yet, so it uses the default one.
+
+## Search (owner 2026-12-11)
+
+- A pushed page: back, the search field and All / Movies / Series stay put; people, then titles, scroll under them.
+- People are as wide as the posters below and share their columns, so both edges line up (the owner's symmetry rule).
+  The row moves in whole slots, with no half card.
+- As in Silo's app: it searches 0.3 s after typing stops, "No matches" waits until both answers are in, and scrolling puts the
+  keyboard away. People are only asked for where the server limits them to what the viewer may see.
+- A server on plain Postgres search matches whole title words only ("linc" doesn't find "Lincoln"); that is the server's doing.
+- A person's page is drawn (`mockups/person.png`), not built.

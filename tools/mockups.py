@@ -494,11 +494,11 @@ def search(state="start", **kw):
     if state in ("results", "scrolled"):
         mark = len(f.o)
         y = body_y
-        slot = f.p["row"]["cast"]
+        slot = t["slots"]["poster"]
         off = 0 if state == "results" else slot["width"] + t["heading_to_art"] + 120
         y = f.heading(y - off, "People") if off == 0 else y - off + t["heading_to_art"]
         for i in range(3):
-            f.card(f.L + i * slot["pitch"], y, slot["width"], slot["width"], "cast", 20 + i, PEOPLE[i])
+            f.card(slot["left_positions"][i], y, slot["width"], slot["width"], "cast", 20 + i, PEOPLE[i])
         y += slot["width"] + f.S + f.x["body"]["line"] + f.G
         y = f.heading(y, "Titles", "12")
         grid = t["slots"]["poster"]
@@ -526,7 +526,37 @@ def search(state="start", **kw):
     return f
 
 
+def person(bare=False, **kw):
+    f = Phone(**kw)
+    f.glow = True
+    t, grid = f.t, f.t["slots"]["poster"]
+    w, x1 = grid["width"], grid["left_positions"][1]
+    y = f.p["content_top"]
+    name, born = ("Theo Copley", "") if bare else ("Mara Copperfield", "Born March 4, 1979 · Bergen, Norway")
+    # The photo is as wide as the posters below it; the name starts where the second poster does.
+    face = f"<div style='width:{w}px;height:{w}px;border-radius:50%;overflow:hidden;background:rgba(255,255,255,.06);display:grid;place-items:center;font-size:26px;font-weight:600;color:{f.c['text']['secondary']}'>{'TC' if bare else art(20, 200, 200)}</div>"
+    f.a(f.L, y, w, w, "", face)
+    f.a(x1, y, f.R - x1, w, "display:flex;flex-direction:column;justify-content:center;", f"<div style='font-size:26px;line-height:30px;font-weight:700'>{name}</div>" + (f"<div style='{f.font('body')}color:{f.c['text']['quaternary']};margin-top:{f.S}px'>{born}</div>" if born else ""))
+    y += w + f.M
+    if not bare:
+        f.a(f.L, y, f.cw, None, f.font("body") + "display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#d6d6d6;", "Grew up above a harbor cinema and started out in travelling theater before a first film role at nineteen. Known for playing sailors, inventors and, twice, the same lighthouse keeper.")
+        y += 2 * f.x["body"]["line"] + f.L
+    else:
+        y += f.L - f.M
+    y = f.heading(y, "In Your Library")
+    pills = [f.pill("All 2", sel=True), f.pill("Movies 2")] if bare else [f.pill("All 11", sel=True), f.pill("Movies 7"), f.pill("Series 4")]
+    f.pills(y, pills)
+    y += t["tab_height"] + f.G
+    pitch = f.p["grid_art"] + f.S + f.x["body"]["line"] + f.p["grid_row_gap"]
+    for i in range(2 if bare else 11):
+        r, col = divmod(i, grid["count"])
+        f.card(grid["left_positions"][col], y + r * pitch, w, f.p["grid_art"], "poster", [0, 4, 13, 2, 7, 10, 8, 3, 12, 5, 1][i], ["The Copper Tide", "Slow Comet", "Juniper Station", "Orchard of Glass", "Paper Lanterns", "North of Noon", "The Last Ferry", "Quiet Engine", "Salt Road", "Blue Hour", "Tin Orchestra"][i], badge=["4K", "1080P", "1080P"][i % 3])
+    f.backbar()
+    return f
+
+
 SHEETS = {
+    "person": lambda: [person().out("A person"), person(bare=True).out("No photo, no biography")],
     "search": lambda: [search().out("1 Just opened"), search("results").out("2 Results"), search("scrolled").out("3 Scrolled"), search("none").out("4 Nothing found")],
     "home": lambda: [home().out("A (recommended)"), home(hero=True).out("B: with Bale's hero"), home(top=True).out("C: menu at the top")],
     "library": lambda: [library().out("Movies"), library(scrolled=True, letters=True).out("Scrolled, letters open"), library(empty=True).out("Nothing matches the filters")],

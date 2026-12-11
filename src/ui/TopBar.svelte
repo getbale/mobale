@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { flushSync } from 'svelte';
   import { chooseProfile, signOut, store } from '../lib/api.svelte.ts';
   import { ui } from '../lib/ui.svelte.ts';
   import Icon from './Icon.svelte';
@@ -11,8 +12,9 @@
   ] });
 </script>
 
+<!-- Opened within the tap, so the search field may raise the keyboard (an iPhone insists). -->
 <header class="top" class:clear>
   <div class="word">MOBALE</div>
-  <button class="round" aria-label="Search" onclick={() => ui.say('Search isn’t ready yet')}><Icon name="search" /></button>
+  <button class="round" aria-label="Search" onclick={() => flushSync(() => ui.go('#/search'))}><Icon name="search" /></button>
   <button class="round me" aria-label="Profile" onclick={menu}>{name.slice(0, 1).toUpperCase()}</button>
 </header>

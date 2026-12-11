@@ -7,6 +7,7 @@
   import Player from './pages/Player.svelte';
   import Profiles from './pages/Profiles.svelte';
   import Section from './pages/Section.svelte';
+  import Search from './pages/Search.svelte';
   import SignIn from './pages/SignIn.svelte';
   import Soon from './pages/Soon.svelte';
   import Title from './pages/Title.svelte';
@@ -40,6 +41,7 @@
         {:else if page.route.name === 'library'}<Library {active} />
         {:else if page.route.name === 'title'}<Title route={page.route} {active} />
         {:else if page.route.name === 'section'}<Section route={page.route} />
+        {:else if page.route.name === 'search'}<Search />
         {:else}<Soon name={page.route.name} />{/if}
       </div>
     {/each}
