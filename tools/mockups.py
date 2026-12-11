@@ -593,7 +593,80 @@ def foryou(show="rec", empty=False, scrolled=False, **kw):
     return f
 
 
+WEEK = {  # day of the month: what is out
+    7: [("Night Gardeners", "S02E07 · 8:00 PM", 8)],
+    8: [],
+    9: [("Two Rivers Late", "S01E03 · 9:00 PM", 4), ("Saltwind", "S04E10 · 10:00 PM", 10)],
+    10: [],
+    11: [("Juniper Station", "S03E05 · 9:00 PM", 6), ("Ember Road", "S01E08 · 9:00 PM", 12), ("Northlight", "S02E02 · 10:30 PM", 13), ("The Copper Tide", "Digital release", 0)],
+    12: [],
+    13: [("Lamplighter Nine", "S05E01 · 8:00 PM", 1), ("Seven Kites", "S01E04 · 9:00 PM", 15)],
+}
+NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+
+def calendar(first=11, quiet=False, month=False, **kw):
+    f = Phone(**kw)
+    f.glow = True
+    t, grid = f.t, f.t["slots"]["poster"]
+    top = f.p["content_top"]
+    strip_y = top + f.x["page_title"]["line"] + f.M
+    cell_h = t["tab_height"] + 2 * f.S
+    body_y = strip_y + cell_h + f.G
+    dim, soft = f.c["text"]["quaternary"], f.c["text"]["tertiary"]
+    today = None if quiet else 11
+    if quiet:
+        f.a(f.L, f.H / 2 - 20, f.cw, None, "text-align:center;", f"<div style='{f.font('heading', 600)}'>Nothing this week</div><div style='{f.font('body')}color:{dim};margin-top:{f.S}px'>Swipe the days for another one.</div>")
+    else:
+        mark, y = len(f.o), body_y
+        for day in range(first, 14):
+            f.a(f.L, y, f.cw, None, f.font("heading", 600), f"{'Today' if day == today else NAMES[day - 7]} <span style='{f.font('body', 500)}color:{soft};margin-inline-start:{f.S}px'>December {day}</span>")
+            y += t["heading_to_art"]
+            if not WEEK[day]:
+                f.a(f.L, y - f.S, f.cw, None, f.font("body") + f"color:{dim};", "Nothing scheduled")
+                y += f.x["body"]["line"] - f.S + f.G
+                continue
+            pitch = f.p["grid_art"] + f.S + f.x["body"]["line"] + f.x["caption"]["line"] + f.p["grid_row_gap"]
+            for i, (name, cap, k) in enumerate(WEEK[day]):
+                r, col = divmod(i, grid["count"])
+                f.card(grid["left_positions"][col], y + r * pitch, grid["width"], f.p["grid_art"], "poster", k, name, cap)
+            y += ((len(WEEK[day]) - 1) // grid["count"] + 1) * pitch - f.p["grid_row_gap"] + f.G
+        inner = "".join(f.o[mark:])
+        del f.o[mark:]
+        m = f"linear-gradient(transparent {body_y - f.M}px,#000 {body_y}px)"
+        f.o.append(f"<div style='position:absolute;inset:0;-webkit-mask-image:{m};mask-image:{m}'>{inner}</div>")
+    f.header()
+    f.a(f.L, top, f.cw, f.x["page_title"]["line"], "display:flex;align-items:center;justify-content:space-between;",
+        f"<div style='display:flex;align-items:center;gap:{f.S}px'><span style='{f.font('page_title', 700)}'>December 2026</span>{icon('chevron-down', 17)}</div><span style='display:flex;align-items:center;gap:4px;{f.font('body')}'>Following{icon('chevron-down', 13)}</span>")
+    base = 21 if quiet else 7
+    for i in range(7):
+        d, w = base + i, (f.cw - 6 * f.S) / 7
+        sel = d == (21 if quiet else first)
+        busy = not quiet and WEEK[d]
+        bar = f"<div style='position:absolute;bottom:4px;left:50%;width:14px;margin-left:-7px;height:2px;border-radius:1px;background:#fff'></div>" if d == today else ""
+        f.a(f.L + i * (w + f.S), strip_y, w, cell_h, f"border-radius:15px;background:rgba(255,255,255,{.20 if sel else .06});display:flex;flex-direction:column;align-items:center;justify-content:center;",
+            f"<div style='{f.font('caption')}color:{'#fff' if sel else soft};opacity:.75'>{NAMES[i][:2]}</div><div style='{f.font('body', 600)}color:{f.accent if busy else '#fff' if sel else soft}'>{d}</div>{bar}")
+    f.tabs(3)
+    if month:
+        size = (f.cw - 6 * f.S) / 7
+        cells = "".join(f"<div style='text-align:center;{f.font('caption')}color:{dim};line-height:24px'>{n[:2]}</div>" for n in NAMES)
+        out = {7, 9, 11, 13, 14, 16, 18, 20, 25}
+        for k in range(35):
+            d = k  # December 2026 starts on a Tuesday
+            ink, n, op = ("#fff", d, 1) if 1 <= d <= 31 else ("#fff", 30 if d < 1 else d - 31, .35)
+            if 1 <= d <= 31 and d in out:
+                ink = f.accent
+            cells += f"<div style='height:{size:.0f}px;border-radius:15px;display:grid;place-items:center;{f.font('body', 600)}color:{ink};opacity:{op};{'background:rgba(255,255,255,.2)' if d == 11 else ''}'>{n}</div>"
+        f.o.append("<div style='position:absolute;inset:0;background:rgba(0,0,0,.4)'></div>")
+        f.o.append(f"<div style='position:absolute;left:0;right:0;bottom:0;background:{f.c['surface']['panel']};border-radius:17px 17px 0 0;padding:{f.M}px {f.L}px {f.H - f.BOT + f.M}px;box-shadow:0 13px 44px rgba(0,0,0,.5)'>"
+                   f"<div style='display:flex;align-items:center;justify-content:space-between;margin-bottom:{f.M}px'>{f.circle('chevron-left')}<div style='{f.font('heading', 600)}'>December 2026</div><div style='transform:scaleX(-1)'>{f.circle('chevron-left')}</div></div>"
+                   f"<div style='display:grid;grid-template-columns:repeat(7,1fr);gap:2px {f.S}px'>{cells}</div>"
+                   f"<div style='height:44px;border-radius:22px;background:rgba(255,255,255,.1);display:grid;place-items:center;{f.font('body', 600)}margin-top:{f.M}px'>Today</div></div>")
+    return f
+
+
 SHEETS = {
+    "calendar": lambda: [calendar().out("1 Opens on today"), calendar(first=7).out("2 The whole week"), calendar(month=True).out("3 Tap the month"), calendar(quiet=True).out("4 A quiet week")],
     "foryou": lambda: [foryou().out("1 Recommended"), foryou("watch").out("2 Watchlist"), foryou("fav").out("3 Favorites"), foryou("watch", empty=True).out("4 Nothing saved yet")],
     "person": lambda: [person().out("A person"), person(bare=True).out("No photo, no biography")],
     "search": lambda: [search().out("1 Just opened"), search("results").out("2 Results"), search("scrolled").out("3 Scrolled"), search("none").out("4 Nothing found")],
