@@ -87,7 +87,7 @@
   .dots { position: relative; z-index: 2; height: 44px; margin: -44px 0 9px; display: flex; justify-content: center; }
   .dots button { width: 24px; height: 44px; display: grid; place-items: center; }
   .dots i { display: block; width: 6px; height: 6px; border-radius: 3px; background: #ffffff4d; overflow: hidden; transition: width 0.15s; }
-  .dots .on { width: 34px; }
+  .dots .on { width: 40px; }
   .dots .on i { width: 22px; }
   .dots b { display: block; height: 100%; background: #fff; }
 </style>
