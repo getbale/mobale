@@ -45,6 +45,9 @@ async function probe() {
     new Promise<[number, string]>((r) => setTimeout(() => r([0, '2160p']), 2000)),
   ]);
   const firefox = /firefox/i.test(navigator.userAgent);
+  // Firefox for Android crackles on Silo's progressive streams: their AAC starts with a delay, which makes Firefox trim
+  // every packet (silo-server issue 2441). The same video in pieces (HLS) has none.
+  const pieces = firefox && /android/i.test(navigator.userAgent);
   const containers = able({
     mp4: ['video/mp4; codecs="avc1.640028"'], webm: ['video/webm; codecs="vp09.00.10.08"'],
     // Firefox downloads a whole Matroska file before it starts one.
@@ -78,7 +81,7 @@ async function probe() {
       output: { hdr_details: hdr },
       deliveries: {
         original_http: way({}),
-        progressive: way({ video_codecs: progressiveVideo, audio_decode_codecs: inMp4, hdr_details: hdr }),
+        progressive: way({ enabled: !pieces, supported_on_device: !pieces, video_codecs: progressiveVideo, audio_decode_codecs: inMp4, hdr_details: hdr }),
         hls: way({ containers: ['hls'], supported_on_device: native || typeof MediaSource !== 'undefined' }),
       },
     },

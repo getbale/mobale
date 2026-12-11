@@ -145,6 +145,8 @@ Owner 2026-12-10: phase 1 shows the Play button, though nothing plays yet.
   redirect, so nothing but the API passes through it.
 - A 4K video the server has to convert is asked for at 1080p: a phone's screen shows no more, and 4K took the demo
   server three times as long to start.
+- Firefox for Android is never sent a progressive stream, always HLS: it crackles on the delay Silo puts at the start
+  of the audio (silo-server issue 2441). To be undone once Silo or Firefox fixes it.
 - Next: decoding on the phone with Silo's own browser engine, so the server converts less.
 
 ## Unfolded phones and other wide screens (owner 2026-12-11: option A)
