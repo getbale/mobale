@@ -153,8 +153,9 @@ Owner 2026-12-10: phase 1 shows the Play button, though nothing plays yet.
   from the page's second video on: by its first video's shape as full screen starts, or the way the phone is held when
   that isn't known yet. So Mobale keeps a hidden wide video first on the page (`public/wide.webm`), and says "playing"
   through reloads and while an upright picture is paused. Checked in Firefox 162 on an Android 14 emulator.
-- A slide on the seek bar that has to load hides the controls at once; only the loading line stays (owner 2026-12-11).
-  The skip buttons keep them up, so they can be pressed again.
+- Whenever the loading line shows (after a slide on the seek bar, a skip, a track or quality change, or a stall), the
+  controls hide at once and only the loading line stays (owner 2026-12-11). A tap brings them back meanwhile; a paused
+  picture gets them back once it has loaded.
 - Playback menus have Back fixed at the bottom instead of a close button; from a menu's own page it goes up one (owner
   2026-12-11).
 - Firefox for Android plays original files through Media Source (`src/lib/pieces.ts`, step 1 of

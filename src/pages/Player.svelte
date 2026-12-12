@@ -529,12 +529,20 @@
   function barUp(e: PointerEvent) {
     const to = scrub;
     scrub = null;
-    if (to !== null && e.type === 'pointerup') { slid = true; seek(to); }
+    if (to !== null && e.type === 'pointerup') seek(to);
     show(true);
   }
-  // A slide on the bar that has to load gets out of the way of the picture: only the loading line stays (owner 2026-12-11).
-  let slid = false;
-  $effect(() => { if (waiting && on && !loading && scrub === null && !panel) untrack(() => { if (slid) { slid = false; show(false); } }); });
+  // Whenever the loading line shows, the controls get out of the way of the picture (owner 2026-12-11): after a slide,
+  // a skip, a track or quality change, or a stall. A tap brings them back meanwhile; a paused picture gets them back
+  // once it has loaded.
+  let hid = false;
+  $effect(() => {
+    const busy = waiting && !loading && scrub === null && !panel;
+    untrack(() => {
+      if (busy) { if (up) { hid = true; show(false); } }
+      else if (hid && !waiting) { hid = false; if (video?.paused && !problem) show(true); }
+    });
+  });
   function barKey(e: KeyboardEvent) { if (e.key === 'ArrowLeft') skip(false); else if (e.key === 'ArrowRight') skip(true); }
   const shownAt = $derived(scrub ?? t);
   const share = $derived(length ? (shownAt / length) * 100 : 0);
@@ -624,7 +632,7 @@
     onplaying={() => { slipped(); tell('playing'); on = true; waiting = false; wanted = null; if (loading) { loading = false; show(true); report(); } }}
     onplay={() => { on = true; tell('playing'); show(up); }} onpause={() => { on = false; if (!waiting) tell('paused'); if (!loading && !waiting) { show(true); report(); } }}
     onwaiting={() => (waiting = true)} oncanplay={() => (waiting = false)}
-    onseeked={() => { slid = false; wanted = null; waiting = false; report(); }}
+    onseeked={() => { wanted = null; waiting = false; report(); }}
     onended={ended} onerror={() => { if (fed) { fed.close(); fed = null; } if (!hls && video.getAttribute('src')) void failed(video.error?.code === 2 ? 'network_error' : 'decoder_error'); }}></video>
   {#if words}<div class="sub {size}">{words}</div>{/if}
   <div class="tap" role="presentation" onpointerdown={tapDown} onpointermove={tapMove} onpointerup={tapUp} onpointercancel={tapUp} oncontextmenu={(e) => e.preventDefault()}></div>
