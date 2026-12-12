@@ -5,8 +5,7 @@
   --rest: #ffffff0f; --pressed: #ffffff24;
   --top: max(var(--S), env(safe-area-inset-top)); --bottom: env(safe-area-inset-bottom, 0px);
   --content-top: calc(var(--top) + var(--touch) + var(--S));
-  /* The spec's tab bar is 50 (phone.tabs.height); the app has drawn 54 since 2026-12-10 (owner to decide). */
-  --tabs: calc(54px + var(--bottom));
+  --tabs: calc(var(--tab-bar) + var(--bottom));
 }
 * { box-sizing: border-box; min-width: 0; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; overflow: hidden; background: var(--bg); overscroll-behavior: none; }

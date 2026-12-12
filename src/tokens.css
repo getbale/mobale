@@ -23,6 +23,7 @@
   --dialog-title: 22px; /* text.dialog_title.size */
   --dialog-title-line: 26px; /* text.dialog_title.line */
   --icon: 17px; /* top_bar_icon_size */
+  --tab-bar: 50px; /* phone.tabs.height: the tab bar, without the bottom inset */
   --logo-max: 88px; /* logo_slot_max_height */
   --focus-line: 2px; /* focus.line */
   --focus-offset: 4px; /* focus.offset */

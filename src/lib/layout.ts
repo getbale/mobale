@@ -4,8 +4,7 @@ import { T } from './tokens.ts';
 export const GAP = { S: T.S, M: T.M, L: T.L };
 export const SIDE = T.G;
 export const BAR = T.touch;
-/** The spec's tab bar is 50 (phone.tabs.height); the app has drawn 54 since 2026-12-10 (owner to decide). */
-export const TABS = 54;
+export const TABS = T.tabBar;
 /** Wider than this, pages use Bale's TV layout (app.css has the same number). Silo's app widens at 600 too. */
 export const WIDE = 600;
 

@@ -46,6 +46,8 @@ export const T = {
   dialogTitleLine: 26,
   /** top_bar_icon_size */
   icon: 17,
+  /** phone.tabs.height: the tab bar, without the bottom inset */
+  tabBar: 50,
   /** logo_slot_max_height */
   logoMax: 88,
   /** focus.line */

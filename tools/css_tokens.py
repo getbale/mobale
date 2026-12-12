@@ -47,6 +47,7 @@ def values():
         "dialog-title": (text["dialog_title"]["size"], "text.dialog_title.size"),
         "dialog-title-line": (text["dialog_title"]["line"], "text.dialog_title.line"),
         "icon": (t["top_bar_icon_size"], "top_bar_icon_size"),
+        "tab-bar": (p["tabs"]["height"], "phone.tabs.height: the tab bar, without the bottom inset"),
         "logo-max": (t["logo_slot_max_height"], "logo_slot_max_height"),
         "focus-line": (t["focus"]["line"], "focus.line"),
         "focus-offset": (t["focus"]["offset"], "focus.offset"),
