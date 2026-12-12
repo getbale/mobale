@@ -791,12 +791,14 @@
   .over { inset: 0; z-index: 3; background: #0006; display: flex; animation: in 0.12s; }
   .side { display: flex; flex-direction: column; background: var(--panel); overflow: hidden; }
   .list { flex: 1; min-height: 0; overflow: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; }
+  /* Back stays clear of the round screen corners (spec/phone.yaml, phone.player.panel). */
   .foot { padding: var(--S) var(--M) var(--b); }
+  .tall .foot { padding-inline: var(--x); }
   .foot .btn { width: 100%; }
   .tall .over { align-items: flex-end; }
   .tall .side { width: 100%; max-height: 75%; border-radius: var(--r-panel) var(--r-panel) 0 0; }
   .player:not(.tall) .over { justify-content: flex-end; }
-  .player:not(.tall) .side { width: min(340px, 60%); height: 100%; border-radius: var(--r-panel) 0 0 var(--r-panel); padding-right: env(safe-area-inset-right); }
+  .player:not(.tall) .side { width: min(340px, 60%); height: 100%; border-radius: var(--r-panel) 0 0 var(--r-panel); padding-right: var(--x); }
   .side h2 { flex: none; padding: var(--M) var(--M) var(--S); }
   .side h3 { font: 400 var(--caption)/var(--body-line) 'Inter Variable', sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: var(--t4); padding: var(--M) var(--M) 0; }
   .list button { width: 100%; min-height: var(--touch); display: flex; align-items: center; gap: var(--M); padding: 0 var(--M); }

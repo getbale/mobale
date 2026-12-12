@@ -56,10 +56,14 @@ phone:
       bottom: "max(gap.M, safe_bottom_inset)"
     # The rule behind the room: whatever is drawn keeps corner.clearance from a round screen corner. For a round
     # control of radius r whose centre lies inside a corner of radius R: R - r - distance(centre, corner centre) >= 12.
-    # Checked here for the top bar's round buttons, the furthest into a corner (tests/layout.test.ts).
+    # Checked here for the top bar's round buttons and the menus' Back pill (tests/layout.test.ts).
     corner:
+      # Round controls count as circles the size of their touch area: the 30 px top-bar buttons as 44, on the safe side.
       button_radius: "touch / 2"
       top_left: "corner_radius - phone.player.corner.button_radius - hypot(corner_radius - phone.player.room.side - phone.player.corner.button_radius, corner_radius - phone.player.room.top - phone.player.corner.button_radius)"
+      # The menus' Back pill, whose round end sits in a bottom corner, upright and sideways.
+      back_radius: "button_height / 2"
+      back: "corner_radius - phone.player.corner.back_radius - hypot(corner_radius - phone.player.room.side - phone.player.corner.back_radius, corner_radius - phone.player.room.bottom - phone.player.corner.back_radius)"
     top_bar: {top: "phone.player.room.top", height: "touch", gap: "phone.touch_gap"}
     middle: {skip: "touch", play: "30u", gap: "2 * gap.L"}
     seek:
@@ -76,5 +80,9 @@ phone:
       heading_top: "gap.M"
       heading_bottom: "gap.S"
       back_top: "gap.S"       # Back, fixed at the bottom, over the bottom room
+      # Next to the screen's edges the panel keeps the player's room: the sideways panel's outer side, and the foot
+      # with Back (its sides upright, its bottom in both shapes).
+      outer_side: "phone.player.room.side"
+      foot: {side: "phone.player.room.side", bottom: "phone.player.room.bottom"}
       upright_max_height: "0.75 * H"
       sideways_width: "min(340, 0.6 * W)"

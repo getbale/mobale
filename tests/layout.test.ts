@@ -23,6 +23,7 @@ for (const size of [[390, 844, 47, 34, 0, 0], [844, 390, 0, 21, 47, 47], [844, 3
     const spec = JSON.parse(execFileSync('uv', ['run', '-q', 'tools/phone_tokens.py', ...size.map(String)], { encoding: 'utf8' }));
     const p = spec.phone.player;
     assert.ok(p.corner.top_left >= spec.platform.corner.clearance, `corner room ${p.corner.top_left}`);
+    assert.ok(p.corner.back >= spec.platform.corner.clearance, `Back's corner room ${p.corner.back}`);
     assert.equal(p.room.side, Math.max(26, size[4], size[5]));
   });
 }
