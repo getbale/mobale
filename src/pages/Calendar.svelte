@@ -4,7 +4,7 @@
   import { monday, plus, rests, say, today, week } from '../lib/days.ts';
   import { GAP } from '../lib/layout.ts';
   import { screen } from '../lib/screen.svelte.ts';
-  import { code } from '../lib/text.ts';
+  import { code, DOT } from '../lib/text.ts';
   import { ui } from '../lib/ui.svelte.ts';
   import Icon from '../ui/Icon.svelte';
   import Months from '../ui/Months.svelte';
@@ -125,7 +125,7 @@
     a.type === 'movie' ? (a.badges?.includes('digital') ? 'Digital release' : a.badges?.includes('physical') ? 'Disc release' : 'Movie')
       : code(a.season_number, a.episode_number) || (a.season_number === 0 ? 'Specials' : a.season_number ? `Season ${a.season_number}` : ''),
     airs(a),
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join(DOT);
   const open = (a: Airing) => {
     const at = a.series_id && a.season_number !== undefined ? `?s=${a.season_number}${a.episode_number ? `&e=${a.episode_number}` : ''}` : '';
     ui.go(`#/title/${encodeURIComponent(a.type === 'movie' ? a.content_id : a.series_id ?? a.content_id)}${at}`);

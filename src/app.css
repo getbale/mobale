@@ -81,8 +81,9 @@ h2 { font-size: var(--heading); line-height: var(--heading-line); font-weight: 6
 .ti { display: block; margin-top: var(--S); color: var(--t3); }
 .su { display: block; font-size: var(--caption); color: var(--t4); }
 .noart { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--S); text-align: center; color: var(--t2); overflow-wrap: anywhere; overflow: hidden; }
-.bar { position: absolute; left: var(--M); right: var(--M); bottom: 14px; height: 3px; border-radius: 2px; background: #ffffff4d; }
-.bar i { display: block; height: 100%; border-radius: 2px; background: var(--acc); }
+/* The spec's card progress: gap M from the card's sides and bottom to the bar's outer edge (owner 12-11). */
+.bar { position: absolute; left: var(--M); right: var(--M); bottom: var(--M); height: var(--progress); border-radius: var(--progress-r); background: #ffffff4d; }
+.bar i { display: block; height: 100%; border-radius: var(--progress-r); background: var(--acc); }
 .badge { position: absolute; left: 5px; top: 5px; font: 600 6.5px/1 'Plus Jakarta Sans Variable'; letter-spacing: 0.025em; padding: 2px 5px; border-radius: 9px; background: #0009; border: 0.5px solid #ffffff26; }
 .seen { position: absolute; right: var(--S); top: var(--S); width: 22px; height: 22px; border-radius: 50%; background: #0009; display: grid; place-items: center; }
 .poster .seen { right: 5px; top: 5px; }
@@ -114,7 +115,9 @@ h2 { font-size: var(--heading); line-height: var(--heading-line); font-weight: 6
 .logo { height: var(--logo-max); display: flex; align-items: flex-end; margin-bottom: var(--M); }
 .logo img { max-width: min(100%, 320px); max-height: 100%; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 1px 3px #0004); pointer-events: none; }
 .logo span { font: 800 36px/40px 'Inter Tight Variable'; letter-spacing: -0.02em; text-shadow: 0 1px 3px #0004; max-height: 80px; }
-.facts { color: var(--t2); margin-bottom: var(--M); height: var(--body-line); display: flex; flex-wrap: wrap; overflow: hidden; text-shadow: 0 1px 3px #0004; }
+.facts { color: var(--t2); margin-bottom: var(--M); height: var(--body-line); display: flex; flex-wrap: wrap; overflow: hidden; }
+/* Text drawn straight on artwork (the spec's text on artwork shadow): the hero's and the title page's lines. */
+.hero .facts, .hero .syn, .hero .q { text-shadow: var(--art-shadow); }
 .facts > div { display: flex; max-width: 100%; }
 .facts .sc { flex: none; white-space: nowrap; }
 .hero .btn { margin-bottom: var(--M); }

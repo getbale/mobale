@@ -59,7 +59,16 @@ def values():
         "mid-gap": (pl["middle"]["gap"], "phone.player.middle.gap"),
         "track": (pl["seek"]["track"], "phone.player.seek.track"),
         "knob": (pl["seek"]["knob"], "phone.player.seek.knob"),
+        "progress": (t["card_progress_height"], "card_progress_height: a card's progress bar"),
+        "progress-r": (t["u"], "u: the progress bar's corners (as the spec's renders)"),
+        "art-shadow": (shadow(t), "artwork_text_shadow: text and icons drawn straight on artwork or video"),
     }
+
+
+def shadow(t):
+    s, c = t["artwork_text_shadow"], t["colors"]["artwork_text_shadow"]
+    r, g, b = (int(c["color"][i:i + 2], 16) for i in (1, 3, 5))
+    return f"0 {num(s['offset_y'])}px {num(s['blur'])}px rgba({r},{g},{b},{num(c['alpha'])})"
 
 
 def accent():
@@ -96,11 +105,11 @@ def render():
     v = values()
     head = "Written by tools/css_tokens.py from the spec (docs/ui/ui-tokens.yaml + spec/phone.yaml). Don't edit; run it again."
     css = [f"/* {head} */", ":root {"]
-    css += [f"  --{k}: {num(x)}px; /* {why} */" for k, (x, why) in v.items()]
+    css += [f"  --{k}: {x if isinstance(x, str) else num(x) + 'px'}; /* {why} */" for k, (x, why) in v.items()]
     css.append("}")
     camel = lambda k: k.split("-")[0] + "".join(w.title() for w in k.split("-")[1:])  # noqa: E731
     ts = [f"// {head}", "export const T = {"]
-    ts += [f"  /** {why} */\n  {camel(k)}: {num(x)}," for k, (x, why) in v.items()]
+    ts += [f"  /** {why} */\n  {camel(k)}: {json.dumps(x) if isinstance(x, str) else num(x)}," for k, (x, why) in v.items()]
     ts.append("} as const;")
     ts.append("/** The spec's accent rules (ui-tokens.md \"Accent\"); src/lib/accent.ts derives the colours from them. */")
     ts.append("export const ACCENT = " + json.dumps(accent(), indent=2) + " as const;")

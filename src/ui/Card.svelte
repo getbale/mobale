@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { badge, code, progress } from '../lib/text.ts';
+  import { badge, code, DOT, progress } from '../lib/text.ts';
   import type { Item } from '../lib/types.ts';
   import { cardMenu, hold, marks, openTitle } from '../lib/ui.svelte.ts';
   import Icon from './Icon.svelte';
@@ -9,7 +9,7 @@
   const episode = $derived(item.type === 'episode');
   const p = $derived(wide ? progress(item) : null);
   const label = $derived(item.series_title && (episode || item.type === 'season') ? item.series_title : item.title);
-  const sub = $derived([episode ? code(item.season_number, item.episode_number) : '', p?.left].filter(Boolean).join(' · '));
+  const sub = $derived([episode ? code(item.season_number, item.episode_number) : '', p?.left].filter(Boolean).join(DOT));
   const pic = $derived(
     wide
       ? { src: item.backdrop_url ?? item.series_backdrop_url ?? item.poster_url, hash: item.backdrop_url ? item.backdrop_thumbhash : item.series_backdrop_url ? item.series_backdrop_thumbhash : item.poster_thumbhash }

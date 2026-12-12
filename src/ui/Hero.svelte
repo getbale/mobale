@@ -3,6 +3,7 @@
   // Home's hero: the server's featured row. Moves on every 8 s (Silo's web app), can be swiped, opens on tap.
   // A copy of the last title sits before the first, and of the first after the last, so it loops.
   import { screen } from '../lib/screen.svelte.ts';
+  import { DOT } from '../lib/text.ts';
   import type { Item } from '../lib/types.ts';
   import { openTitle, ui } from '../lib/ui.svelte.ts';
   import Facts from './Facts.svelte';
@@ -68,7 +69,7 @@
       <Logo {item} />
       <Facts {item} />
       <div class="syn two">{item.overview ?? ''}</div>
-      <div class="q one">{item.genres?.slice(0, 3).join(' · ') || ' '}</div>
+      <div class="q one">{item.genres?.slice(0, 3).join(DOT) || ' '}</div>
     </div>
   {/each}
 </div>

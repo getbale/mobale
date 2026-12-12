@@ -66,6 +66,12 @@ export const T = {
   track: 4,
   /** phone.player.seek.knob */
   knob: 13,
+  /** card_progress_height: a card's progress bar */
+  progress: 3,
+  /** u: the progress bar's corners (as the spec's renders) */
+  progressR: 2.2,
+  /** artwork_text_shadow: text and icons drawn straight on artwork or video */
+  artShadow: "0 1px 3px rgba(0,0,0,0.45)",
 } as const;
 /** The spec's accent rules (ui-tokens.md "Accent"); src/lib/accent.ts derives the colours from them. */
 export const ACCENT = {

@@ -33,4 +33,7 @@
   --mid-gap: 52px; /* phone.player.middle.gap */
   --track: 4px; /* phone.player.seek.track */
   --knob: 13px; /* phone.player.seek.knob */
+  --progress: 3px; /* card_progress_height: a card's progress bar */
+  --progress-r: 2.2px; /* u: the progress bar's corners (as the spec's renders) */
+  --art-shadow: 0 1px 3px rgba(0,0,0,0.45); /* artwork_text_shadow: text and icons drawn straight on artwork or video */
 }

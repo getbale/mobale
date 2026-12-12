@@ -57,6 +57,14 @@ export const language = (c: string) => {
   try { return new Intl.DisplayNames(undefined, { type: 'language' }).of(c) ?? c; } catch { return c; }
 };
 const quality = (r?: string) => (r === '2160p' || r === '4320p' ? '4K' : r === '1080p' || r === '720p' ? 'HD' : '');
+/**
+ * The separator between parts of one line (the spec's rule 8, owner 12-11): two space widths of the line's own font on
+ * each side, from a word's end or a box's outline. A space and a no-break space each side (one wrap point); `BOX_DOT`
+ * keeps all four (no-break), for lines that don't wrap, where plain spaces would collapse into one.
+ */
+export const DOT = ' \u00a0·\u00a0 ';
+export const BOX_DOT = '\u00a0\u00a0·\u00a0\u00a0';
+
 export const badge = (r?: string) => (r === '2160p' ? '4K' : (r ?? '').toUpperCase());
 
 function audio(v?: Version) {
@@ -67,12 +75,12 @@ function audio(v?: Version) {
 export function details(d: Detail) {
   const v = d.versions?.[0];
   const credit = d.crew?.find((c) => c.job === 'Director')?.name ?? d.cast?.[0]?.name ?? '';
-  return [credit, audio(v), quality(v?.resolution)].filter(Boolean).join(' · ');
+  return [credit, audio(v), quality(v?.resolution)].filter(Boolean).join(DOT);
 }
 export function fileLine(v: Version) {
   const t = v.audio_tracks?.[v.effective_audio_track_index ?? 0];
   const size = v.file_size ? (v.file_size >= 1e9 ? `${(v.file_size / 1e9).toFixed(1)} GB` : `${Math.round(v.file_size / 1e6)} MB`) : '';
-  return [badge(v.resolution), v.hdr ? 'HDR' : '', v.codec_video?.toUpperCase(), [t?.codec?.toUpperCase(), t?.layout].filter(Boolean).join(' '), v.container?.toUpperCase(), size].filter(Boolean).join(' · ');
+  return [badge(v.resolution), v.hdr ? 'HDR' : '', v.codec_video?.toUpperCase(), [t?.codec?.toUpperCase(), t?.layout].filter(Boolean).join(' '), v.container?.toUpperCase(), size].filter(Boolean).join(DOT);
 }
 
 export const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => [...w][0]).slice(0, 2).join('').toUpperCase();

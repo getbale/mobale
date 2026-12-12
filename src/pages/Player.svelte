@@ -7,7 +7,7 @@
   import { Pieces, warm } from '../lib/pieces.ts';
   import { cues, pick, shown, type Cue } from '../lib/subtitles.ts';
   import { follow, type Way } from '../lib/held.ts';
-  import { clock, code, language } from '../lib/text.ts';
+  import { clock, code, DOT, language } from '../lib/text.ts';
   import type { Episode, Marker, Season, Subtitle, Track, Trickplay, Watch, WatchVersion } from '../lib/types.ts';
   import { turnTo, ui, upright, type Play } from '../lib/ui.svelte.ts';
   import Icon from '../ui/Icon.svelte';
@@ -57,7 +57,7 @@
   let fill = $state(false);
   let sleepAt = $state(0);
 
-  const eyebrow = $derived(what?.type === 'episode' ? [what.series_title, code(what.season_number, what.episode_number)].filter(Boolean).join(' · ') : '');
+  const eyebrow = $derived(what?.type === 'episode' ? [what.series_title, code(what.season_number, what.episode_number)].filter(Boolean).join(DOT) : '');
   const bg = $derived(art(first.backdrop));
 
   async function open(content: string, fromStart: boolean, at?: number) {
@@ -411,7 +411,7 @@
   function tracks() {
     panel = { title: 'Audio & subtitles', groups: [
       { title: 'Audio', rows: (version?.audio_tracks ?? []).map((a, k) => ({
-        label: [audioName(a), a.codec?.toUpperCase()].filter(Boolean).join(' · '), on: k === audioNow(),
+        label: [audioName(a), a.codec?.toUpperCase()].filter(Boolean).join(DOT), on: k === audioNow(),
         run: async () => {
           const file = viewing!.plan.effective_media_file_id;
           await change('track_change', wanted ?? t, { ...viewing!.plan.selected_tracks, audio: { id: `file:${file}:audio:${k}`, index: k } });
@@ -674,7 +674,7 @@
   {#if nextLeft !== null && next}
     <div class="next">
       {#if next.still_url}<img src={art(next.still_url)} alt="" />{/if}
-      <div><div class="eb one">Next · {code(next.season_number, next.episode_number)}</div><h2 class="one">{next.title}</h2></div>
+      <div><div class="eb one">Next{DOT}{code(next.season_number, next.episode_number)}</div><h2 class="one">{next.title}</h2></div>
       <div class="pair"><button class="btn primary" onclick={playNext}>Play · {Math.ceil(nextLeft)}</button><button class="btn" onclick={() => { nextNo = true; nextLeft = null; }}>Not now</button></div>
     </div>
   {/if}
@@ -690,7 +690,7 @@
           <p>{problem}</p>
           <div class="pair"><button class="btn primary" onclick={() => { recovered = 0; void open(id, false, t || undefined); }}>Try again</button><button class="btn" data-leave onclick={leave}>Close</button></div>
         {:else}
-          <p>{#if what?.type === 'episode'}{code(what.season_number, what.episode_number)} · {what.title}<br />{/if}{starting}</p>
+          <p>{#if what?.type === 'episode'}{code(what.season_number, what.episode_number)}{DOT}{what.title}<br />{/if}{starting}</p>
           <div class="ln"><i></i></div>
         {/if}
       </div>
@@ -748,6 +748,8 @@
   .pp { width: var(--play); height: var(--play); border-radius: 50%; background: #fff; color: #111; display: grid; place-items: center; }
   .pp:active { background: #c9ccd2; }
   .bot { left: var(--x); right: var(--x); bottom: var(--b); }
+  /* Text straight on the video (the spec's text on artwork shadow). */
+  .topbar h2, .topbar .eb, .times, .start .in p { text-shadow: var(--art-shadow); }
   .times { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; color: var(--t2); }
   .times span + span { color: var(--t4); }
   .seek { position: relative; height: var(--touch); margin: calc(-1 * var(--S)) 0 0; touch-action: none; cursor: pointer; }
