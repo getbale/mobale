@@ -7,7 +7,7 @@ export const DEMO = __DEMO__;
 
 interface Session {
   base: string; access: string; refresh: string; expires: number; user: string;
-  profile?: { id: string; name: string; token?: string };
+  profile?: { id: string; name: string; token?: string; picture?: string };
 }
 const KEY = 'mobale.session';
 
@@ -150,6 +150,14 @@ async function signed<T>(run: (s: Session, headers: Record<string, string>) => P
   }
 }
 /** Artwork links are signed; the server's own start with "/". */
+/** Brings the chosen profile's name and picture up to date, once per start (they may change on another device). */
+export async function freshen() {
+  const s = store.session, me = s?.profile;
+  if (!me) return;
+  const p = (await api<{ items: { id: string; name: string; avatar_url?: string }[] }>('/profiles').catch(() => null))?.items.find((x) => x.id === me.id);
+  const picture = p?.avatar_url || undefined;
+  if (p && store.session === s && (p.name !== me.name || picture !== me.picture)) save({ ...s, profile: { ...me, name: p.name, picture } });
+}
 export const art = (url?: string) => (url?.startsWith('/') ? (store.session?.base ?? '') + url : url);
 /** A stream's link, which carries its own pass; the server's own start with "/", sometimes without the API's path. */
 export const media = (url: string) => (!url.startsWith('/') ? url : (store.session?.base ?? '') + (url.startsWith('/api/') ? '' : '/api/v2') + url);

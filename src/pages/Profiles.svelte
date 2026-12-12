@@ -23,7 +23,7 @@
   load();
   function pick(p: Profile, token?: string) {
     sessionStorage.setItem('mobale.picked', '1');
-    chooseProfile({ id: p.id, name: p.name, token });
+    chooseProfile({ id: p.id, name: p.name, token, picture: p.avatar_url || undefined });
   }
   function tap(p: Profile) {
     if (!p.has_pin) return pick(p);
@@ -67,7 +67,7 @@
     <div class="people">
       {#each people as p (p.id)}
         <button onclick={() => tap(p)} style:width="{Math.min(123, screen.at.w / 2 - 40)}px">
-          <span class="face">{#if p.avatar}<img src={art(p.avatar)} alt="" />{:else}{p.name.slice(0, 1).toUpperCase()}{/if}</span>
+          <span class="face">{p.name.slice(0, 1).toUpperCase()}{#if p.avatar_url}<img src={art(p.avatar_url)} alt="" onerror={(e) => e.currentTarget.remove()} />{/if}</span>
           <span class="ti one">{#if p.has_pin}<Icon name="lock" size={11} /> {/if}{p.name}</span>
         </button>
       {/each}
@@ -84,8 +84,8 @@
   .bad { color: var(--bad); }
   .people { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--L); margin-bottom: auto; }
   .people button { text-align: center; }
-  .face { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: color-mix(in srgb, var(--acc) 55%, #111); font-size: 44px; font-weight: 700; }
-  .face img { width: 100%; height: 100%; object-fit: cover; }
+  .face { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: color-mix(in srgb, var(--acc) 55%, #111); font-size: 44px; font-weight: 700; }
+  .face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .dots { display: flex; gap: var(--M); margin-bottom: var(--L); }
   .dots i { width: 13px; height: 13px; border-radius: 50%; background: #ffffff33; }
   .dots .on { background: #fff; }

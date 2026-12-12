@@ -60,6 +60,7 @@ h2 { font-size: var(--heading); line-height: var(--heading-line); font-weight: 6
 .round::after { content: ''; position: absolute; inset: calc(-1 * var(--slop)); }
 .round:active { background: #5a5d66; }
 .round.me { background: color-mix(in srgb, var(--acc) 55%, #111); font-weight: 700; text-align: center; overflow: visible; }
+.round.me img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 
 /* cards */
 .sec { margin-bottom: var(--L); }

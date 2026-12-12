@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { store } from './lib/api.svelte.ts';
+  import { freshen, store } from './lib/api.svelte.ts';
   import { screen } from './lib/screen.svelte.ts';
   import { swipes } from './lib/swipe.ts';
   import { marks, ui } from './lib/ui.svelte.ts';
@@ -19,6 +19,7 @@
   import Tabs from './ui/Tabs.svelte';
 
   ui.start();
+  void freshen();
   if (matchMedia('(pointer: coarse)').matches) swipes();
   const lying = $derived(screen.sideways && !ui.player);
   const kept = $derived(screen.sideways || !!ui.player);

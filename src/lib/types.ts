@@ -39,7 +39,8 @@ export interface Section {
   total_count?: number; has_more?: boolean;
 }
 export interface Library { id: string; name: string; type: string }
-export interface Profile { id: string; name: string; avatar?: string; has_pin: boolean }
+/** `avatar` is Silo's reference to the picture (`preset:dicebear:…`); `avatar_url` is where to load it from. */
+export interface Profile { id: string; name: string; avatar?: string; avatar_url?: string; has_pin: boolean }
 
 // ---- playback
 export interface Marker { kind: 'intro' | 'credits' | 'recap' | 'preview'; start_seconds: number; end_seconds: number }
