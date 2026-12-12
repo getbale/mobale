@@ -194,15 +194,15 @@
 <style>
   .lib { position: absolute; z-index: 4; inset: 0 0 auto; padding-top: var(--content-top); }
   .name { justify-content: space-between; }
-  .name button { position: relative; display: flex; align-items: center; gap: 8px; min-height: 30px; }
+  .name button { position: relative; display: flex; align-items: center; gap: var(--S); min-height: var(--pill); }
   .name .filter { flex: none; gap: 4px; }
-  .name button::after { content: ''; position: absolute; inset: -7px; }
+  .name button::after { content: ''; position: absolute; inset: calc(-1 * var(--slop)); }
   .name :global(svg) { color: #fff; }
   .strip { display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
   .strip::-webkit-scrollbar { display: none; }
   .week { flex: none; width: 100%; padding: 0 var(--G); display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--S); scroll-snap-align: start; scroll-snap-stop: always; }
-  .week button { position: relative; height: 46px; border-radius: 15px; background: var(--rest); color: var(--t3); text-align: center; font-weight: 600; transition: background 0.12s; }
-  .week small { display: block; font: 400 11px/14px 'Inter Variable'; opacity: 0.75; }
+  .week button { position: relative; height: 46px; border-radius: var(--pill-r); background: var(--rest); color: var(--t3); text-align: center; font-weight: 600; transition: background 0.12s; }
+  .week small { display: block; font: 400 var(--caption)/14px 'Inter Variable'; opacity: 0.75; }
   .week button:active { background: var(--pressed); }
   .week .on { background: #fff3; color: #fff; }
   .week .out { color: var(--acc); }
@@ -213,5 +213,5 @@
   .row { display: flex; gap: var(--M); padding: 0 var(--G); }
   .row + .row { margin-top: var(--M); }
   .none { padding: 0 var(--G); margin-top: calc(-1 * var(--S)); }
-  .empty { display: grid; gap: 8px; }
+  .empty { display: grid; gap: var(--S); }
 </style>

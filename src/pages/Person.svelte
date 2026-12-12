@@ -88,9 +88,9 @@
 
 <style>
   .who { display: flex; align-items: center; gap: var(--M); margin: 0 var(--G) var(--L); }
-  .who > div { flex: 1; display: grid; gap: 8px; }
+  .who > div { flex: 1; display: grid; gap: var(--S); }
   .who h1 { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-  .face { flex: none; aspect-ratio: 1; border-radius: 50%; font-size: 26px; font-weight: 600; }
+  .face { flex: none; aspect-ratio: 1; border-radius: 50%; font-size: var(--title); font-weight: 600; }
   .bio { display: block; margin: calc(var(--M) - var(--L)) var(--G) var(--L); color: var(--t2); }
   .none { padding: 0 var(--G); }
 </style>

@@ -60,7 +60,7 @@
 
 <style>
   .months { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--G) var(--M); }
-  .names { display: flex; gap: var(--S); align-items: center; min-height: 30px; }
+  .names { display: flex; gap: var(--S); align-items: center; min-height: var(--pill); }
   .names .pill { color: #fff; font-weight: 600; }
   /* Every level is as tall as six weeks, so nothing moves under the finger. */
   .area { height: 302px; }
@@ -68,8 +68,8 @@
   .area .big button { height: auto; }
   .grid .from { background: #ffffff12; }
   .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px var(--S); padding: 0 var(--G); text-align: center; }
-  small { font: 400 11px/24px 'Inter Variable'; color: var(--t4); }
-  .grid button { height: 44px; border-radius: 15px; text-align: center; font-weight: 600; }
+  small { font: 400 var(--caption)/24px 'Inter Variable'; color: var(--t4); }
+  .grid button { height: var(--touch); border-radius: var(--pill-r); text-align: center; font-weight: 600; }
   .grid button:active { background: var(--pressed); }
   .grid .out { color: var(--acc); }
   .grid .other { opacity: 0.35; }

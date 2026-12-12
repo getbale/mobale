@@ -96,6 +96,6 @@
   .lib { position: absolute; z-index: 4; inset: 0 0 auto; padding-top: var(--content-top); }
   .count { display: flex; justify-content: space-between; align-items: center; height: 22px; margin: 0 var(--G) var(--M); color: var(--t3); }
   .count button { position: relative; display: flex; align-items: center; gap: 4px; color: #fff; }
-  .count button::after { content: ''; position: absolute; inset: -14px; }
-  .none { display: grid; gap: 8px; }
+  .count button::after { content: ''; position: absolute; inset: calc(-1 * var(--touch-gap)); }
+  .none { display: grid; gap: var(--S); }
 </style>

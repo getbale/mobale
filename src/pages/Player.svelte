@@ -720,9 +720,9 @@
   video { inset: 0; width: 100%; height: 100%; object-fit: contain; }
   .fill video { object-fit: cover; }
   .hid { opacity: 0 !important; pointer-events: none !important; }
-  .sub { left: 0; right: 0; bottom: calc(var(--b) + 26px); text-align: center; font: 500 17px/22px 'Inter Variable', sans-serif; text-shadow: 0 0 4px #000, 0 1px 3px #000; padding: 0 44px; transition: bottom 0.18s; pointer-events: none; white-space: pre-line; }
-  .sub.Small { font-size: 13px; line-height: 17px; }
-  .sub.Large { font-size: 26px; line-height: 30px; }
+  .sub { left: 0; right: 0; bottom: calc(var(--b) + var(--L)); text-align: center; font: 500 var(--heading)/var(--heading-line) 'Inter Variable', sans-serif; text-shadow: 0 0 4px #000, 0 1px 3px #000; padding: 0 var(--touch); transition: bottom 0.18s; pointer-events: none; white-space: pre-line; }
+  .sub.Small { font-size: var(--body); line-height: var(--body-line); }
+  .sub.Large { font-size: var(--title); line-height: var(--title-line); }
   .tall .sub { bottom: calc(50% - 100px); }
   .up:not(.tall) .sub { bottom: calc(var(--b) + 118px); }
   .tap { inset: 0; touch-action: none; }
@@ -730,77 +730,77 @@
   .c > * { position: absolute; }
   .c button, .seek { pointer-events: auto; }
   .c.hid button, .c.hid .seek { pointer-events: none; }
-  .topbar { left: var(--x); right: var(--x); top: var(--t); height: 44px; display: flex; align-items: center; gap: 14px; }
+  .topbar { left: var(--x); right: var(--x); top: var(--t); height: var(--touch); display: flex; align-items: center; gap: var(--touch-gap); }
   .topbar div { flex: 1; }
-  .eb { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--t3); }
-  .mid { inset: 0; display: flex; align-items: center; justify-content: center; gap: 52px; }
-  .mid .s { position: relative; width: 44px; height: 44px; border-radius: 50%; background: #2a2c31b3; display: grid; place-items: center; }
+  .eb { font-size: var(--caption); letter-spacing: 0.2em; text-transform: uppercase; color: var(--t3); }
+  .mid { inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--mid-gap); }
+  .mid .s { position: relative; width: var(--touch); height: var(--touch); border-radius: 50%; background: #2a2c31b3; display: grid; place-items: center; }
   .mid .s:active { background: #5a5d66; }
   .mid .s b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 8px 'Inter Variable', sans-serif; padding-top: 1px; }
-  .pp { width: 66px; height: 66px; border-radius: 50%; background: #fff; color: #111; display: grid; place-items: center; }
+  .pp { width: var(--play); height: var(--play); border-radius: 50%; background: #fff; color: #111; display: grid; place-items: center; }
   .pp:active { background: #c9ccd2; }
   .bot { left: var(--x); right: var(--x); bottom: var(--b); }
   .times { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; color: var(--t2); }
   .times span + span { color: var(--t4); }
-  .seek { position: relative; height: 44px; margin: -8px 0 0; touch-action: none; cursor: pointer; }
-  .tr { position: absolute; left: 0; right: 0; top: 20px; height: 4px; border-radius: 2px; background: #fff3; overflow: hidden; }
+  .seek { position: relative; height: var(--touch); margin: calc(-1 * var(--S)) 0 0; touch-action: none; cursor: pointer; }
+  .tr { position: absolute; left: 0; right: 0; top: calc((var(--touch) - var(--track)) / 2); height: var(--track); border-radius: 2px; background: #fff3; overflow: hidden; }
   .tr i { position: absolute; inset: 0 auto 0 0; background: #ffffff4d; }
   .tr .pl { background: var(--acc); }
-  .kn { position: absolute; top: 15.5px; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%; background: #fff; }
-  .bub { position: absolute; bottom: 40px; width: 154px; margin-left: -77px; text-align: center; font: 600 13px/17px 'Inter Variable', sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; }
-  .bub i { display: block; border-radius: 13px; margin-bottom: 8px; box-shadow: 0 0 0 1px #fff3, 0 8px 26px #000a; }
-  .chips { display: flex; gap: 8px; margin-top: -1px; padding-bottom: 7px; }
-  .chip { position: relative; height: 30px; border-radius: 15px; padding: 0 15px; background: #ffffff26; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-  .chip::after { content: ''; position: absolute; inset: -7px 0; }
+  .kn { position: absolute; top: calc((var(--touch) - var(--knob)) / 2); width: var(--knob); height: var(--knob); margin-left: calc(var(--knob) / -2); border-radius: 50%; background: #fff; }
+  .bub { position: absolute; bottom: 40px; width: 154px; margin-left: -77px; text-align: center; font: 600 var(--body)/var(--body-line) 'Inter Variable', sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .bub i { display: block; border-radius: var(--r-card); margin-bottom: var(--S); box-shadow: 0 0 0 1px #fff3, 0 8px 26px #000a; }
+  .chips { display: flex; gap: var(--S); margin-top: -1px; padding-bottom: var(--slop); }
+  .chip { position: relative; height: var(--pill); border-radius: var(--pill-r); padding: 0 var(--pill-r); background: #ffffff26; display: flex; align-items: center; gap: var(--S); white-space: nowrap; }
+  .chip::after { content: ''; position: absolute; inset: calc(-1 * var(--slop)) 0; }
   .chip:active { background: #ffffff40; }
   .chip span { color: var(--t3); }
-  .chip.dots { flex: none; padding: 0; width: 30px; justify-content: center; margin-left: auto; }
+  .chip.dots { flex: none; padding: 0; width: var(--pill); justify-content: center; margin-left: auto; }
   .topbar, .mid, .chips { transition: opacity 0.18s; }
   .scrub .topbar, .scrub .mid, .scrub .chips { opacity: 0.12; }
-  .flash { top: 0; bottom: 0; width: 38%; display: grid; place-items: center; font: 600 17px 'Inter Variable', sans-serif; background: #ffffff1f; pointer-events: none; transition: opacity 0.18s; }
+  .flash { top: 0; bottom: 0; width: 38%; display: grid; place-items: center; font: 600 var(--heading) 'Inter Variable', sans-serif; background: #ffffff1f; pointer-events: none; transition: opacity 0.18s; }
   .flash.f { right: 0; border-radius: 50% 0 0 50% / 60% 0 0 60%; }
   .flash.k { left: 0; border-radius: 0 50% 50% 0 / 0 60% 60% 0; }
-  .nudge { left: 78%; top: 50%; translate: -50% -50%; rotate: var(--a); display: flex; flex-direction: column; align-items: center; gap: 13px; padding: 17px; border-radius: 17px; background: #000000a6; font: 600 17px/22px 'Inter Variable', sans-serif; white-space: nowrap; pointer-events: none; }
+  .nudge { left: 78%; top: 50%; translate: -50% -50%; rotate: var(--a); display: flex; flex-direction: column; align-items: center; gap: 13px; padding: var(--M); border-radius: var(--r-panel); background: #000000a6; font: 600 var(--heading)/var(--heading-line) 'Inter Variable', sans-serif; white-space: nowrap; pointer-events: none; }
   .nudge.flip { left: 22%; }
   .tall .nudge { left: 50%; top: calc(75% - 13px); background: none; }
-  .hint { left: 50%; top: calc(var(--t) + 8px); translate: -50% 0; background: #000000a6; border-radius: 15px; height: 30px; padding: 0 15px; display: flex; align-items: center; font-weight: 600; pointer-events: none; white-space: nowrap; transition: opacity 0.18s; }
-  .skip { right: var(--x); bottom: calc(var(--b) + 26px); height: 44px; border-radius: 22px; padding: 0 26px; background: #1c1e23e6; font-weight: 600; overflow: hidden; transition: bottom 0.18s; }
+  .hint { left: 50%; top: calc(var(--t) + var(--S)); translate: -50% 0; background: #000000a6; border-radius: var(--pill-r); height: var(--pill); padding: 0 var(--pill-r); display: flex; align-items: center; font-weight: 600; pointer-events: none; white-space: nowrap; transition: opacity 0.18s; }
+  .skip { right: var(--x); bottom: calc(var(--b) + var(--L)); height: var(--touch); border-radius: var(--button-r); padding: 0 var(--L); background: #1c1e23e6; font-weight: 600; overflow: hidden; transition: bottom 0.18s; }
   .skip i { position: absolute; inset: 0; background: #fff3; transform-origin: left; animation: run 8s linear forwards; }
   .skip span { position: relative; }
   @keyframes run { from { transform: scaleX(0); } }
   .up .skip, .up .next { bottom: calc(var(--b) + 104px); }
-  .next { right: var(--x); bottom: calc(var(--b) + 26px); width: 272px; background: var(--panel); border-radius: 17px; padding: 17px; box-shadow: 0 13px 44px #000a; }
-  .next img { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 13px; display: block; margin-bottom: 8px; }
-  .pair { display: flex; gap: 8px; margin-top: 13px; }
+  .next { right: var(--x); bottom: calc(var(--b) + var(--L)); width: 272px; background: var(--panel); border-radius: var(--r-panel); padding: var(--M); box-shadow: 0 13px 44px #000a; }
+  .next img { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: var(--r-card); display: block; margin-bottom: var(--S); }
+  .pair { display: flex; gap: var(--S); margin-top: 13px; }
   .pair .btn { flex: 1; padding: 0; max-width: 200px; background: #ffffff1a; }
   .pair .btn.primary { background: #fff; }
   .player:not(.tall) .next { width: 306px; display: grid; grid-template-columns: 102px 1fr; column-gap: 13px; align-items: center; }
   .player:not(.tall) .next img { margin: 0; }
   .player:not(.tall) .next .pair { grid-column: 1/3; }
-  .busy { left: var(--x); right: var(--x); bottom: calc(var(--b) + 61px); height: 4px; border-radius: 2px; background: #fff3; overflow: hidden; pointer-events: none; animation: in 0.2s 0.3s backwards; }
+  .busy { left: var(--x); right: var(--x); bottom: calc(var(--b) + 61px); height: var(--track); border-radius: 2px; background: #fff3; overflow: hidden; pointer-events: none; animation: in 0.2s 0.3s backwards; }
   .busy i, .ln i { position: absolute; inset: 0 70% 0 0; background: #fff; border-radius: 2px; animation: sw 1.4s linear infinite; }
   @keyframes sw { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
   .start { inset: 0; z-index: 2; background: #000; overflow: hidden; }
   .start .back { position: absolute; inset: -30px; width: calc(100% + 60px); height: calc(100% + 60px); object-fit: cover; filter: blur(18px) brightness(0.42); }
-  .start .round { position: absolute; left: var(--x); top: calc(var(--t) + 7px); }
-  .start .in { position: absolute; left: var(--x); right: var(--x); bottom: calc(var(--b) + 26px); }
-  .start .mark { display: block; max-width: min(100%, 320px); max-height: 88px; object-fit: contain; object-position: left bottom; margin-bottom: 17px; }
-  .start .name { font: 800 36px/40px 'Inter Tight Variable'; letter-spacing: -0.02em; margin-bottom: 17px; }
-  .start p { color: var(--t2); margin-bottom: 17px; }
-  .ln { position: relative; height: 4px; border-radius: 2px; background: #fff3; overflow: hidden; }
+  .start .round { position: absolute; left: var(--x); top: calc(var(--t) + var(--slop)); }
+  .start .in { position: absolute; left: var(--x); right: var(--x); bottom: calc(var(--b) + var(--L)); }
+  .start .mark { display: block; max-width: min(100%, 320px); max-height: var(--logo-max); object-fit: contain; object-position: left bottom; margin-bottom: var(--M); }
+  .start .name { font: 800 36px/40px 'Inter Tight Variable'; letter-spacing: -0.02em; margin-bottom: var(--M); }
+  .start p { color: var(--t2); margin-bottom: var(--M); }
+  .ln { position: relative; height: var(--track); border-radius: 2px; background: #fff3; overflow: hidden; }
   .over { inset: 0; z-index: 3; background: #0006; display: flex; animation: in 0.12s; }
   .side { display: flex; flex-direction: column; background: var(--panel); overflow: hidden; }
   .list { flex: 1; min-height: 0; overflow: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; }
-  .foot { padding: 8px 17px var(--b); }
+  .foot { padding: var(--S) var(--M) var(--b); }
   .foot .btn { width: 100%; }
   .tall .over { align-items: flex-end; }
-  .tall .side { width: 100%; max-height: 75%; border-radius: 17px 17px 0 0; }
+  .tall .side { width: 100%; max-height: 75%; border-radius: var(--r-panel) var(--r-panel) 0 0; }
   .player:not(.tall) .over { justify-content: flex-end; }
-  .player:not(.tall) .side { width: min(340px, 60%); height: 100%; border-radius: 17px 0 0 17px; padding-right: env(safe-area-inset-right); }
-  .side h2 { flex: none; padding: 17px 17px 8px; }
-  .side h3 { font: 400 11px/17px 'Inter Variable', sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: var(--t4); padding: 17px 17px 0; }
-  .list button { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 17px; padding: 0 17px; }
+  .player:not(.tall) .side { width: min(340px, 60%); height: 100%; border-radius: var(--r-panel) 0 0 var(--r-panel); padding-right: env(safe-area-inset-right); }
+  .side h2 { flex: none; padding: var(--M) var(--M) var(--S); }
+  .side h3 { font: 400 var(--caption)/var(--body-line) 'Inter Variable', sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: var(--t4); padding: var(--M) var(--M) 0; }
+  .list button { width: 100%; min-height: var(--touch); display: flex; align-items: center; gap: var(--M); padding: 0 var(--M); }
   .list button:active { background: #ffffff0f; }
   .side b { margin-left: auto; flex: none; font-weight: 400; color: var(--t4); }
-  .side em { flex: none; width: 17px; }
+  .side em { flex: none; width: var(--icon); }
 </style>

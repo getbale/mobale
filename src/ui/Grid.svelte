@@ -82,7 +82,7 @@
       {#each { length: rows } as _, r (r)}<i class="mark" style:top="{from + (r + 1) * pitch - GAP.M - 1}px"></i>{/each}
       {#each shown as k (k)}
         <div class="cell" style:width="{w}px" style:transform="translate({SIDE + (k % col) * (w + GAP.M)}px,{from + Math.floor(k / col) * pitch}px)">
-          {#if items[k]}<Card item={items[k]} />{:else}<div class="sk" style="aspect-ratio:2/3;border-radius:6px"></div><div class="sk" style="width:70%;height:13px;margin-top:10px"></div>{/if}
+          {#if items[k]}<Card item={items[k]} />{:else}<div class="sk" style="aspect-ratio:2/3;border-radius:var(--r-poster)"></div><div class="sk" style="width:70%;height:13px;margin-top:10px"></div>{/if}
         </div>
       {/each}
     </div>

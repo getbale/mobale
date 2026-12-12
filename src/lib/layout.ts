@@ -1,7 +1,10 @@
 // The spec's formulas with phone inputs (spec/phone.yaml; checked against tools/phone_tokens.py by tests/layout.test.ts).
-export const GAP = { S: 8, M: 17, L: 26 };
-export const SIDE = 16;
-export const BAR = 44;
+import { T } from './tokens.ts';
+
+export const GAP = { S: T.S, M: T.M, L: T.L };
+export const SIDE = T.G;
+export const BAR = T.touch;
+/** The spec's tab bar is 50 (phone.tabs.height); the app has drawn 54 since 2026-12-10 (owner to decide). */
 export const TABS = 54;
 /** Wider than this, pages use Bale's TV layout (app.css has the same number). Silo's app widens at 600 too. */
 export const WIDE = 600;
@@ -14,10 +17,10 @@ export function fit(content: number, min: number, least = 1) {
 }
 
 export function layout(w: number, h: number, top: number, bottom: number) {
-  const grid = fit(w - 2 * SIDE, 96);
+  const grid = fit(w - 2 * SIDE, T.cardPoster);
   const poster = grid.width;
-  const wide = fit(w - 2 * SIDE, 211, 2).width;
-  const line = h - bottom - 30 - GAP.M - Math.floor(Math.floor((wide * 9) / 16) / 2);
+  const wide = fit(w - 2 * SIDE, T.cardWide, 2).width;
+  const line = h - bottom - T.pill - GAP.M - Math.floor(Math.floor((wide * 9) / 16) / 2);
   const wider = w >= WIDE;
   // Home opens with its first row whole, resting an L above the tabs; the hero has what is above that.
   const home = (row: number) => {

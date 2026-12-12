@@ -77,21 +77,21 @@
 </div>
 
 <style>
-  .who { position: absolute; inset: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: calc(var(--top) + 7px) var(--G) calc(var(--bottom) + 26px); }
+  .who { position: absolute; inset: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: var(--S); padding: calc(var(--top) + var(--slop)) var(--G) calc(var(--bottom) + var(--L)); }
   .word { flex: none; align-self: flex-start; }
   h1 { margin-top: auto; }
-  p { color: var(--t4); margin-bottom: 44px; }
+  p { color: var(--t4); margin-bottom: var(--touch); }
   .bad { color: var(--bad); }
-  .people { display: flex; flex-wrap: wrap; justify-content: center; gap: 26px; margin-bottom: auto; }
+  .people { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--L); margin-bottom: auto; }
   .people button { text-align: center; }
   .face { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: color-mix(in srgb, var(--acc) 55%, #111); font-size: 44px; font-weight: 700; }
   .face img { width: 100%; height: 100%; object-fit: cover; }
-  .dots { display: flex; gap: 17px; margin-bottom: 26px; }
+  .dots { display: flex; gap: var(--M); margin-bottom: var(--L); }
   .dots i { width: 13px; height: 13px; border-radius: 50%; background: #ffffff33; }
   .dots .on { background: #fff; }
-  .keys { display: grid; grid-template-columns: repeat(3, 72px); gap: 17px; margin-bottom: auto; }
+  .keys { display: grid; grid-template-columns: repeat(3, 72px); gap: var(--M); margin-bottom: auto; }
   .keys .btn { padding: 0; height: 56px; border-radius: 28px; font-size: 22px; }
-  .btn { margin-top: 26px; flex: none; }
+  .btn { margin-top: var(--L); flex: none; }
   .keys .btn { margin: 0; }
   .start { margin: auto; width: 106px; height: 2px; border-radius: 1px; background: #ffffff1f; overflow: hidden; }
   .start i { display: block; width: 30%; height: 100%; background: var(--acc); animation: run 1.4s linear infinite; }

@@ -29,11 +29,11 @@
 
 <style>
   .back { position: absolute; inset: 0; z-index: 20; background: #0006; display: flex; align-items: flex-end; animation: in 0.12s; }
-  .sheet { width: 100%; max-width: 560px; margin: 0 auto; max-height: 80%; overflow: auto; overscroll-behavior: contain; background: var(--panel); border-radius: 17px 17px 0 0; padding-bottom: calc(17px + var(--bottom)); box-shadow: 0 13px 44px #0008; animation: up 0.2s cubic-bezier(0.2, 0.8, 0.3, 1); }
+  .sheet { width: 100%; max-width: 560px; margin: 0 auto; max-height: 80%; overflow: auto; overscroll-behavior: contain; background: var(--panel); border-radius: var(--r-panel) var(--r-panel) 0 0; padding-bottom: calc(var(--M) + var(--bottom)); box-shadow: 0 13px 44px #0008; animation: up 0.2s cubic-bezier(0.2, 0.8, 0.3, 1); }
   @keyframes up { from { transform: translateY(40%); } }
-  .grip { padding: 17px 17px 8px; touch-action: none; }
-  p { padding: 0 17px 17px; font-size: 15px; line-height: 22px; color: var(--t2); white-space: pre-line; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
-  .row { width: 100%; height: 44px; display: flex; align-items: center; gap: 17px; padding: 0 17px; }
+  .grip { padding: var(--M) var(--M) var(--S); touch-action: none; }
+  p { padding: 0 var(--M) var(--M); font-size: 15px; line-height: 22px; color: var(--t2); white-space: pre-line; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+  .row { width: 100%; height: var(--touch); display: flex; align-items: center; gap: var(--M); padding: 0 var(--M); }
   .row:active { background: var(--rest); }
-  .gap { width: 17px; }
+  .gap { width: var(--icon); }
 </style>

@@ -105,12 +105,12 @@
 {/if}
 
 <style>
-  .mid { position: absolute; inset: 0 0 auto; padding: calc(var(--content-top) + 8px) var(--G) 0; display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center; overflow-wrap: anywhere; }
-  form { flex: 1; height: 44px; margin: 0; border-radius: 22px; background: #ffffff1a; color: var(--t4); display: flex; align-items: center; gap: 8px; padding-inline-start: 17px; }
-  form > button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--t3); }
+  .mid { position: absolute; inset: 0 0 auto; padding: calc(var(--content-top) + var(--S)) var(--G) 0; display: grid; place-content: center; justify-items: center; gap: var(--S); text-align: center; overflow-wrap: anywhere; }
+  form { flex: 1; height: var(--touch); margin: 0; border-radius: var(--button-r); background: #ffffff1a; color: var(--t4); display: flex; align-items: center; gap: var(--S); padding-inline-start: var(--M); }
+  form > button { flex: none; width: var(--touch); height: var(--touch); display: grid; place-items: center; color: var(--t3); }
   /* Under 16 px, phones zoom the page when a field is tapped. */
   input { flex: 1; height: 100%; font: 400 16px 'Inter Variable', sans-serif; background: none; border: 0; color: #fff; caret-color: var(--acc); user-select: text; -webkit-user-select: text; }
   input:focus-visible { outline: none; }
   input::placeholder { color: var(--t4); opacity: 1; }
-  .types { position: absolute; z-index: 4; inset: calc(var(--content-top) + 8px) 0 auto; }
+  .types { position: absolute; z-index: 4; inset: calc(var(--content-top) + var(--S)) 0 auto; }
 </style>

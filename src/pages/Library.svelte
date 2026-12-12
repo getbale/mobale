@@ -102,6 +102,6 @@
 
 <style>
   .lib { position: absolute; z-index: 4; inset: 0 0 auto; padding-top: var(--content-top); }
-  .name button { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+  .name button { display: flex; align-items: center; gap: var(--S); min-height: var(--pill); }
   .name span { flex: none; }
 </style>

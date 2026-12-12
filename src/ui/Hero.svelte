@@ -84,8 +84,8 @@
   .track { display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
   .track::-webkit-scrollbar { display: none; }
   .hero { flex: none; width: 100%; scroll-snap-align: start; scroll-snap-stop: always; cursor: pointer; padding-bottom: 43px; }
-  .dots { position: relative; z-index: 2; height: 44px; margin: -44px 0 9px; display: flex; justify-content: center; }
-  .dots button { width: 24px; height: 44px; display: grid; place-items: center; }
+  .dots { position: relative; z-index: 2; height: var(--touch); margin: calc(-1 * var(--touch)) 0 9px; display: flex; justify-content: center; }
+  .dots button { width: 24px; height: var(--touch); display: grid; place-items: center; }
   .dots i { display: block; width: 6px; height: 6px; border-radius: 3px; background: #ffffff4d; overflow: hidden; transition: width 0.15s; }
   .dots .on { width: 40px; }
   .dots .on i { width: 22px; }

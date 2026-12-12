@@ -1,0 +1,35 @@
+/* Written by tools/css_tokens.py from the spec (docs/ui/ui-tokens.yaml + spec/phone.yaml). Don't edit; run it again. */
+:root {
+  --S: 8px; /* gap.S */
+  --M: 17px; /* gap.M */
+  --L: 26px; /* gap.L */
+  --G: 16px; /* safe_side: the page margin */
+  --touch: 44px; /* touch: the smallest touch target, and button_height */
+  --touch-gap: 14px; /* phone.touch_gap */
+  --slop: 7px; /* phone.control_slop: how far a small control's touch area reaches past it */
+  --pill: 30px; /* pill_height (= tab_height) */
+  --pill-r: 15px; /* pill_radius */
+  --button-r: 22px; /* button_radius */
+  --r-card: 13px; /* radius.card */
+  --r-poster: 6px; /* radius.poster */
+  --r-panel: 17px; /* radius.panel (= radius.dialog) */
+  --caption: 11px; /* text.caption.size */
+  --body: 13px; /* text.body.size */
+  --body-line: 17px; /* text.body.line (= text.caption.line) */
+  --heading: 17px; /* text.heading.size */
+  --heading-line: 22px; /* text.heading.line */
+  --title: 26px; /* text.page_title.size */
+  --title-line: 30px; /* text.page_title.line */
+  --dialog-title: 22px; /* text.dialog_title.size */
+  --dialog-title-line: 26px; /* text.dialog_title.line */
+  --icon: 17px; /* top_bar_icon_size */
+  --logo-max: 88px; /* logo_slot_max_height */
+  --focus-line: 2px; /* focus.line */
+  --focus-offset: 4px; /* focus.offset */
+  --card-poster: 96px; /* card_minimum.poster: a poster card's narrowest width */
+  --card-wide: 211px; /* card_minimum.wide: a wide card's narrowest width */
+  --play: 66px; /* phone.player.middle.play */
+  --mid-gap: 52px; /* phone.player.middle.gap */
+  --track: 4px; /* phone.player.seek.track */
+  --knob: 13px; /* phone.player.seek.knob */
+}

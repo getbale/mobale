@@ -1,6 +1,7 @@
 import '@fontsource-variable/inter';
 import '@fontsource-variable/inter-tight';
 import '@fontsource-variable/plus-jakarta-sans';
+import './tokens.css';
 import './app.css';
 import { mount } from 'svelte';
 import App from './App.svelte';

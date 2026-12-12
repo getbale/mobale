@@ -69,18 +69,18 @@
 
 <style>
   .signin { position: absolute; inset: 0; overflow: auto; display: grid; }
-  form { margin: auto 0; padding: var(--content-top) var(--G) calc(var(--bottom) + 26px); display: flex; flex-direction: column; gap: 8px; max-width: 460px; width: 100%; justify-self: center; }
+  form { margin: auto 0; padding: var(--content-top) var(--G) calc(var(--bottom) + var(--L)); display: flex; flex-direction: column; gap: var(--S); max-width: 460px; width: 100%; justify-self: center; }
   h1 { text-wrap: balance; overflow-wrap: anywhere; }
   p { color: var(--t2); margin-bottom: 18px; }
   .bad { color: var(--bad); margin: 0; }
-  .note { display: flex; gap: 8px; align-items: center; }
-  label { height: 44px; border-radius: 22px; background: var(--rest); display: flex; align-items: center; gap: 8px; padding: 0 17px; color: var(--t4); transition: background 0.12s; }
+  .note { display: flex; gap: var(--S); align-items: center; }
+  label { height: var(--touch); border-radius: var(--button-r); background: var(--rest); display: flex; align-items: center; gap: var(--S); padding: 0 var(--M); color: var(--t4); transition: background 0.12s; }
   label:focus-within { background: #fff; color: #6b6f77; }
   /* Under 16 px, phones zoom the page when a field is tapped. */
   input { flex: 1; height: 100%; font: 400 16px 'Inter Variable', sans-serif; background: none; border: 0; color: #fff; user-select: text; -webkit-user-select: text; }
   label:focus-within input { color: #111; }
   input:focus-visible { outline: none; }
   input::placeholder { color: var(--t4); }
-  .eye { width: 44px; height: 44px; margin-right: -17px; display: grid; place-items: center; }
+  .eye { width: var(--touch); height: var(--touch); margin-right: calc(-1 * var(--M)); display: grid; place-items: center; }
   .btn.primary { margin-top: 18px; }
 </style>

@@ -43,9 +43,9 @@
 
 <style>
   .veil { position: absolute; z-index: 7; inset: 0; background: linear-gradient(to right, transparent 30%, #000d 84%); animation: in 0.15s; touch-action: none; }
-  .column { position: absolute; right: 16px; top: calc(var(--content-top) + 100px); bottom: calc(var(--tabs) + 16px); width: 44px; display: flex; flex-direction: column; text-align: center; }
-  b { flex: 1; display: grid; place-items: center; font-weight: 400; font-size: 13px; line-height: 1; color: var(--t4); transition: font-size 0.1s; }
+  .column { position: absolute; right: var(--G); top: calc(var(--content-top) + 100px); bottom: calc(var(--tabs) + var(--G)); width: var(--touch); display: flex; flex-direction: column; text-align: center; }
+  b { flex: 1; display: grid; place-items: center; font-weight: 400; font-size: var(--body); line-height: 1; color: var(--t4); transition: font-size 0.1s; }
   .d2 { color: var(--t2); }
-  .d1 { font-size: 17px; color: #fff; }
-  .d0 { flex: 0 0 30px; font-size: 26px; font-weight: 700; background: #fff; color: #111; border-radius: 15px; }
+  .d1 { font-size: var(--heading); color: #fff; }
+  .d0 { flex: 0 0 var(--pill); font-size: var(--title); font-weight: 700; background: #fff; color: #111; border-radius: var(--pill-r); }
 </style>

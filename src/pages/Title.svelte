@@ -185,10 +185,10 @@
   {:else if failed}<Problem error={failed} retry={() => load()} />
   {:else}
     <div class="hero" style:min-height="{s.line}px">
-      <div class="sk" style="width:60%;height:88px;border-radius:13px;margin-bottom:19px"></div>
+      <div class="sk" style="width:60%;height:var(--logo-max);border-radius:var(--r-card);margin-bottom:19px"></div>
       <div class="sk" style="width:70%;height:13px;margin-bottom:19px"></div>
-      <div class="sk" style="height:44px;border-radius:22px;margin-bottom:17px"></div>
-      <div style="display:flex;justify-content:space-around;margin-bottom:44px">{#each { length: 4 } as _, k (k)}<div class="sk" style="width:44px;height:44px;border-radius:50%"></div>{/each}</div>
+      <div class="sk" style="height:var(--touch);border-radius:var(--button-r);margin-bottom:var(--M)"></div>
+      <div style="display:flex;justify-content:space-around;margin-bottom:44px">{#each { length: 4 } as _, k (k)}<div class="sk" style="width:var(--touch);height:var(--touch);border-radius:50%"></div>{/each}</div>
       <div class="sk" style="height:13px;margin-bottom:4px"></div><div class="sk" style="height:13px;width:80%;margin-bottom:12px"></div><div class="sk" style="height:13px;width:60%"></div>
     </div>
   {/if}
