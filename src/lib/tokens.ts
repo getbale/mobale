@@ -69,7 +69,7 @@ export const T = {
 } as const;
 /** The spec's accent rules (ui-tokens.md "Accent"); src/lib/accent.ts derives the colours from them. */
 export const ACCENT = {
-  "default": "#2bb3e8",
+  "default": "#e3b54b",
   "surfaces": [
     "#0c0d10",
     "#1c1e23",
