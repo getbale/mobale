@@ -9,8 +9,10 @@ export default defineConfig(({ mode }) => {
   const proxy = target ? { '/api': { target, changeOrigin: true } } : undefined;
   return {
     plugins: [svelte()],
-    // MOBALE_DEMO: the public copy, which signs in to the server's demo account only.
-    define: { __FIXED_SERVER__: JSON.stringify(!!target || !!env.MOBALE_DEMO), __DEMO_ONLY__: JSON.stringify(!!env.MOBALE_DEMO) },
+    // MOBALE_DEMO: the public copy. It signs in to any server the person types, straight from the phone, and offers
+    // the demo server's shared account through its own /api.
+    // MOBALE_SERVER is ignored there: it only says where the dev server sends /api.
+    define: { __FIXED_SERVER__: JSON.stringify(!!target && !env.MOBALE_DEMO), __DEMO__: JSON.stringify(!!env.MOBALE_DEMO) },
     server: { proxy },
     preview: { proxy },
   };

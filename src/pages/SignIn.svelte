@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { address, connect, DEMO_ONLY, explain, FIXED_SERVER, offline, signIn, store, type ServerInfo } from '../lib/api.svelte.ts';
+  import { address, ApiError, connect, DEMO, explain, FIXED_SERVER, offline, signIn, store, type ServerInfo } from '../lib/api.svelte.ts';
   import Icon from '../ui/Icon.svelte';
 
   let server = $state('');
@@ -17,7 +17,11 @@
     error = '';
     try { await work(); } catch (e) {
       error = e instanceof TypeError ? 'That doesn’t look like an address.' : explain(e);
-      if (offline(e) && !info) error += ' Check the address. The server also needs Silo from December 2026 or later.';
+      if (offline(e) && !info) {
+        error += ' Check the address. The server also needs Silo from December 2026 or later.';
+        // Browsers don't let an https page call a plain http address.
+        if (location.protocol === 'https:') error += ' From this page, it also needs an https address.';
+      }
     } finally { busy = false; }
   }
   const find = () => attempt(async () => {
@@ -28,6 +32,10 @@
       return connect(at.replace('https:', 'http:'));
     });
   });
+  // The demo server's shared account, through this copy's own /api.
+  const demo = () => attempt(() => connect('').then(() => signIn('', 'demo')).catch((e) => {
+    throw offline(e) ? new ApiError(503, 'The demo server isn’t answering. Try again later.') : e;
+  }));
   const enter = () => attempt(() => signIn(info!.base, { username: username.trim(), password }));
   const submit = (e: Event) => { e.preventDefault(); info ? enter() : find(); };
   if (FIXED_SERVER) find();
@@ -45,11 +53,10 @@
       {/if}
       {#if error}<p class="bad" role="alert">{error}</p>{/if}
       <button class="btn primary" disabled={busy || (!FIXED_SERVER && !server.trim())}>{FIXED_SERVER ? 'Try again' : 'Connect'}</button>
+      {#if DEMO && !FIXED_SERVER}<button class="btn" type="button" disabled={busy} onclick={demo}>Try the demo</button>{/if}
     {:else}
-      <h1>{DEMO_ONLY ? 'Mobale demo' : host ? `Sign in to ${host}` : 'Sign in'}</h1>
-      {#if DEMO_ONLY}
-        <p>Browse Silo’s public demo server. Everyone shares one account, and nothing plays yet.</p>
-      {:else if info.password}
+      <h1>{host ? `Sign in to ${host}` : 'Sign in'}</h1>
+      {#if info.password}
         <p>Enter your username and password.</p>
         <label><Icon name="user" /><input bind:value={username} placeholder="Username" autocapitalize="off" autocomplete="username" spellcheck="false" /></label>
         <label>
@@ -60,8 +67,8 @@
         <p>This server doesn’t use passwords, so Mobale can’t sign in to it yet.</p>
       {/if}
       {#if error}<p class="bad" role="alert">{error}</p>{/if}
-      {#if info.password && !DEMO_ONLY}<button class="btn primary" disabled={busy || !username.trim() || !password}>Sign in</button>{/if}
-      {#if info.demo}<button class="btn" class:primary={DEMO_ONLY} type="button" disabled={busy} onclick={() => attempt(() => signIn(info!.base, 'demo'))}>Try the demo</button>{/if}
+      {#if info.password}<button class="btn primary" disabled={busy || !username.trim() || !password}>Sign in</button>{/if}
+      {#if info.demo}<button class="btn" type="button" disabled={busy} onclick={() => attempt(() => signIn(info!.base, 'demo'))}>Try the demo</button>{/if}
       {#if !FIXED_SERVER}<button class="btn" type="button" onclick={() => { info = null; error = ''; }}>Change server</button>{/if}
     {/if}
   </form>

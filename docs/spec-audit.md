@@ -136,6 +136,9 @@ Owner 2026-12-10: phase 1 shows the Play button, though nothing plays yet.
 - **Code:** `POST /auth/device/start`, then approve at the server's `/activate`. Also covers accounts that sign in
   through a provider, whose own redirect can't return to another origin.
 - Tokens in a web page are readable by any script on it, so Mobale loads no third-party scripts.
+- The public copy (mobale.pages.dev, owner 2026-12-11) signs in to any server the person types, straight from the phone;
+  passwords never pass through Cloudflare. Its relay (`functions/api`) serves only "Try the demo". Being https, it
+  reaches only servers with an https address, and the error says so.
 
 ## Playback (2026-12-11)
 

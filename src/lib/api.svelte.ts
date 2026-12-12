@@ -1,9 +1,9 @@
 declare const __FIXED_SERVER__: boolean;
-declare const __DEMO_ONLY__: boolean;
+declare const __DEMO__: boolean;
 /** True when this copy of Mobale passes /api on to one server, so no address is asked for. */
 export const FIXED_SERVER = __FIXED_SERVER__;
-/** True in the public demo, which never asks for a password. */
-export const DEMO_ONLY = __DEMO_ONLY__;
+/** True in the public copy, whose own /api leads to Silo's public demo server (functions/api). */
+export const DEMO = __DEMO__;
 
 interface Session {
   base: string; access: string; refresh: string; expires: number; user: string;
