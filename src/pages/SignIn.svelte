@@ -1,5 +1,6 @@
 <script lang="ts">
   import { address, ApiError, connect, DEMO, explain, FIXED_SERVER, offline, signIn, store, type ServerInfo } from '../lib/api.svelte.ts';
+  import { apply, useServer } from '../lib/accent.ts';
   import Icon from '../ui/Icon.svelte';
 
   let server = $state('');
@@ -31,6 +32,7 @@
       if (!offline(e) || location.protocol !== 'http:' || /^https?:/i.test(server.trim()) || !at) throw e;
       return connect(at.replace('https:', 'http:'));
     });
+    void useServer(info.base);
   });
   // The demo server's shared account, through this copy's own /api.
   const demo = () => attempt(() => connect('').then(() => signIn('', 'demo')).catch((e) => {
@@ -69,7 +71,7 @@
       {#if error}<p class="bad" role="alert">{error}</p>{/if}
       {#if info.password}<button class="btn primary" disabled={busy || !username.trim() || !password}>Sign in</button>{/if}
       {#if info.demo}<button class="btn" type="button" disabled={busy} onclick={() => attempt(() => signIn(info!.base, 'demo'))}>Try the demo</button>{/if}
-      {#if !FIXED_SERVER}<button class="btn" type="button" onclick={() => { info = null; error = ''; }}>Change server</button>{/if}
+      {#if !FIXED_SERVER}<button class="btn" type="button" onclick={() => { info = null; error = ''; apply(null); }}>Change server</button>{/if}
     {/if}
   </form>
 </div>

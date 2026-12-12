@@ -71,7 +71,7 @@
   small { font: 400 var(--caption)/24px 'Inter Variable'; color: var(--t4); }
   .grid button { height: var(--touch); border-radius: var(--pill-r); text-align: center; font-weight: 600; }
   .grid button:active { background: var(--pressed); }
-  .grid .out { color: var(--acc); }
+  .grid .out { color: var(--acc-text); }
   .grid .other { opacity: 0.35; }
   .grid .on { background: #fff3; }
   .btn { margin: var(--M) var(--G) 0; width: calc(100% - 2 * var(--G)); }

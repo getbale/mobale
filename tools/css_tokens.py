@@ -9,6 +9,8 @@ src/lib/layout.ts, checked against the spec by tests/layout.test.ts.
     uv run tools/css_tokens.py           # writes both files
     uv run tools/css_tokens.py --check   # fails if either differs from the spec (tests/tokens.test.ts runs it)
 """
+import functools
+import json
 import sys
 from pathlib import Path
 
@@ -60,6 +62,32 @@ def values():
     }
 
 
+def accent():
+    """The spec's accent rules (ui-tokens.md "Accent"), with the surfaces resolved, for src/lib/accent.ts."""
+    t = phone_tokens.resolve()
+    a, c = t["accent"], t["colors"]
+    at = lambda path: functools.reduce(lambda tree, key: tree[key], path.split("."), c).lower()  # noqa: E731
+    rgb = lambda h: [int(h[i:i + 2], 16) for i in (1, 3, 5)]  # noqa: E731
+    mix = lambda x, y, k: "#" + "".join(f"{max(0, min(255, round(p + (q - p) * k))):02x}" for p, q in zip(rgb(x), rgb(y)))  # noqa: E731
+    white = at("text.primary")
+    return {
+        "default": a["default"].lower(),
+        "surfaces": [at(s) for s in a["surfaces"]],
+        "tinted": a["include_tinted_surfaces"],
+        "toward": a["lighten_toward"].lower(),
+        "steps": a["mix_steps"],
+        "contrast": a["contrast"],
+        "tint": a["tint_alpha"],
+        "ink": {k: v.lower() for k, v in a["ink"].items()},
+        # Accent text also sits in pills: white 10 % and 20 % over the page and the panel.
+        "pills": [mix(at(s), white, k) for s in ("page_background", "surface.panel")
+                  for k in (c["fill"]["pill"]["alpha"], c["pill"]["selected_alpha"])],
+        "backdrop": {"maxSaturation": a["backdrop"]["max_saturation"], "minValue": a["backdrop"]["min_value"],
+                     "maxValue": a["backdrop"]["max_value"], "toward": at(a["backdrop"]["mix_toward"]),
+                     "text": a["backdrop"]["text"].lower()},
+    }
+
+
 def num(v):
     return str(int(v)) if float(v).is_integer() else repr(float(v))
 
@@ -74,6 +102,8 @@ def render():
     ts = [f"// {head}", "export const T = {"]
     ts += [f"  /** {why} */\n  {camel(k)}: {num(x)}," for k, (x, why) in v.items()]
     ts.append("} as const;")
+    ts.append("/** The spec's accent rules (ui-tokens.md \"Accent\"); src/lib/accent.ts derives the colours from them. */")
+    ts.append("export const ACCENT = " + json.dumps(accent(), indent=2) + " as const;")
     return {ROOT / "src" / "tokens.css": "\n".join(css) + "\n", ROOT / "src" / "lib" / "tokens.ts": "\n".join(ts) + "\n"}
 
 

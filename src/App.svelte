@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { apply, useServer } from './lib/accent.ts';
   import { freshen, store } from './lib/api.svelte.ts';
   import { screen } from './lib/screen.svelte.ts';
   import { swipes } from './lib/swipe.ts';
@@ -19,6 +20,8 @@
   import Tabs from './ui/Tabs.svelte';
 
   ui.start();
+  // The signed-in server's accent (the sign-in page takes the one it connects to).
+  $effect(() => { const base = store.session?.base; if (base !== undefined) void useServer(base); else apply(null); });
   void freshen();
   if (matchMedia('(pointer: coarse)').matches) swipes();
   const lying = $derived(screen.sideways && !ui.player);

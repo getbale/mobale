@@ -1,7 +1,7 @@
 /* The spec's fixed sizes are in tokens.css, written from the spec by tools/css_tokens.py; use them, not typed-in numbers. */
 :root {
   color-scheme: dark;
-  --bg: #0c0d10; --bg0: #0c0d1000; --t2: #d6d6d6; --t3: #c8ccd2; --t4: #8a8e96; --acc: #2bb3e8; --glow: #317e9d; --panel: #1c1e23; --bad: #ff6b78;
+  --bg: #0c0d10; --bg0: #0c0d1000; --t2: #d6d6d6; --t3: #c8ccd2; --t4: #8a8e96; /* --acc, --acc-text, --acc-ink, --glow: src/lib/accent.ts */ --panel: #1c1e23; --bad: #ff6b78;
   --rest: #ffffff0f; --pressed: #ffffff24;
   --top: max(var(--S), env(safe-area-inset-top)); --bottom: env(safe-area-inset-bottom, 0px);
   --content-top: calc(var(--top) + var(--touch) + var(--S));

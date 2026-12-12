@@ -136,6 +136,10 @@ Owner 2026-12-10: phase 1 shows the Play button, though nothing plays yet.
 - **Code:** `POST /auth/device/start`, then approve at the server's `/activate`. Also covers accounts that sign in
   through a provider, whose own redirect can't return to another origin.
 - Tokens in a web page are readable by any script on it, so Mobale loads no third-party scripts.
+- The accent is the server's `accent_color` from its public branding (`/api/v2/theme/branding`), else the spec's
+  default, kept per server so nothing changes colour after launch. Its colours (text, mark, backdrop glow) come from
+  the spec's rules in `src/lib/accent.ts`, a port of the spec's `accent_set` that `tests/accent.test.ts` compares with
+  it. Not built yet: the spec's per-profile override (Bale's Settings → Accent colour); Mobale has no Settings page.
 - The public copy (mobale.pages.dev, owner 2026-12-11) signs in to any server the person types, straight from the phone;
   passwords never pass through Cloudflare. Its relay (`functions/api`) serves only "Try the demo". Being https, it
   reaches only servers with an https address, and the error says so.

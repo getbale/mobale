@@ -205,7 +205,7 @@
   .week small { display: block; font: 400 var(--caption)/14px 'Inter Variable'; opacity: 0.75; }
   .week button:active { background: var(--pressed); }
   .week .on { background: #fff3; color: #fff; }
-  .week .out { color: var(--acc); }
+  .week .out { color: var(--acc-text); }
   .week .out small { color: #fff; }
   .week .now::after { content: ''; position: absolute; left: calc(50% - 7px); bottom: 3px; width: 14px; height: 2px; border-radius: 1px; background: #fff; }
   .day { margin-bottom: var(--L); }

@@ -67,3 +67,40 @@ export const T = {
   /** phone.player.seek.knob */
   knob: 13,
 } as const;
+/** The spec's accent rules (ui-tokens.md "Accent"); src/lib/accent.ts derives the colours from them. */
+export const ACCENT = {
+  "default": "#2bb3e8",
+  "surfaces": [
+    "#0c0d10",
+    "#1c1e23",
+    "#1b1d22"
+  ],
+  "tinted": true,
+  "toward": "#ffffff",
+  "steps": 20,
+  "contrast": {
+    "text": 4.5,
+    "mark": 3,
+    "ink": 4.5,
+    "backdrop": 4.5
+  },
+  "tint": 0.2,
+  "ink": {
+    "light": "#ffffff",
+    "dark": "#141417",
+    "fallback": "#000000"
+  },
+  "pills": [
+    "#242528",
+    "#3d3d40",
+    "#333439",
+    "#494b4f"
+  ],
+  "backdrop": {
+    "maxSaturation": 0.7,
+    "minValue": 0.45,
+    "maxValue": 0.8,
+    "toward": "#0c0d10",
+    "text": "#ffffff"
+  }
+} as const;
