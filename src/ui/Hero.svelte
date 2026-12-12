@@ -16,6 +16,21 @@
   const n = $derived(items.length);
   const loop = $derived(n > 1 ? [items[n - 1]!, ...items, items[0]!] : items);
   let track: HTMLDivElement;
+  // The dots fade out as soon as any of them would go under the top bar, rather than stopping half hidden there
+  // (where Home's snapping can leave them on some screens).
+  let dots: HTMLDivElement;
+  let gone = $state(false);
+  $effect(() => {
+    screen.at.w; screen.at.h; n;
+    const view = dots.closest('.view'), bar = document.querySelector<HTMLElement>('header.top');
+    if (!view || !bar) return;
+    const io = new IntersectionObserver(([e]) => { gone = !!e && !!e.rootBounds && e.boundingClientRect.top < e.rootBounds.top; },
+      { root: view, rootMargin: `-${bar.offsetHeight}px 0px 0px 0px`, threshold: [0, 1] });
+    // The dots themselves, not their taller touch area.
+    const mark = dots.querySelector('i');
+    if (mark) io.observe(mark);
+    return () => io.disconnect();
+  });
   let at = $state(0);
   let elapsed = $state(0);
   let touching = false;
@@ -73,7 +88,7 @@
     </div>
   {/each}
 </div>
-<div class="dots">
+<div class="dots" class:gone bind:this={dots}>
   {#if n > 1}
     {#each items as item, k (item.content_id)}
       <button class:on={k === at} aria-label={item.title} onclick={() => to(k)}><i><b style:width="{k === at ? (calm.matches ? 100 : (elapsed / STEP) * 100) : 0}%"></b></i></button>
@@ -86,6 +101,8 @@
   .track::-webkit-scrollbar { display: none; }
   .hero { flex: none; width: 100%; scroll-snap-align: start; scroll-snap-stop: always; cursor: pointer; padding-bottom: 43px; }
   .dots { position: relative; z-index: 2; height: var(--touch); margin: calc(-1 * var(--touch)) 0 9px; display: flex; justify-content: center; }
+  .dots { transition: opacity 0.15s; }
+  .dots.gone { opacity: 0; pointer-events: none; }
   .dots button { width: 24px; height: var(--touch); display: grid; place-items: center; }
   .dots i { display: block; width: 6px; height: 6px; border-radius: 3px; background: #ffffff4d; overflow: hidden; transition: width 0.15s; }
   .dots .on { width: 40px; }
