@@ -51,6 +51,8 @@ def art(seed, w, h, title=None):
 
 def icon(name, size, stroke=2, color="currentColor", fill="none"):
     extra = {"chevron-left": "<path d='m15 18-6-6 6-6'/>", "heart": "<path d='M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 12 5a5.5 5.5 0 0 0-10 3.5c0 2.3 1.5 4 3 5.5l7 7Z'/>",
+             "chevron-right": "<path d='m9 18 6-6-6-6'/>", "rotate-ccw": "<path d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'/><path d='M3 3v5h5'/>",
+             "code": "<path d='m16 18 6-6-6-6'/><path d='m8 6-6 6 6 6'/>", "settings": "<path d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/><circle cx='12' cy='12' r='3'/>",
              "bookmark": "<path d='m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z'/>", "chevron-down": "<path d='m6 9 6 6 6-6'/>"}
     if name in extra:
         body = extra[name]
@@ -466,7 +468,22 @@ def menu():
     return f
 
 
-GLOW = "radial-gradient(120% 90% at 30% 10%,rgba(49,126,157,.4),transparent 70%)"  # the spec's accent gradient, default accent
+def _accent():
+    """The spec's accent colours for its default accent (docs/ui/ui-layout-gen.py accent_set)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ui_layout_gen", UI / "ui-layout-gen.py")
+    g = importlib.util.module_from_spec(spec)
+    argv, sys.argv = sys.argv, ["x"]
+    try:
+        spec.loader.exec_module(g)
+    finally:
+        sys.argv = argv
+    return g.accent_set(None)
+
+
+ACC = _accent()
+_b = ACC["backdrop"]
+GLOW = f"radial-gradient(120% 90% at 30% 10%,rgba({int(_b[1:3], 16)},{int(_b[3:5], 16)},{int(_b[5:7], 16)},.4),transparent 70%)"  # the spec's accent gradient
 PEOPLE = ["Mara Copperfield", "Ines Coppola-Reed", "Theo Copley"]
 
 
@@ -675,7 +692,151 @@ def big(make):
         phone_tokens.PhoneResolver.row_fit = real
 
 
+# ---- Settings (owner 2026-12-11: render first). The spec's B.2 item 8, with only the rows Mobale has built.
+PRESETS = ["#4F46E5", "#0EA5E9", "#10B981", "#F59E0B", "#EF4444", "#EC4899", "#8B5CF6", "#64748B"]
+HUES = {  # Tailwind 400 / 500 / 600, the spec's Custom accent panel
+    "red": ["#f87171", "#ef4444", "#dc2626"], "orange": ["#fb923c", "#f97316", "#ea580c"], "amber": ["#fbbf24", "#f59e0b", "#d97706"],
+    "yellow": ["#facc15", "#eab308", "#ca8a04"], "lime": ["#a3e635", "#84cc16", "#65a30d"], "green": ["#4ade80", "#22c55e", "#16a34a"],
+    "teal": ["#2dd4bf", "#14b8a6", "#0d9488"], "cyan": ["#22d3ee", "#06b6d4", "#0891b2"], "blue": ["#60a5fa", "#3b82f6", "#2563eb"],
+    "indigo": ["#818cf8", "#6366f1", "#4f46e5"], "purple": ["#c084fc", "#a855f7", "#9333ea"], "pink": ["#f472b6", "#ec4899", "#db2777"]}
+GROUPS = [
+    ("Account", [("Server", "Silo Home", None, "The server you're signed in to, at silo.example."),
+                 ("Profile", "Alex", "›", "Who's watching. Switch to another profile on this server."),
+                 ("Sign out", None, "!", "Signs this phone out of the server. Your profiles and settings stay on the server.")]),
+    ("Appearance", [("Accent colour", "Server", "swatch", "The colour that marks what's chosen or played. Server follows your server's colour.")]),
+    ("About", [("Version", "0.1.0 · af82df4", None, "The copy of Mobale this page runs."),
+               ("Source code", None, "↗", "Mobale is free software (AGPL). Its source is on GitHub."),
+               ("Licences", None, "›", "Mobale's licence and the licences of what it uses."),
+               ("Privacy", None, "›", "What Mobale keeps on this phone, and what it sends where.")]),
+]
+
+
+def page(f, title):
+    """A pushed page: the Back circle, the page title on the content's first line."""
+    f.glow = True
+    f.backbar()
+    y = f.p["content_top"]
+    f.a(f.L, y, f.cw, None, f.font("page_title", 700), E(title))
+    return y + f.x["page_title"]["line"] + f.G
+
+
+def settings(notes="row"):
+    f = Phone()
+    y = page(f, "Settings")
+    bh, sec, ter = f.t["button_height"], f.c["text"]["secondary"], f.c["text"]["quaternary"]
+    foot = {"Account": "Sign out keeps your profiles and settings on the server.", "Appearance": "Server follows your server's colour.",
+            "About": "Mobale is free software (AGPL); its source is on GitHub."}
+    col = ""
+    for name, rows in GROUPS:
+        col += f"<div style='{f.font('caption', 600)}letter-spacing:.08em;text-transform:uppercase;color:{f.c['text']['tertiary']};margin-bottom:{f.S}px'>{E(name)}</div>"
+        body = ""
+        for i, (label, value, end, note) in enumerate(rows):
+            ink = f.c["destructive"]["dark"] if end == "!" else "#fff"
+            tail = f"<span style='width:14px;height:14px;border-radius:50%;background:{ACC['base']};flex:none'></span>" if end == "swatch" else ""
+            if value:
+                tail += f"<span style='color:{sec}'>{E(value)}</span>"
+            if end in ("›", "swatch"):
+                tail += icon("chevron-right", 17, color=ter)
+            elif end == "↗":
+                tail += f"<span style='color:{ter};font-size:15px'>↗</span>"
+            line = f"<div style='height:{bh}px;display:flex;align-items:center;gap:{f.S}px'><span style='flex:1;color:{ink}'>{E(label)}</span>{tail}</div>"
+            under = f"<div style='{f.font('caption')}color:{ter};margin:-{f.S}px 0 {f.M - f.S}px'>{E(note)}</div>" if notes == "row" else ""
+            div = "border-top:1px solid rgba(255,255,255,.07);" if i else ""
+            body += f"<div style='padding:0 {f.M}px;{div}'>{line}{under}</div>"
+        col += f"<div style='background:{f.c['surface']['panel']};border-radius:{f.t['radius']['card']}px;{f.font('body')}'>{body}</div>"
+        if notes == "group":
+            col += f"<div style='{f.font('caption')}color:{ter};padding:{f.S}px {f.M}px 0'>{E(foot[name])}</div>"
+        col += f"<div style='height:{f.G}px'></div>"
+    f.a(f.L, y, f.cw, None, "", col)
+    return f
+
+
+def sheet(f, title, body, hint=None):
+    f.o.append("<div style='position:absolute;inset:0;background:rgba(0,0,0,.4)'></div>")
+    h = f"<div style='{f.font('caption')}color:{f.c['text']['secondary']};padding:{f.M}px {f.M}px 0'>{E(hint)}</div>" if hint else ""
+    f.o.append(f"<div style='position:absolute;left:0;right:0;bottom:0;background:{f.c['surface']['panel']};border-radius:{f.t['radius']['panel']}px {f.t['radius']['panel']}px 0 0;padding:{f.M}px 0 {f.H - f.BOT + f.S}px;box-shadow:0 13px 44px rgba(0,0,0,.5)'>"
+               f"<div style='{f.font('heading', 600)}padding:0 {f.M}px {f.M}px'>{E(title)}</div>{body}{h}</div>")
+
+
+def swatch(colour, d, on=False, glyph=None):
+    check = icon("check", d // 2, stroke=3, color="#141417" if colour not in ("#4F46E5", "#64748B", "#8B5CF6") else "#fff") if on else ""
+    if glyph:
+        inner = icon(glyph, d // 2, color="#fff")
+        return f"<div style='width:{d}px;height:{d}px;border-radius:50%;background:#3a3c42;display:grid;place-items:center;outline:{'2px solid #fff' if on else 'none'};outline-offset:3px'>{inner}</div>"
+    return f"<div style='width:{d}px;height:{d}px;border-radius:50%;background:{colour};display:grid;place-items:center'>{check}</div>"
+
+
+def accent_sheet():
+    f = settings()
+    d = f.t["button_height"]
+    wheel = "conic-gradient(#ef4444,#f59e0b,#eab308,#22c55e,#06b6d4,#3b82f6,#8b5cf6,#ec4899,#ef4444)"
+    cells = [swatch(None, d, on=True, glyph="rotate-ccw")] + [swatch(c, d) for c in PRESETS] + [f"<div style='width:{d}px;height:{d}px;border-radius:50%;background:{wheel}'></div>"]
+    grid = f"<div style='display:grid;grid-template-columns:repeat(5,{d}px);justify-content:space-between;row-gap:{f.M}px;padding:0 {f.M}px'>{''.join(cells)}</div>"
+    sheet(f, "Accent colour", grid, "Server · your server's colour")
+    return f
+
+
+def custom_sheet():
+    f = settings()
+    d = f.t["button_height"]
+    cells = ""
+    for name, shades in HUES.items():
+        cells += f"<div style='display:flex;gap:{f.S}px'>" + "".join(swatch(c, d, on=(name, k) == ("amber", 1)) for k, c in enumerate(shades)) + "</div>"
+    grid = f"<div style='display:grid;grid-template-columns:repeat(2,auto);justify-content:space-between;row-gap:{f.S}px;padding:0 {f.M}px'>{cells}</div>"
+    sheet(f, "Custom accent", grid, "#F59E0B · tap a colour to use it")
+    return f
+
+
+def text_page(title, rows):
+    f = Phone()
+    y = page(f, title)
+    for head, text in rows:
+        if head:
+            f.a(f.L, y, f.cw, None, f.font("heading", 600), E(head))
+            y += f.x["heading"]["line"] + f.S
+        f.a(f.L, y, f.cw, None, f"{f.font('body')}color:{f.c['text']['secondary']}", E(text))
+        y += f.x["body"]["line"] * (1 + len(text) // 56) + f.G
+    return f
+
+
+def licences():
+    f = Phone()
+    y = page(f, "Licences")
+    rows = [("Mobale", "AGPL-3.0-or-later"), ("Mediabunny and its decoders", "MPL-2.0"), ("hls.js", "Apache-2.0"), ("ThumbHash", "MIT"),
+            ("Lucide icons", "ISC"), ("Inter, Inter Tight, Plus Jakarta Sans", "OFL-1.1")]
+    bh, sec, ter = f.t["button_height"], f.c["text"]["secondary"], f.c["text"]["quaternary"]
+    body = "".join(f"<div style='height:{bh}px;display:flex;align-items:center;gap:{f.S}px;padding:0 {f.M}px;{'border-top:1px solid rgba(255,255,255,.07);' if i else ''}'>"
+                   f"<span style='flex:1' class=one>{E(a)}</span><span style='color:{sec}'>{E(b)}</span>{icon('chevron-right', 17, color=ter)}</div>" for i, (a, b) in enumerate(rows))
+    f.a(f.L, y, f.cw, None, f"background:{f.c['surface']['panel']};border-radius:{f.t['radius']['card']}px;{f.font('body')}", body)
+    f.a(f.L + f.M, y + len(rows) * bh + f.S, f.cw - 2 * f.M, None, f"{f.font('caption')}color:{ter}",
+        "The Mobale and Bale names and logos are not covered by these licences.")
+    return f
+
+
+def privacy():
+    return text_page("Privacy", [
+        (None, "Mobale has no server of its own and no accounts. It runs on your phone and talks to your Silo server."),
+        ("On this phone", "Your sign-in, the profile you chose and your server's colour stay in this browser until you sign out."),
+        ("What it sends", "Only what your server needs to show and play your library. No analytics, no ads, no tracking."),
+        ("Pictures", "Artwork and profile pictures load from where your server points to, such as DiceBear for preset pictures."),
+        ("The demo", "Try the demo signs in through mobale.pages.dev to Silo's public demo server, shared by everyone.")])
+
+
+def profile_menu():
+    f = home()
+    t = f.t
+    rows = [("users", "Switch profile", ""), ("settings", "Settings", ""), ("log-out", "Sign out", "")]
+    r = "".join(f"<div style='height:{t['button_height']}px;display:flex;align-items:center;gap:{f.M}px;padding:0 {f.M}px;{f.font('body')}'>{icon(g, 17)}{x}</div>" for g, x, _ in rows)
+    f.o.append("<div style='position:absolute;inset:0;background:rgba(0,0,0,.4)'></div>")
+    f.o.append(f"<div style='position:absolute;left:0;right:0;bottom:0;background:{f.c['surface']['panel']};border-radius:{t['radius']['panel']}px {t['radius']['panel']}px 0 0;padding:{f.M}px 0 {f.H - f.BOT + f.S}px;box-shadow:0 13px 44px rgba(0,0,0,.5)'>"
+               f"<div style='{f.font('heading', 600)}padding:0 {f.M}px {f.S}px'>Alex</div>{r}</div>")
+    return f
+
+
 SHEETS = {
+    "settings": lambda: [profile_menu().out("1 Profile menu: Settings"), settings().out("2 A: a note under each row"), settings("group").out("2 B: a note under each group"),
+                         accent_sheet().out("3 Accent colour"), custom_sheet().out("4 Custom accent")],
+    "settings-about": lambda: [licences().out("5 Licences"), privacy().out("6 Privacy")],
     "rails": lambda: [home().out("A: two across (recommended)"), big(home).out("B: one across"), series_scrolled().out("A: a series"), big(series_scrolled).out("B: a series")],
     "calendar": lambda: [calendar().out("1 Opens on today"), calendar(first=7).out("2 The whole week"), calendar(month=True).out("3 Tap the month"), calendar(quiet=True).out("4 A quiet week")],
     "foryou": lambda: [foryou().out("1 Recommended"), foryou("watch").out("2 Watchlist"), foryou("fav").out("3 Favorites"), foryou("watch", empty=True).out("4 Nothing saved yet")],
