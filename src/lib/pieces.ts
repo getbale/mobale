@@ -158,6 +158,7 @@ export class Pieces {
       this.#cursor = at;
       let placed = !first;
       let short = true;
+      let heard: number | null = null; // where the sound added so far ends: the next piece starts there
       while (mine === this.#gen && this.#cursor !== null) {
         const ahead = this.#ahead();
         if (placed && ahead > Math.min(AHEAD, Math.max(PIECE * 2, AHEAD_BYTES / this.#rate))) {
@@ -166,7 +167,8 @@ export class Pieces {
           continue;
         }
         const t0 = performance.now();
-        const p = await this.#piece(this.#cursor, short ? FIRST : PIECE);
+        const p = await this.#piece(this.#cursor, short ? FIRST : PIECE, heard);
+        heard = p.heard;
         this.stats.buildMs = Math.round(performance.now() - t0);
         this.stats.maxBuildMs = Math.max(this.stats.maxBuildMs, this.stats.buildMs);
         short = false;
@@ -203,8 +205,10 @@ export class Pieces {
     return 0;
   }
 
-  /** One piece from the key frame at or before `from`, up to the first key frame `span` seconds later. */
-  async #piece(from: number, span: number) {
+  /** One piece from the key frame at or before `from`, up to the first key frame `span` seconds later. Its sound starts
+   * where the last piece's ended (`heard`): the packet across a join goes in one piece only, since Firefox for Android
+   * plays a packet sent twice twice (about 18 ms a join, a drift of 0.3%; measured on a Pixel, 2026-12-12). */
+  async #piece(from: number, span: number, heard: number | null) {
     const mb = this.#mb;
     const key = (await this.#vs.getKeyPacket(from)) ?? (await this.#vs.getFirstPacket());
     if (!key) throw new PiecesFailure('decoder_error', 'The file has no pictures.');
@@ -229,7 +233,10 @@ export class Pieces {
       }
     } else if (this.#as) {
       const a0 = (await this.#as.getPacket(key.timestamp)) ?? (await this.#as.getFirstPacket());
-      if (a0) for await (const p of this.#as.packets(a0)) { if (next !== null && p.timestamp >= next) break; sound.push(p); }
+      if (a0) for await (const p of this.#as.packets(a0)) {
+        if (next !== null && p.timestamp >= next) break;
+        if (heard === null || p.timestamp >= heard - 1e-4) sound.push(p);
+      }
     }
     const out = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'fragmented' }), target: new mb.BufferTarget() });
     const vsrc = new mb.EncodedVideoPacketSource(this.#vt.codec!);
@@ -261,7 +268,8 @@ export class Pieces {
       for (; d < decoded.length; d++) decoded[d]!.close();
     }
     await out.finalize();
-    return { bytes: new Uint8Array(out.target.buffer!), start: key.timestamp, next };
+    const last = sound.at(-1);
+    return { bytes: new Uint8Array(out.target.buffer!), start: key.timestamp, next, heard: last ? last.timestamp + last.duration : heard };
   }
 
   /** Adds a piece; when the browser is full, lets go of what was played long ago and tries again. */
