@@ -120,10 +120,10 @@ class Ui {
     this.inPlayer = null;
     if (this.player) history.back();
   }
-  say(text: string) {
+  say(text: string, ms = 2200) {
     this.toast = text;
     clearTimeout(this.#toastTimer);
-    this.#toastTimer = window.setTimeout(() => (this.toast = ''), 2200);
+    this.#toastTimer = window.setTimeout(() => (this.toast = ''), ms);
   }
 }
 export const ui = new Ui();

@@ -330,8 +330,14 @@
   // The phone's Back leaves full screen before it closes a panel, and the phone then turns back to how it is held.
   // A browser may refuse to go back in by itself, so the next tap, or the phone being turned, tries again.
   let way = $state<Way>('landscape');
+  /** In a picture-in-picture window: the page's own, or the phone's (Firefox for Android shrinks the whole full-screen page
+   * into one when Home is pressed, and sets no pictureInPictureElement). */
+  const shrunk = $derived(w * h < 0.5 * screen.width * screen.height);
+  const popped = () => !!document.pictureInPictureElement || shrunk;
+  let wasPopped = false; // Firefox leaves full screen when its window is opened again; that isn't the phone's Back
+  $effect(() => { if (shrunk) wasPopped = true; });
   function stay() {
-    if (coarse && !document.fullscreenElement && !document.pictureInPictureElement) void turnTo(way);
+    if (coarse && !document.fullscreenElement && !popped()) void turnTo(way);
   }
   function touched(e: PointerEvent) {
     if (e.pointerType === 'touch' && !(e.target as Element).closest('[data-leave], [data-turn]')) stay();
@@ -345,13 +351,13 @@
   const coarse = matchMedia('(pointer: coarse)').matches;
   const canTurn = coarse && 'lock' in (screen.orientation ?? {});
   const turnName = canTurn ? 'Auto-rotate' : 'Turn reminder';
-  const wrong = $derived(coarse && Math.min(w, h) < 600 && (tall ? way === 'landscape' && !loading : held === 'portrait'));
+  const wrong = $derived(coarse && !shrunk && Math.min(w, h) < 600 && (tall ? way === 'landscape' && !loading : held === 'portrait'));
   $effect(() => {
     const now = asked !== answered; // by the Turn button
     answered = asked;
     if (!wrong || (!now && turning === 'Off')) return;
     let timer = window.setTimeout(() => {
-      nudge = !document.pictureInPictureElement;
+      nudge = !popped();
       timer = window.setTimeout(() => { nudge = false; }, 4000);
     }, now ? 0 : 1000);
     return () => { clearTimeout(timer); nudge = false; };
@@ -361,7 +367,7 @@
     held = to;
     if (first || turning === 'Off') return;
     way = to;
-    if (!document.hidden && !document.pictureInPictureElement) void turnTo(to);
+    if (!document.hidden && !popped()) void turnTo(to);
   }
   // Firefox for Android lets go of the screen whenever the video is loaded anew (its MediaSessionFullscreenFeature): after
   // a seek or a change of sound, say. Asked again, it holds it as before.
@@ -369,13 +375,16 @@
   let regrip = 0;
   function slipped() {
     const now = screen.orientation?.type;
-    if (!canTurn || !document.fullscreenElement || document.pictureInPictureElement) return;
+    if (!canTurn || !document.fullscreenElement || popped()) return;
     clearTimeout(regrip);
     if (!now || now.startsWith(way)) { regrip = window.setTimeout(() => { regrips = 0; }, 3000); return; }
     if (regrips++ < 5) regrip = window.setTimeout(() => void turnTo(way).then(() => { regrip = window.setTimeout(slipped, 500); }), 50);
   }
   let quiet = false; // we closed full screen ourselves
+  // Firefox for Android has no picture-in-picture for pages, but makes its own window from a full-screen video on Home.
+  const ownPip = firefox && !document.pictureInPictureEnabled;
   async function small() {
+    if (ownPip) return ui.say('Press Home while the video fills the screen: Firefox keeps it playing in a small window', 5000);
     quiet = true;
     try {
       await video.requestPictureInPicture();
@@ -383,8 +392,9 @@
     } catch { quiet = false; ui.say('Picture in picture isn’t available'); }
   }
   function onfullscreen() {
-    if (document.fullscreenElement) { quiet = false; return; }
+    if (document.fullscreenElement) { quiet = false; wasPopped = false; return; }
     if (quiet) { quiet = false; return; }
+    if (wasPopped) { wasPopped = false; show(true); return; } // back from the phone's window: the next tap goes full screen
     // The phone's Back, which leaves full screen first.
     if (!panel) return leave();
     back();
@@ -642,7 +652,7 @@
     <div class="topbar">
       <button class="round" data-leave aria-label="Back" onclick={leave}><Icon name="back" /></button>
       <div>{#if eyebrow}<div class="eb one">{eyebrow}</div>{/if}<h2 class="one">{what?.title ?? first.title}</h2></div>
-      {#if document.pictureInPictureEnabled}<button class="round" aria-label="Picture in picture" onclick={small}><Icon name="pip" /></button>{/if}
+      {#if document.pictureInPictureEnabled || ownPip}<button class="round" aria-label="Picture in picture" onclick={small}><Icon name="pip" /></button>{/if}
       {#if 'orientation' in screen}<button class="round" data-turn aria-label="Turn the screen" onclick={turnScreen}><Icon name="turn" /></button>{/if}
     </div>
     <div class="mid">
