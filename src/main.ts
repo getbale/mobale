@@ -5,11 +5,12 @@ import './tokens.css';
 import './app.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
-import { apply, known } from './lib/accent.ts';
+import { apply } from './lib/accent.ts';
+import { chosen, known } from './lib/branding.ts';
 import { store } from './lib/api.svelte.ts';
 
 // The accent before the first paint: last time's for this server, else the spec's default.
-apply(store.session ? known(store.session.base) : null);
+apply(store.session ? chosen() ?? known(store.session.base) : null);
 
 // Installed from Firefox, a page can't hold the screen upright itself; its manifest can.
 if (/firefox/i.test(navigator.userAgent) && /android/i.test(navigator.userAgent) && Math.min(screen.width, screen.height) < 600)

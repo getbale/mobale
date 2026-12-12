@@ -80,29 +80,3 @@ export function apply(stored?: string | null) {
   root.setProperty('--acc-ink', a.ink);
   root.setProperty('--glow', a.backdrop);
 }
-
-const KEY = 'mobale.accent';
-const saved = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; } };
-
-/** Last time's colour for a server, for the first paint. */
-export const known = (base: string) => saved()[base] ?? null;
-
-/**
- * Takes a server's accent from its public branding (`/api/v2/theme/branding`, no sign-in needed). The spec caches it
- * per server so nothing changes colour after launch: a known server keeps last time's colour until the next start;
- * a new one takes its colour as soon as it is known.
- */
-export async function useServer(base: string) {
-  const known = saved();
-  const had = base in known;
-  apply(known[base]);
-  let colour = '';
-  try {
-    const r = await fetch(`${base}/api/v2/theme/branding`, { credentials: 'omit', signal: AbortSignal.timeout(6000) });
-    if (!r.ok) return;
-    const j = await r.json();
-    colour = hex(typeof j?.accent_color === 'string' ? j.accent_color : '') ?? '';
-  } catch { return; }
-  try { localStorage.setItem(KEY, JSON.stringify({ ...saved(), [base]: colour })); } catch { /* private browsing */ }
-  if (!had) apply(colour);
-}

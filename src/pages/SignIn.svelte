@@ -1,6 +1,7 @@
 <script lang="ts">
   import { address, ApiError, connect, DEMO, explain, FIXED_SERVER, offline, signIn, store, type ServerInfo } from '../lib/api.svelte.ts';
-  import { apply, useServer } from '../lib/accent.ts';
+  import { apply } from '../lib/accent.ts';
+  import { useServer } from '../lib/branding.ts';
   import Icon from '../ui/Icon.svelte';
 
   let server = $state('');

@@ -1,5 +1,8 @@
 declare const __FIXED_SERVER__: boolean;
 declare const __DEMO__: boolean;
+declare const __VERSION__: string;
+/** Mobale's version, and the commit it was built from when known. */
+export const VERSION = __VERSION__;
 /** True when this copy of Mobale passes /api on to one server, so no address is asked for. */
 export const FIXED_SERVER = __FIXED_SERVER__;
 /** Mobale's source (AGPL-3.0: a copy served over a network offers its source to the people using it). */

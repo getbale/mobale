@@ -6,7 +6,7 @@ import type { Item, UserState } from './types.ts';
 // ---- pages. Landing pages and the pages under the current one stay in place, hidden, so Back finds them as they were.
 export const LANDINGS = ['home', 'library', 'foryou', 'calendar'] as const;
 export type Landing = (typeof LANDINGS)[number];
-export interface Route { name: Landing | 'title' | 'person' | 'section' | 'search'; id: string; season?: number; episode?: number; title?: string }
+export interface Route { name: Landing | 'title' | 'person' | 'section' | 'search' | 'settings' | 'licences' | 'privacy'; id: string; season?: number; episode?: number; title?: string }
 export interface Page { key: string; route: Route; depth: number; landing: boolean }
 
 function parse(): Route {
@@ -15,7 +15,7 @@ function parse(): Route {
   const p = new URLSearchParams(q);
   if ((name === 'title' || name === 'person' || name === 'section') && id)
     return { name, id: decodeURIComponent(id), season: p.has('s') ? Number(p.get('s')) : undefined, episode: p.has('e') ? Number(p.get('e')) : undefined, title: p.get('t') ?? undefined };
-  if (name === 'search') return { name, id: '' };
+  if (name === 'search' || name === 'settings' || name === 'licences' || name === 'privacy') return { name, id: '' };
   return { name: (LANDINGS as readonly string[]).includes(name) ? (name as Landing) : 'home', id: '' };
 }
 
