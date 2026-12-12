@@ -72,3 +72,17 @@ For a continuous configuration, prefer one fragmented `Output` feeding an `ftyp`
 Keep Mobale's fresh `MediaSource` on audio-track changes initially. If keeping one source buffer through a future switch, stop or discard old pending appends and decide what old audio may remain buffered. A new track config or timescale needs a matching new init and media beginning at a random access point. Keep track counts stable. MSE mandates matching IDs when there are multiple tracks of one type, and stable IDs are practical even for single-track types given Gecko's fixed #1679283 seek bug. For a changed codec, explicitly check the new MIME/codec support, call `changeType()` where supported, and append the matching init before the next media. Recreate `MediaSource` if the browser rejects the transition or when the track layout changes. Shaka uses a reset fallback if `changeType()` fails. [Mobale playback setup](../../src/pages/Player.svelte#L134), [MSE init validation](https://w3c.github.io/media-source/#sourcebuffer-init-segment-received), [MSE `changeType`](https://w3c.github.io/media-source/#dom-sourcebuffer-changetype), [Mozilla bug 1679283](https://bugzilla.mozilla.org/show_bug.cgi?id=1679283), [Shaka codec switch fallback](https://github.com/shaka-project/shaka-player/blob/main/lib/media/media_source_engine.js#L3375-L3385)
 
 **Reporting threshold.** Repeated compatible inits are permitted. File a player or muxer issue only if a reduced fixture identifies incorrect bytes, timestamp mapping, or append scheduling in that library. The strongest immediate Mobale prevention remains the existing duplicate-packet fix. The one-init change is worth verifying as a separate remux improvement. [MSE initialization segment processing](https://w3c.github.io/media-source/#sourcebuffer-init-segment-received), [Mobale commit 88c8f47](https://github.com/getbale/mobale/commit/88c8f47)
+
+## 6. Results after the change (2026-12-12)
+
+Since 5140c57 Mobale picks out sound packets already sent by their sequence number and sends the ftyp/moov
+header only when it changes.
+
+- Firefox 163 on Android 17, Pixel, measured by microphone over the phone speaker: 0 of 7,186 frames dropped,
+  sound steady at −51 to −58 ms over 5 minutes (about 0.6 ms/min, within noise; 180 ms/min before the fix).
+- Chrome 159 on the same phone, same pieces: sound drifted +11.6 ms/min (168 → 225 ms over 6 minutes). Pieces
+  that repeat the header held steady there earlier. Desktop Chrome, measuring the decoded sound at 2× for about
+  18 minutes of video, found both kinds of pieces steady (−0.9 and +1.7 ms/min), and its media log was the same
+  for both. The cause is still unknown. Mobale never feeds pieces to Chrome (`feeds()` in `src/lib/playback.ts`
+  is Firefox for Android only), so this doesn't affect the app. If pieces ever reach Chrome, measure again
+  there before keeping one header per run.
