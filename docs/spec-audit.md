@@ -157,7 +157,11 @@ Owner 2026-12-10: phase 1 shows the Play button, though nothing plays yet.
   The skip buttons keep them up, so they can be pressed again.
 - Playback menus have Back fixed at the bottom instead of a close button; from a menu's own page it goes up one (owner
   2026-12-11).
-- Next: decoding on the phone with Silo's own browser engine, so the server converts less.
+- Firefox for Android plays original files through Media Source (`src/lib/pieces.ts`, step 1 of
+  docs/plan-local-repackaging.md): Mediabunny reads the file in ranges and rewrites it into MP4 pieces without converting
+  anything. So Matroska plays there as it is, the phone picks the sound track itself (`client_selected_audio_track_v1`),
+  and nothing crackles. A file it can't feed fails over to the server's own version, as any failure does.
+- Next: Dolby and DTS sound decoded on the phone (step 2 of the plan).
 
 ## Unfolded phones and other wide screens (owner 2026-12-11: option A)
 

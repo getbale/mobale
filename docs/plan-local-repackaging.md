@@ -1,6 +1,6 @@
 # Plan: repackaging on the phone
 
-Status: approved by the owner 2026-12-11. Checks done the same day (below); step 1 next.
+Status: approved by the owner 2026-12-11. Checks done the same day (below). Step 1 built the same day (`src/lib/pieces.ts`); step 2 next.
 
 ## Goal
 
@@ -59,6 +59,17 @@ Firefox play every file clean).
    180 s, 720p H.264/AAC MKV: playing 0.5 s after start; seeks ready in 0.1 to 0.6 s; no sound breaks at the joins
    between pieces in 26 s of play. Each piece took about 0.14 s to build.
    Not measured: a real phone's speed, a real network, and large real films.
+
+## Step 1 as built (2026-12-11)
+
+- Firefox for Android only. Original files go through pieces: 2 s first piece after a start or a jump, then 6 s;
+  up to 30 s (and 60 MB) ahead, 20 s kept behind. The redirect to the stream is followed once.
+- Checked on the demo server in Firefox 162 on the emulator: Big Buck Bunny (MP4) and LG - Sydney (MKV, HEVC 4K)
+  came as original files and played through pieces; no dropped frames on H.264. Seeks were ready in about 1.5 s over
+  the internet (Chrome's direct playback: 0.5 to 0.9 s on desktop). The 4K HEVC film dropped most frames, but that is
+  the emulator's software decoder.
+- The sound track choice was checked with a local two-track MKV (440 and 880 Hz): the right track each time, through
+  seeks, to the end. The demo server has no H.264 MKV with two tracks; its HEVC ones get converted on the emulator.
 
 ## Cost
 

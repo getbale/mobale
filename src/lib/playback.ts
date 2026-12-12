@@ -2,6 +2,7 @@
 // and the server answers with the file as it is or, where it must, a converted stream.
 import { api, ApiError, store } from './api.svelte.ts';
 import type { Plan, Track, WatchVersion } from './types.ts';
+import { canFeed } from './pieces.ts';
 
 // crypto.randomUUID is missing on plain http pages, such as a copy run at home.
 const uuid = () => {
@@ -56,6 +57,8 @@ async function probe() {
   // Firefox for Android crackles on Silo's progressive streams: their AAC starts with a delay, which makes Firefox trim
   // every packet (silo-server issue 2441). The same video in pieces (HLS) has none.
   const pieces = firefox && /android/i.test(navigator.userAgent);
+  // There Mobale feeds original files to the player itself (pieces.ts): Matroska too, any sound track of the file,
+  // and any sound that fits in an MP4 piece.
   const containers = able({
     mp4: ['video/mp4; codecs="avc1.640028"'], webm: ['video/webm; codecs="vp09.00.10.08"'],
     // Firefox downloads a whole Matroska file before it starts one.
@@ -80,7 +83,7 @@ async function probe() {
   return {
     client_capabilities: {
       video_evidence: 'declared', audio_evidence: 'declared', codecs_video: progressiveVideo, codecs_video_hardware: progressiveVideo,
-      codecs_audio: audio, containers, max_resolution: max, hdr: matchMedia('(dynamic-range: high), (video-dynamic-range: high)').matches, hdr_details: hdr,
+      codecs_audio: audio, containers: feeds() ? [...new Set([...containers, 'mkv'])] : containers, max_resolution: max, hdr: matchMedia('(dynamic-range: high), (video-dynamic-range: high)').matches, hdr_details: hdr,
       ...(video.includes('h264') ? { video_decode: [{ codec: 'h264', hardware: false, bit_depths: [8, ...(says('video/mp4; codecs="avc1.6e0028"') ? [10] : [])] }] } : {}),
     },
     client_playback_context: {
@@ -88,7 +91,7 @@ async function probe() {
       device: { platform: 'web', platform_details: { user_agent: navigator.userAgent.slice(0, 128) } },
       output: { hdr_details: hdr },
       deliveries: {
-        original_http: way({}),
+        original_http: way(feeds() ? { containers: [...new Set([...containers, 'mkv'])], audio_decode_codecs: inMp4, validated_claims: ['client_selected_audio_track_v1'] } : {}),
         progressive: way({ enabled: !pieces, supported_on_device: !pieces, video_codecs: progressiveVideo, audio_decode_codecs: inMp4, hdr_details: hdr }),
         hls: way({ containers: ['hls'], supported_on_device: native || typeof MediaSource !== 'undefined' }),
       },
@@ -96,6 +99,9 @@ async function probe() {
   };
 }
 let phone: ReturnType<typeof probe> | undefined;
+
+/** Whether Mobale plays original files through pieces.ts: on Firefox for Android, for now (docs/plan-local-repackaging.md). */
+export const feeds = () => /firefox/i.test(navigator.userAgent) && /android/i.test(navigator.userAgent) && canFeed();
 
 // ---- a viewing
 const FEATURES = ['playback_plan_v3', 'neutral_playback_v3_contract_v1', 'seek_reanchor_v1', 'output_change_v1', 'paused_timeout_v1'];

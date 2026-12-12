@@ -3,7 +3,8 @@
   import type HlsType from 'hls.js';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { api, ApiError, art, explain, media, query, words as file } from '../lib/api.svelte.ts';
-  import { Viewing, type Change } from '../lib/playback.ts';
+  import { feeds, Viewing, type Change } from '../lib/playback.ts';
+  import { Pieces, warm } from '../lib/pieces.ts';
   import { cues, pick, shown, type Cue } from '../lib/subtitles.ts';
   import { follow, type Way } from '../lib/held.ts';
   import { clock, code, language } from '../lib/text.ts';
@@ -24,6 +25,7 @@
   // ---- what is playing
   let viewing: Viewing | null = null;
   let hls: HlsType | null = null;
+  let fed: Pieces | null = null; // an original file Mobale feeds to the player itself
   let turn = 0; // rises with everything newly opened, so answers to earlier questions are dropped
   let what = $state.raw<Watch | null>(null);
   let version: WatchVersion | null = null;
@@ -128,6 +130,8 @@
   function detach() {
     hls?.destroy();
     hls = null;
+    fed?.close();
+    fed = null;
     if (video) { video.removeAttribute('src'); video.load(); }
     buffered = 0;
   }
@@ -157,6 +161,25 @@
         hls.attachMedia(video);
         return go();
       }
+    }
+    if (plan.delivery === 'original_http' && feeds()) {
+      let p: Pieces;
+      try {
+        p = await Pieces.open(video, url, plan.selected_tracks.audio?.index ?? 0, (e) => {
+          console.warn('Mobale: pieces', e.message);
+          if (fed === p) { fed = null; void failed(e.why === 'network_error' ? 'network_error' : 'decoder_error'); }
+        });
+      } catch (e) {
+        console.warn('Mobale: pieces', e);
+        if (mine === turn && viewing?.plan === plan) void failed((e as { why?: string }).why === 'network_error' ? 'network_error' : 'decoder_error');
+        return;
+      }
+      if (mine !== turn || viewing?.plan !== plan) return p.close();
+      fed = p;
+      // The file's own time starts at its first timestamp (protocol v3 §5), as in the loadedmetadata case below.
+      offset -= p.first;
+      p.start(start + p.first);
+      return go();
     }
     video.addEventListener('loadedmetadata', () => {
       if (viewing?.plan !== plan) return;
@@ -562,6 +585,7 @@
 
   onMount(() => {
     ui.inPlayer = () => { if (!panel) return false; back(); return true; };
+    if (feeds()) void warm().catch(() => {});
     void open(first.id, !!first.fromStart);
     const timer = setInterval(beat, 100);
     const still = canTurn ? follow(turned) : null;
@@ -601,7 +625,7 @@
     onplay={() => { on = true; tell('playing'); show(up); }} onpause={() => { on = false; if (!waiting) tell('paused'); if (!loading && !waiting) { show(true); report(); } }}
     onwaiting={() => (waiting = true)} oncanplay={() => (waiting = false)}
     onseeked={() => { slid = false; wanted = null; waiting = false; report(); }}
-    onended={ended} onerror={() => { if (!hls && video.getAttribute('src')) void failed(video.error?.code === 2 ? 'network_error' : 'decoder_error'); }}></video>
+    onended={ended} onerror={() => { if (fed) { fed.close(); fed = null; } if (!hls && video.getAttribute('src')) void failed(video.error?.code === 2 ? 'network_error' : 'decoder_error'); }}></video>
   {#if words}<div class="sub {size}">{words}</div>{/if}
   <div class="tap" role="presentation" onpointerdown={tapDown} onpointermove={tapMove} onpointerup={tapUp} onpointercancel={tapUp} oncontextmenu={(e) => e.preventDefault()}></div>
   <div class="flash {flash}" class:hid={!flash}>{flash === 'f' ? '+30 s' : '−10 s'}</div>
