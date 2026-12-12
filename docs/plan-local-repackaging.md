@@ -64,7 +64,7 @@ Firefox play every file clean).
 
 - Firefox for Android only. Original files go through pieces: 2 s first piece after a start or a jump, then 6 s;
   up to 30 s (and 60 MB) ahead, 20 s kept behind. The redirect to the stream is followed once.
-- Checked on the demo server in Firefox 162 on the emulator: Big Buck Bunny (MP4) and LG - Sydney (MKV, HEVC 4K)
+- Checked on the demo server in Firefox 162 on the emulator: an H.264 MP4 film and a 4K HEVC MKV clip
   came as original files and played through pieces; no dropped frames on H.264. Seeks were ready in about 1.5 s over
   the internet (Chrome's direct playback: 0.5 to 0.9 s on desktop). The 4K HEVC film dropped most frames, but that is
   the emulator's software decoder.

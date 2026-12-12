@@ -10,7 +10,7 @@
   let busy = $state(false);
   let error = $state('');
   let info = $state<ServerInfo | null>(null);
-  const host = $derived(info?.base ? new URL(info.base).host : '');
+  const host = $derived(info ? (info.base ? new URL(info.base).host : location.host) : '');
 
   async function attempt(work: () => Promise<unknown>) {
     if (busy) return;
@@ -41,6 +41,8 @@
   const enter = () => attempt(() => signIn(info!.base, { username: username.trim(), password }));
   const submit = (e: Event) => { e.preventDefault(); info ? enter() : find(); };
   if (FIXED_SERVER) find();
+  // A copy served from the same address as a Silo server (a reverse proxy passing /api on to it) finds it itself.
+  else if (!DEMO) connect('').then((found) => { if (!info) { info = found; void useServer(''); } }).catch(() => {});
 </script>
 
 <div class="signin">

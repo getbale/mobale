@@ -11,4 +11,6 @@ The app's name is **Mobale**, everywhere users see it.
 - Behaviour follows Silo's official apps.
 - Spec and mockups first; the owner approves mockups before they are built.
 - Built: browsing (Home, libraries, title pages) and playback. The phone plays what its browser can; the Silo server converts the rest.
+- Public repo: github.com/getbale/mobale (AGPL-3.0-or-later; owner 2026-12-11). Push to main. The Mobale and Bale
+  names and logos are the owner's own, not covered by the AGPL. Self-hosting: README.md, `Dockerfile`, `docker/`.
 - Never commit the owner's real name (set git's user.name in every new repo first), server addresses, account names, media titles, credentials or local paths.

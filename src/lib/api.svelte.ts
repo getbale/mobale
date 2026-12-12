@@ -2,6 +2,8 @@ declare const __FIXED_SERVER__: boolean;
 declare const __DEMO__: boolean;
 /** True when this copy of Mobale passes /api on to one server, so no address is asked for. */
 export const FIXED_SERVER = __FIXED_SERVER__;
+/** Mobale's source (AGPL-3.0: a copy served over a network offers its source to the people using it). */
+export const SOURCE = 'https://github.com/getbale/mobale';
 /** True in the public copy, whose own /api leads to Silo's public demo server (functions/api). */
 export const DEMO = __DEMO__;
 

@@ -1,0 +1,13 @@
+node_modules
+dist
+dist-demo
+.env
+.env.local
+.wrangler
+.git
+docs
+tests
+tools
+spec
+demo
+functions

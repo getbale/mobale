@@ -30,5 +30,7 @@
     "hls.js": "^1.7.5",
     "mediabunny": "1.66.7",
     "thumbhash": "^0.1.1"
-  }
+  },
+  "license": "AGPL-3.0-or-later",
+  "packageManager": "pnpm@12.21.0"
 }
