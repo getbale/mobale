@@ -2,7 +2,8 @@
 // converting anything, into short MP4 pieces for the phone's own player (docs/plan-local-repackaging.md).
 // Firefox for Android needs it for Matroska, which it otherwise downloads whole, and for a sound track other than
 // the first. Pieces fed this way also never crackle as Silo's repackaged streams do there (silo-server issue 2441).
-import type { EncodedPacket, EncodedPacketSink, InputAudioTrack, InputVideoTrack } from 'mediabunny';
+// Sound the phone can't play (Dolby, DTS) is decoded here and turned into stereo FLAC; the picture is never converted.
+import type { AudioSample, AudioSampleSink, EncodedPacket, EncodedPacketSink, InputAudioTrack, InputVideoTrack } from 'mediabunny';
 
 /** Seconds per piece: from one key frame to the first key frame at least this far on. The first after a jump is short,
  * so the picture comes back sooner. */
@@ -22,6 +23,19 @@ let loading: Promise<typeof import('mediabunny')> | undefined;
 /** Loads Mediabunny ahead of need, as the player opens. */
 export const warm = () => (loading ??= import('mediabunny'));
 
+/** Sound Mobale decodes itself (Mediabunny's FFmpeg-based extensions, run in a worker), by Mediabunny's codec name. */
+const DECODERS: Record<string, () => Promise<void>> = {
+  ac3: () => import('@mediabunny/ac3').then((m) => m.registerAc3Decoder()),
+  eac3: () => import('@mediabunny/ac3').then((m) => m.registerAc3Decoder()),
+  dts: () => import('@mediabunny/dts').then((m) => m.registerDtsDecoder()),
+  truehd: () => import('@mediabunny/truehd').then((m) => m.registerTrueHdDecoder()),
+};
+/** The same in Silo's names, for telling the server (playback.ts). */
+export const DECODED = ['ac3', 'eac3', 'dts', 'truehd'];
+const ready: Record<string, Promise<void>> = {};
+const once = (name: string, load: () => Promise<void>) => (ready[name] ??= load().catch((e) => { delete ready[name]; throw e; }));
+const flac = () => once('flac', () => import('@mediabunny/flac-encoder').then((m) => m.registerFlacEncoder()));
+
 /** Whether this browser can be fed pieces at all. */
 export const canFeed = () => typeof MediaSource !== 'undefined';
 
@@ -40,6 +54,7 @@ export class Pieces {
   #as: EncodedPacketSink | null = null;
   #vcfg!: VideoDecoderConfig;
   #acfg: AudioDecoderConfig | null = null;
+  #decode: AudioSampleSink | null = null; // set when the sound is decoded here and sent on as FLAC
   #gen = 0; // rises with every refill from a new place, so an older one stops
   #cursor: number | null = null; // where the next piece starts; null at the end
   #rate = 1e6; // bytes per second of the pieces so far
@@ -79,8 +94,14 @@ export class Pieces {
       this.#vcfg = vcfg;
       this.#acfg = this.#at && (await this.#at.getDecoderConfig());
       if (this.#at && !this.#acfg) throw new PiecesFailure('unsupported', 'The sound’s format isn’t known.');
-      const codecs = [await v.getCodecParameterString(), this.#at && (await this.#at.getCodecParameterString())].filter(Boolean).join(',');
-      const type = `video/mp4; codecs="${codecs}"`;
+      const picture = await v.getCodecParameterString();
+      let sound = this.#at && (await this.#at.getCodecParameterString());
+      if (this.#at && sound && !MediaSource.isTypeSupported(`video/mp4; codecs="${picture},${sound}"`) && DECODERS[this.#at.codec!]) {
+        await Promise.all([once(this.#at.codec!, DECODERS[this.#at.codec!]!), flac()]);
+        this.#decode = new mb.AudioSampleSink(this.#at);
+        sound = 'flac';
+      }
+      const type = `video/mp4; codecs="${[picture, sound].filter(Boolean).join(',')}"`;
       if (!MediaSource.isTypeSupported(type)) throw new PiecesFailure('unsupported', `This browser can’t play ${type}.`);
       this.first = await this.#input.getFirstTimestamp();
       const duration = await this.#input.computeDuration();
@@ -186,26 +207,50 @@ export class Pieces {
       pictures.push(p);
     }
     const sound: EncodedPacket[] = [];
-    if (this.#as) {
+    const decoded: AudioSample[] = [];
+    if (this.#decode) {
+      // Exactly from this piece's start to the next one's, so the sound of two pieces neither overlaps nor leaves a gap.
+      const end = next ?? Infinity;
+      for await (const a of this.#decode.samples(key.timestamp, end)) {
+        const rate = a.sampleRate, from = a.timestamp, to = from + a.numberOfFrames / rate;
+        const head = Math.max(0, Math.round((key.timestamp - from) * rate)), tail = Math.min(a.numberOfFrames, Math.round((end - from) * rate));
+        if (tail <= head) { a.close(); continue; }
+        if (head === 0 && tail === a.numberOfFrames) decoded.push(a);
+        else { decoded.push(a.trim(head, tail)); a.close(); }
+        if (to >= end) break;
+      }
+    } else if (this.#as) {
       const a0 = (await this.#as.getPacket(key.timestamp)) ?? (await this.#as.getFirstPacket());
       if (a0) for await (const p of this.#as.packets(a0)) { if (next !== null && p.timestamp >= next) break; sound.push(p); }
     }
     const out = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'fragmented' }), target: new mb.BufferTarget() });
     const vsrc = new mb.EncodedVideoPacketSource(this.#vt.codec!);
     out.addVideoTrack(vsrc);
-    const asrc = this.#at && new mb.EncodedAudioPacketSource(this.#at.codec!);
+    const asrc = this.#at && !this.#decode ? new mb.EncodedAudioPacketSource(this.#at.codec!) : null;
+    // Phones play stereo: two channels keep the work and the pieces small.
+    const fsrc = this.#decode ? new mb.AudioSampleSource({ codec: 'flac', transform: { numberOfChannels: 2, sampleFormat: 's16' } }) : null;
     if (asrc) out.addAudioTrack(asrc);
+    if (fsrc) out.addAudioTrack(fsrc);
     await out.start();
     // Both tracks in time order, the pictures kept in their own (decode) order.
-    let v = 0, a = 0;
-    while (v < pictures.length || a < sound.length) {
-      if (a >= sound.length || (v < pictures.length && pictures[v]!.timestamp <= sound[a]!.timestamp)) {
-        await vsrc.add(pictures[v]!, v === 0 ? { decoderConfig: this.#vcfg } : undefined);
-        v++;
-      } else {
-        await asrc!.add(sound[a]!, a === 0 ? { decoderConfig: this.#acfg! } : undefined);
-        a++;
+    let v = 0, a = 0, d = 0;
+    try {
+      while (v < pictures.length || a < sound.length || d < decoded.length) {
+        const vt = v < pictures.length ? pictures[v]!.timestamp : Infinity;
+        const at = a < sound.length ? sound[a]!.timestamp : d < decoded.length ? decoded[d]!.timestamp : Infinity;
+        if (vt <= at) {
+          await vsrc.add(pictures[v]!, v === 0 ? { decoderConfig: this.#vcfg } : undefined);
+          v++;
+        } else if (a < sound.length) {
+          await asrc!.add(sound[a]!, a === 0 ? { decoderConfig: this.#acfg! } : undefined);
+          a++;
+        } else {
+          await fsrc!.add(decoded[d]!);
+          decoded[d++]!.close();
+        }
       }
+    } finally {
+      for (; d < decoded.length; d++) decoded[d]!.close();
     }
     await out.finalize();
     return { bytes: new Uint8Array(out.target.buffer!), start: key.timestamp, next };

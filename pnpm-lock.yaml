@@ -17,6 +17,18 @@ importers:
       '@fontsource-variable/plus-jakarta-sans':
         specifier: ^5.3.1
         version: 5.3.1
+      '@mediabunny/ac3':
+        specifier: 1.66.7
+        version: 1.66.7(mediabunny@1.66.7)
+      '@mediabunny/dts':
+        specifier: 1.66.7
+        version: 1.66.7(mediabunny@1.66.7)
+      '@mediabunny/flac-encoder':
+        specifier: 1.66.7
+        version: 1.66.7(mediabunny@1.66.7)
+      '@mediabunny/truehd':
+        specifier: 1.66.7
+        version: 1.66.7(mediabunny@1.66.7)
       hls.js:
         specifier: ^1.7.5
         version: 1.7.5
@@ -72,6 +84,26 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@mediabunny/ac3@1.66.7':
+    resolution: {integrity: sha512-FOUlBoXNt7qnZuanrh9+0cDzv74PhZG5kvahzVih36tsphz/ThstszJDlIpUGHMPoIRBi2jsnsoHMDXQlffiFw==}
+    peerDependencies:
+      mediabunny: ^1.0.0
+
+  '@mediabunny/dts@1.66.7':
+    resolution: {integrity: sha512-OXaet5ODVVOvcua7pDs2zPym59GmbinZQES6u6Ko7YXDK5ZKDUuDbJ/F1lQjglfJbz7kFC+Qy6yzI8nQL0WquQ==}
+    peerDependencies:
+      mediabunny: ^1.0.0
+
+  '@mediabunny/flac-encoder@1.66.7':
+    resolution: {integrity: sha512-59gpKLlu2fu+tixEdrQ4fOos61WLc22Pwsr8ta1sEwlym+wo5F7BYdLE247u7m1fCx3bbf/1B9ZBdfmzj4255Q==}
+    peerDependencies:
+      mediabunny: ^1.0.0
+
+  '@mediabunny/truehd@1.66.7':
+    resolution: {integrity: sha512-6QlNk7JvdZZeLmRHLKktxXPkvo+EvapURsbnM7IwgXuJ/KCAJzw6xR6PoHO544eYVwBV0uSlAUErzKTGhHiBiA==}
+    peerDependencies:
+      mediabunny: ^1.0.0
 
   '@oxc-project/types@0.161.0':
     resolution: {integrity: sha512-9vJdwWhmlmA/bqykS4fdREI7aDvCjoYucXAB8ARsIZWFLx/1NeNXhTPgQab6ZuDp99exJXBlY1mY/oJf7rXYqg==}
@@ -505,6 +537,22 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@mediabunny/ac3@1.66.7(mediabunny@1.66.7)':
+    dependencies:
+      mediabunny: 1.66.7
+
+  '@mediabunny/dts@1.66.7(mediabunny@1.66.7)':
+    dependencies:
+      mediabunny: 1.66.7
+
+  '@mediabunny/flac-encoder@1.66.7(mediabunny@1.66.7)':
+    dependencies:
+      mediabunny: 1.66.7
+
+  '@mediabunny/truehd@1.66.7(mediabunny@1.66.7)':
+    dependencies:
+      mediabunny: 1.66.7
 
   '@oxc-project/types@0.161.0': {}
 

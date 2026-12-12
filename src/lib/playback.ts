@@ -2,7 +2,7 @@
 // and the server answers with the file as it is or, where it must, a converted stream.
 import { api, ApiError, store } from './api.svelte.ts';
 import type { Plan, Track, WatchVersion } from './types.ts';
-import { canFeed } from './pieces.ts';
+import { canFeed, DECODED } from './pieces.ts';
 
 // crypto.randomUUID is missing on plain http pages, such as a copy run at home.
 const uuid = () => {
@@ -83,7 +83,7 @@ async function probe() {
   return {
     client_capabilities: {
       video_evidence: 'declared', audio_evidence: 'declared', codecs_video: progressiveVideo, codecs_video_hardware: progressiveVideo,
-      codecs_audio: audio, containers: feeds() ? [...new Set([...containers, 'mkv'])] : containers, max_resolution: max, hdr: matchMedia('(dynamic-range: high), (video-dynamic-range: high)').matches, hdr_details: hdr,
+      codecs_audio: feeds() ? [...new Set([...audio, ...DECODED])] : audio, containers: feeds() ? [...new Set([...containers, 'mkv'])] : containers, max_resolution: max, hdr: matchMedia('(dynamic-range: high), (video-dynamic-range: high)').matches, hdr_details: hdr,
       ...(video.includes('h264') ? { video_decode: [{ codec: 'h264', hardware: false, bit_depths: [8, ...(says('video/mp4; codecs="avc1.6e0028"') ? [10] : [])] }] } : {}),
     },
     client_playback_context: {
@@ -91,7 +91,7 @@ async function probe() {
       device: { platform: 'web', platform_details: { user_agent: navigator.userAgent.slice(0, 128) } },
       output: { hdr_details: hdr },
       deliveries: {
-        original_http: way(feeds() ? { containers: [...new Set([...containers, 'mkv'])], audio_decode_codecs: inMp4, validated_claims: ['client_selected_audio_track_v1'] } : {}),
+        original_http: way(feeds() ? { containers: [...new Set([...containers, 'mkv'])], audio_decode_codecs: [...new Set([...inMp4, ...DECODED])], validated_claims: ['client_selected_audio_track_v1'] } : {}),
         progressive: way({ enabled: !pieces, supported_on_device: !pieces, video_codecs: progressiveVideo, audio_decode_codecs: inMp4, hdr_details: hdr }),
         hls: way({ containers: ['hls'], supported_on_device: native || typeof MediaSource !== 'undefined' }),
       },

@@ -1,6 +1,6 @@
 # Plan: repackaging on the phone
 
-Status: approved by the owner 2026-12-11. Checks done the same day (below). Step 1 built the same day (`src/lib/pieces.ts`); step 2 next.
+Status: approved by the owner 2026-12-11. Checks done the same day (below). Steps 1 and 2 built the same day (`src/lib/pieces.ts`).
 
 ## Goal
 
@@ -70,6 +70,19 @@ Firefox play every file clean).
   the emulator's software decoder.
 - The sound track choice was checked with a local two-track MKV (440 and 880 Hz): the right track each time, through
   seeks, to the end. The demo server has no H.264 MKV with two tracks; its HEVC ones get converted on the emulator.
+
+## Step 2 as built (2026-12-11)
+
+- Instead of our own FFmpeg build, Mediabunny's ready-made decoder extensions (MPL-2.0, same version as Mediabunny):
+  `@mediabunny/ac3` (AC-3, E-AC-3), `@mediabunny/dts`, `@mediabunny/truehd`, and `@mediabunny/flac-encoder`. Each is
+  small wasm, loaded only when a film needs it. The site's content rules allow wasm (`'wasm-unsafe-eval'`).
+- When the browser can't play the film's sound in MP4, the sound is decoded and written into each piece as stereo
+  16-bit FLAC, cut exactly at the piece's start and end, so pieces join without gaps. The picture is copied as is.
+- Mobale tells the server it decodes these four itself, so the server sends the original file instead of converting.
+- Checked on the demo server in Firefox 162 on the emulator: DTS and TrueHD films played with sound (the recorded
+  level moved with the film) and kept playing through seeks; in desktop Firefox posing as Android, switching to the
+  AC-3 and E-AC-3 tracks of a TrueHD film also played with sound. A piece of a 36 Mbit/s film took 0.5 to 2.6 s to
+  fetch and build, mostly the download. Not measured: battery and heat on a real phone.
 
 ## Cost
 

@@ -161,7 +161,8 @@ Owner 2026-12-10: phase 1 shows the Play button, though nothing plays yet.
   docs/plan-local-repackaging.md): Mediabunny reads the file in ranges and rewrites it into MP4 pieces without converting
   anything. So Matroska plays there as it is, the phone picks the sound track itself (`client_selected_audio_track_v1`),
   and nothing crackles. A file it can't feed fails over to the server's own version, as any failure does.
-- Next: Dolby and DTS sound decoded on the phone (step 2 of the plan).
+- Dolby (AC-3, E-AC-3, TrueHD) and DTS sound is decoded on the phone into FLAC inside the pieces (step 2), so those
+  films play as original files too, without server conversion.
 
 ## Unfolded phones and other wide screens (owner 2026-12-11: option A)
 
