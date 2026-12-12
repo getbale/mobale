@@ -15,6 +15,26 @@ const AHEAD_BYTES = 60e6;
 /** How much already played to keep, for a short step back. */
 const BEHIND = 20;
 
+/** A fixed date in every header, so equal headers are equal bytes (Mediabunny writes the time of writing otherwise). */
+const MADE = new Date('2000-01-01T00:00:00Z');
+
+/** Where the sound sent so far ends: the last packet's place in decode order, and its end. */
+interface Heard { seq: number; end: number }
+
+/** Splits an MP4 into its header (`ftyp` + `moov`: the initialization segment) and the rest (`moof` + `mdat` pairs). */
+function split(bytes: Uint8Array) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let at = 0;
+  while (at + 8 <= bytes.byteLength) {
+    const size = view.getUint32(at);
+    const type = String.fromCharCode(...bytes.subarray(at + 4, at + 8));
+    if (type !== 'ftyp' && type !== 'moov') break;
+    at += size;
+  }
+  return { init: bytes.subarray(0, at), media: bytes.subarray(at) };
+}
+const same = (a: Uint8Array | null, b: Uint8Array) => !!a && a.byteLength === b.byteLength && a.every((x, k) => x === b[k]);
+
 export class PiecesFailure extends Error {
   constructor(public why: 'network_error' | 'decoder_error' | 'unsupported', message: string) { super(message); }
 }
@@ -60,6 +80,8 @@ export class Pieces {
   #rate = 1e6; // bytes per second of the pieces so far
   #closed = false;
   #wake: (() => void) | null = null;
+  /** The header the SourceBuffer has: a piece's own is sent only when it differs (a new track setup or time base). */
+  #init: Uint8Array | null = null;
   /** For the player's sync readout: pieces added, starts from a new place, and how long building a piece took. */
   readonly stats = { pieces: 0, refills: 0, buildMs: 0, maxBuildMs: 0 };
 
@@ -158,7 +180,7 @@ export class Pieces {
       this.#cursor = at;
       let placed = !first;
       let short = true;
-      let heard: number | null = null; // where the sound added so far ends: the next piece starts there
+      let heard: Heard | null = null; // the sound added so far: the next piece starts after it
       while (mine === this.#gen && this.#cursor !== null) {
         const ahead = this.#ahead();
         if (placed && ahead > Math.min(AHEAD, Math.max(PIECE * 2, AHEAD_BYTES / this.#rate))) {
@@ -173,7 +195,11 @@ export class Pieces {
         this.stats.maxBuildMs = Math.max(this.stats.maxBuildMs, this.stats.buildMs);
         short = false;
         if (mine !== this.#gen) return;
-        await this.#put(p.bytes);
+        // One header for the whole run, then only fragments; a piece brings its own when its setup differs.
+        const { init, media } = split(p.bytes);
+        const fresh = !same(this.#init, init);
+        await this.#put(fresh ? p.bytes : media);
+        if (fresh) this.#init = init.slice();
         if (mine !== this.#gen) return;
         this.stats.pieces++;
         this.#rate = this.#rate * 0.7 + (p.bytes.byteLength / Math.max(0.5, (p.next ?? p.start + PIECE) - p.start)) * 0.3;
@@ -206,9 +232,10 @@ export class Pieces {
   }
 
   /** One piece from the key frame at or before `from`, up to the first key frame `span` seconds later. Its sound starts
-   * where the last piece's ended (`heard`): the packet across a join goes in one piece only, since Firefox for Android
-   * plays a packet sent twice twice (about 18 ms a join, a drift of 0.3%; measured on a Pixel, 2026-12-12). */
-  async #piece(from: number, span: number, heard: number | null) {
+   * right after the last piece's (`heard`): the packet across a join goes in one piece only, since Firefox for Android
+   * plays a packet sent twice twice (about 18 ms a join, a drift of 0.3%; measured on a Pixel, 2026-12-12). Packets
+   * are told apart by their place in decode order, or by time where the file gives none (docs/research). */
+  async #piece(from: number, span: number, heard: Heard | null) {
     const mb = this.#mb;
     const key = (await this.#vs.getKeyPacket(from)) ?? (await this.#vs.getFirstPacket());
     if (!key) throw new PiecesFailure('decoder_error', 'The file has no pictures.');
@@ -235,10 +262,12 @@ export class Pieces {
       const a0 = (await this.#as.getPacket(key.timestamp)) ?? (await this.#as.getFirstPacket());
       if (a0) for await (const p of this.#as.packets(a0)) {
         if (next !== null && p.timestamp >= next) break;
-        if (heard === null || p.timestamp >= heard - 1e-4) sound.push(p);
+        const sent = heard && (p.sequenceNumber >= 0 && heard.seq >= 0 ? p.sequenceNumber <= heard.seq : p.timestamp < heard.end - 1e-4);
+        if (!sent) sound.push(p);
       }
     }
     const out = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'fragmented' }), target: new mb.BufferTarget() });
+    out.setMetadataTags({ creationTime: MADE });
     const vsrc = new mb.EncodedVideoPacketSource(this.#vt.codec!);
     out.addVideoTrack(vsrc);
     const asrc = this.#at && !this.#decode ? new mb.EncodedAudioPacketSource(this.#at.codec!) : null;
@@ -269,7 +298,7 @@ export class Pieces {
     }
     await out.finalize();
     const last = sound.at(-1);
-    return { bytes: new Uint8Array(out.target.buffer!), start: key.timestamp, next, heard: last ? last.timestamp + last.duration : heard };
+    return { bytes: new Uint8Array(out.target.buffer!), start: key.timestamp, next, heard: last ? { seq: last.sequenceNumber, end: last.timestamp + last.duration } : heard };
   }
 
   /** Adds a piece; when the browser is full, lets go of what was played long ago and tries again. */
