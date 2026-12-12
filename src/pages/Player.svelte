@@ -5,6 +5,7 @@
   import { api, ApiError, art, explain, media, query, words as file } from '../lib/api.svelte.ts';
   import { feeds, Viewing, type Change } from '../lib/playback.ts';
   import { Pieces, warm } from '../lib/pieces.ts';
+  import SyncReadout from '../ui/SyncReadout.svelte';
   import { cues, pick, shown, type Cue } from '../lib/subtitles.ts';
   import { follow, type Way } from '../lib/held.ts';
   import { clock, code, DOT, language } from '../lib/text.ts';
@@ -450,6 +451,7 @@
     ] }] };
   }
   const HOW: Record<string, string> = { original_http: 'Original file, played on this phone', server_remux_progressive: 'Original picture, repackaged by the server', server_remux_hls: 'Original picture, repackaged by the server', server_transcode_hls: 'Converted by the server' };
+  let readout = $state(''); // Playback info → Sync readout, for finding drift: how the video is played, while it shows
   function info() {
     const p = viewing?.plan;
     if (!p) return;
@@ -460,6 +462,7 @@
       { label: 'Picture', value: [r.height ? `${r.height}p` : '', r.video_codec?.toUpperCase(), r.dynamic_range && r.dynamic_range !== 'sdr' ? r.dynamic_range.toUpperCase() : ''].filter(Boolean).join(' '), run: nothing, stay: true },
       { label: 'Sound', value: [r.audio_codec?.toUpperCase(), r.audio_layout].filter(Boolean).join(' '), run: nothing, stay: true },
       ...(r.bitrate_kbps ? [{ label: 'Speed', value: `${(r.bitrate_kbps / 1000).toFixed(1)} Mbps`, run: nothing, stay: true }] : []),
+      { label: 'Sync readout', value: readout ? 'On' : 'Off', run: () => { readout = readout ? '' : (HOW[p.delivery] ?? p.delivery); } },
     ] }] };
   }
   function more() {
@@ -707,6 +710,7 @@
     </div>
   {/if}
 
+  {#if readout}<SyncReadout video={() => video} pieces={() => fed} how={readout} />{/if}
   {#if nudge && !panel}
     <!-- On a sideways screen it is drawn upright for the way the phone is held. -->
     <div class="nudge" class:flip={screen.orientation?.angle === 270} style:--a="{tall ? 0 : -(screen.orientation?.angle ?? 0)}deg" role="status">

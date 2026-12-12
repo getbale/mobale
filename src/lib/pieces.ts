@@ -60,6 +60,8 @@ export class Pieces {
   #rate = 1e6; // bytes per second of the pieces so far
   #closed = false;
   #wake: (() => void) | null = null;
+  /** For the player's sync readout: pieces added, starts from a new place, and how long building a piece took. */
+  readonly stats = { pieces: 0, refills: 0, buildMs: 0, maxBuildMs: 0 };
 
   private constructor(video: HTMLVideoElement, fail: (e: PiecesFailure) => void) {
     this.#video = video;
@@ -147,6 +149,7 @@ export class Pieces {
 
   async #refill(at: number, first: boolean) {
     const mine = ++this.#gen;
+    this.stats.refills++;
     this.#wake?.();
     try {
       await this.#idle();
@@ -162,11 +165,15 @@ export class Pieces {
           this.#wake = null;
           continue;
         }
+        const t0 = performance.now();
         const p = await this.#piece(this.#cursor, short ? FIRST : PIECE);
+        this.stats.buildMs = Math.round(performance.now() - t0);
+        this.stats.maxBuildMs = Math.max(this.stats.maxBuildMs, this.stats.buildMs);
         short = false;
         if (mine !== this.#gen) return;
         await this.#put(p.bytes);
         if (mine !== this.#gen) return;
+        this.stats.pieces++;
         this.#rate = this.#rate * 0.7 + (p.bytes.byteLength / Math.max(0.5, (p.next ?? p.start + PIECE) - p.start)) * 0.3;
         this.#cursor = p.next;
         if (!placed) {
@@ -188,6 +195,7 @@ export class Pieces {
   }
 
   /** Seconds loaded ahead of the playing place. */
+  ahead() { return this.#ahead(); }
   #ahead() {
     const t = this.#video.currentTime;
     const b = this.#sb.buffered;
