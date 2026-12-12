@@ -63,7 +63,7 @@ def icon(name, size, stroke=2, color="currentColor", fill="none"):
 
 class Phone:
     def __init__(self, w=390, h=844, top=47, bottom=34, lang="en", touch=44):
-        t = self.t = phone_tokens.resolve(w, h, top, bottom, touch)
+        t = self.t = phone_tokens.resolve(w, h, top, bottom, touch=touch)
         self.p, self.c, self.lang = t["phone"], t["colors"], lang
         self.W, self.H, self.L, self.R = w, h, t["content_left"], t["content_right"]
         self.S, self.M, self.G = t["gap"]["S"], t["gap"]["M"], t["gap"]["L"]

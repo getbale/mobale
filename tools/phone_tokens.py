@@ -25,8 +25,11 @@ spec_.loader.exec_module(ui_tokens)
 class PhoneResolver(ui_tokens.Resolver):
     def __init__(self, platform):
         super().__init__(platform)
-        self.names.update(touch=platform["touch"], safe_bottom_inset=platform["safe_bottom"])
+        left, right = platform["safe_sides"]
+        self.names.update(touch=platform["touch"], safe_bottom_inset=platform["safe_bottom"], safe_left_inset=left,
+                          safe_right_inset=right, corner_radius=platform["corner"]["radius"])
         self.calls["row_fit"] = self.row_fit
+        self.calls["hypot"] = math.hypot
 
     def row_fit(self, minimum, gap, least=1):
         """Whole cards across the content width, so a row's two outer edges are the page's margins (owner 2026-12-11)."""
@@ -36,13 +39,14 @@ class PhoneResolver(ui_tokens.Resolver):
         return dict(minimum_width=minimum, count=count, width=width, pitch=width + gap)
 
 
-def resolve(w=None, h=None, top=None, bottom=None, touch=None):
+def resolve(w=None, h=None, top=None, bottom=None, left=None, right=None, touch=None):
     spec = yaml.safe_load((UI / "ui-tokens.yaml").read_text())
     phone = yaml.safe_load((ROOT / "spec" / "phone.yaml").read_text())
     p = phone["platform"]
     p["canvas"] = [w or p["canvas"][0], h or p["canvas"][1]]
     p["safe"] = [p["safe"][0], p["safe"][1] if top is None else top]
     p["safe_bottom"] = p["safe_bottom"] if bottom is None else bottom
+    p["safe_sides"] = [p["safe_sides"][0] if left is None else left, p["safe_sides"][1] if right is None else right]
     p["touch"] = touch or p["touch"]
     r = PhoneResolver(p)
     r.names["u"] = r.expression(phone["unit"])
@@ -56,4 +60,4 @@ def resolve(w=None, h=None, top=None, bottom=None, touch=None):
 
 
 if __name__ == "__main__":
-    print(json.dumps(resolve(*map(int, sys.argv[1:5])), indent=1))
+    print(json.dumps(resolve(*map(int, sys.argv[1:7])), indent=1))  # w h top bottom [left right]

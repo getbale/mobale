@@ -1,13 +1,17 @@
 # Phone inputs and phone rules, on top of Bale's docs/ui/ui-tokens.yaml (same expression language; see that file's
 # header). tools/phone_tokens.py merges the two. Everything not named here is Bale's, unchanged.
-# Extra built-in: row_fit(min, gap, least) = whole cards across the content width, as a grid's, so rows and grids share
-# their outer edges (the spec's symmetric slots, decisions.md 8).
+# Extra built-ins: row_fit(min, gap, least) = whole cards across the content width, as a grid's, so rows and grids share
+# their outer edges (the spec's symmetric slots, decisions.md 8); its width is not snapped. hypot(x, y) = the length of (x, y).
 platform:
   canvas: [390, 844]          # CSS px; the running app passes the real window
   safe: [16, 47]              # side = the page margin of both platforms and both official apps; top = env(safe-area-inset-top)
   safe_bottom: 34             # env(safe-area-inset-bottom)
   touch: 44                   # smallest comfortable touch target (Apple HIG 44 pt, WCAG 2.5.5 44 px)
-  step: 1                     # phones are 2x, 2.6x, 3x and 3.5x: only whole CSS px suit all of them
+  safe_sides: [0, 0]          # env(safe-area-inset-left/right): 0 upright; a phone held sideways has them instead of a top one
+  corner: {radius: 62, clearance: 12}  # round screen corners: 62 is the roundest iPhone (Android about 46); see phone.player.corner
+  step: 1                     # phones are 2x, 2.6x, 3x and 3.5x: whole CSS px suit all of them, so positions and heights
+                              # snap to it. Widths spread over a row (row_fit) keep their fraction, so the row ends exactly
+                              # on the margin (owner 2026-12-11).
 unit: "touch / 20"            # replaces H / 270: Bale's button (20u) becomes exactly one touch target
 derived:
   focus_reach: "0"            # no ring at rest, so cards sit on the safe line; the keyboard ring uses the margin
@@ -44,3 +48,33 @@ phone:
   # bold, and the padding. Boxes with the source's name in them fit their text.
   score_width: {imdb: "27", tmdb: "27", rt_critic: "39", rt_audience: "39", metacritic: "28", letterboxd: "27", trakt: "39"}
   sheet: {radius: "radius.panel", row: "button_height", pad: "gap.M"}
+  # Playback: the picture fills the screen, so its controls keep room from the edges and round corners themselves.
+  player:
+    room:
+      side: "max(gap.L, safe_left_inset, safe_right_inset)"   # the same on both sides, so the controls stay centred
+      top: "max(gap.M, safe_top_inset)"
+      bottom: "max(gap.M, safe_bottom_inset)"
+    # The rule behind the room: whatever is drawn keeps corner.clearance from a round screen corner. For a round
+    # control of radius r whose centre lies inside a corner of radius R: R - r - distance(centre, corner centre) >= 12.
+    # Checked here for the top bar's round buttons, the furthest into a corner (tests/layout.test.ts).
+    corner:
+      button_radius: "touch / 2"
+      top_left: "corner_radius - phone.player.corner.button_radius - hypot(corner_radius - phone.player.room.side - phone.player.corner.button_radius, corner_radius - phone.player.room.top - phone.player.corner.button_radius)"
+    top_bar: {top: "phone.player.room.top", height: "touch", gap: "phone.touch_gap"}
+    middle: {skip: "touch", play: "30u", gap: "2 * gap.L"}
+    seek:
+      height: "touch"
+      track: "2u"
+      knob: "6u"
+      overlap: "gap.S"        # the seek bar's touch area reaches up over the times above it
+    chips: {height: "pill_height", radius: "pill_radius", pad: "pill_radius", gap: "gap.S", slop: "phone.control_slop"}
+    subtitles_bottom: "phone.player.room.bottom + gap.L"
+    panel:
+      radius: "radius.panel"
+      row: "touch"
+      pad: "gap.M"
+      heading_top: "gap.M"
+      heading_bottom: "gap.S"
+      back_top: "gap.S"       # Back, fixed at the bottom, over the bottom room
+      upright_max_height: "0.75 * H"
+      sideways_width: "min(340, 0.6 * W)"
