@@ -36,12 +36,21 @@ function split(bytes: Uint8Array) {
 const same = (a: Uint8Array | null, b: Uint8Array) => !!a && a.byteLength === b.byteLength && a.every((x, k) => x === b[k]);
 
 export class PiecesFailure extends Error {
-  constructor(public why: 'network_error' | 'decoder_error' | 'unsupported', message: string) { super(message); }
+  constructor(public why: 'network_error' | 'decoder_error' | 'unsupported', message: string) { super(tidy(message)); }
 }
+/** A message without addresses: Mediabunny's name the file's, sign-in pass included. */
+const tidy = (text: string) => text.replace(/\b(https?|blob):\/\/\S+/g, '(the file)');
+/** Thrown at a step that belongs to a run a newer one replaced; never shown. */
+class Stale extends Error {}
+/** A read that failed for the network rather than for the file: a dropped connection, or the server's answer. */
+const offline = (e: unknown) => e instanceof TypeError || !navigator.onLine || /^Error fetching /.test((e as Error)?.message ?? '');
+/** Tries a failed read again a few times, then gives up, so a lost connection ends in the player's own retry rather than
+ * waiting for ever (Mediabunny's default never stops). */
+const retry = (n: number) => (n > 5 ? null : Math.min(8, 2 ** (n - 1)));
 
 let loading: Promise<typeof import('mediabunny')> | undefined;
-/** Loads Mediabunny ahead of need, as the player opens. */
-export const warm = () => (loading ??= import('mediabunny'));
+/** Loads Mediabunny ahead of need, as the player opens (again next time if loading failed). */
+export const warm = () => (loading ??= import('mediabunny').catch((e) => { loading = undefined; throw e; }));
 
 /** Sound Mobale decodes itself (Mediabunny's FFmpeg-based extensions, run in a worker), by Mediabunny's codec name. */
 const DECODERS: Record<string, () => Promise<void>> = {
@@ -90,21 +99,22 @@ export class Pieces {
     this.#fail = fail;
   }
 
-  /** Opens `url` and attaches it to `video`; `audio` is the sound track's place among the file's sound tracks. */
-  static async open(video: HTMLVideoElement, url: string, audio: number, fail: (e: PiecesFailure) => void) {
+  /** Opens `url` and attaches it to `video`; `audio` is the sound track's place among the file's sound tracks. `still`
+   * says whether it is still wanted: an open overtaken by a newer one stops before it touches the video. */
+  static async open(video: HTMLVideoElement, url: string, audio: number, fail: (e: PiecesFailure) => void, still: () => boolean) {
     const p = new Pieces(video, fail);
-    await p.#open(url, audio);
+    await p.#open(url, audio, still);
     return p;
   }
 
-  async #open(url: string, audio: number) {
+  async #open(url: string, audio: number, still: () => boolean) {
     try {
       // Follows a redirect (the public demo's relay) once, rather than on every read.
-      const [mb, first] = await Promise.all([warm(), fetch(url, { credentials: 'omit', headers: { Range: 'bytes=0-0' } })]);
+      const [mb, first] = await Promise.all([warm(), fetch(url, { credentials: 'omit', headers: { Range: 'bytes=0-0' }, signal: AbortSignal.timeout(20000) })]);
       this.#mb = mb;
       if (!first.ok) throw new PiecesFailure('network_error', `The server answered ${first.status}.`);
       void first.body?.cancel();
-      this.#input = new mb.Input({ source: new mb.UrlSource(first.url || url, { requestInit: { credentials: 'omit' } }), formats: mb.ALL_FORMATS });
+      this.#input = new mb.Input({ source: new mb.UrlSource(first.url || url, { requestInit: { credentials: 'omit' }, getRetryDelay: retry }), formats: mb.ALL_FORMATS });
       const v = await this.#input.getPrimaryVideoTrack();
       if (!v) throw new PiecesFailure('unsupported', 'The file has no picture.');
       this.#vt = v;
@@ -129,14 +139,16 @@ export class Pieces {
       if (!MediaSource.isTypeSupported(type)) throw new PiecesFailure('unsupported', `This browser can’t play ${type}.`);
       this.first = await this.#input.getFirstTimestamp();
       const duration = await this.#input.computeDuration();
-      this.#video.src = URL.createObjectURL(this.#ms);
-      await new Promise((r) => this.#ms.addEventListener('sourceopen', r, { once: true }));
-      URL.revokeObjectURL(this.#video.src);
+      if (!still()) throw new Stale();
+      const src = URL.createObjectURL(this.#ms);
+      this.#video.src = src;
+      try { await new Promise((r) => this.#ms.addEventListener('sourceopen', r, { once: true })); } finally { URL.revokeObjectURL(src); }
+      if (!still()) throw new Stale();
       this.#ms.duration = duration;
       this.#sb = this.#ms.addSourceBuffer(type);
     } catch (e) {
       this.close();
-      throw e instanceof PiecesFailure ? e : new PiecesFailure('network_error', `Couldn’t read the file: ${e}`);
+      throw e instanceof PiecesFailure || e instanceof Stale ? e : new PiecesFailure(offline(e) ? 'network_error' : 'decoder_error', `Couldn’t read the file: ${e}`);
     }
     this.#video.addEventListener('seeking', this.#seeking);
     this.#video.addEventListener('timeupdate', this.#poke);
@@ -173,11 +185,10 @@ export class Pieces {
     const mine = ++this.#gen;
     this.stats.refills++;
     this.#wake?.();
+    // At once, so a seek back into what is loaded now starts again too: all of it goes before this run adds anything.
+    this.#cursor = at;
     try {
-      await this.#idle();
-      if (mine !== this.#gen) return;
-      if (this.#sb.buffered.length) await this.#run(() => this.#sb.remove(0, Infinity));
-      this.#cursor = at;
+      if (this.#sb.buffered.length) await this.#run(mine, () => this.#sb.remove(0, Infinity));
       let placed = !first;
       let short = true;
       let heard: Heard | null = null; // the sound added so far: the next piece starts after it
@@ -189,16 +200,16 @@ export class Pieces {
           continue;
         }
         const t0 = performance.now();
-        const p = await this.#piece(this.#cursor, short ? FIRST : PIECE, heard);
+        const p = await this.#piece(this.#cursor, short ? FIRST : PIECE, heard, mine);
+        if (mine !== this.#gen) return;
         heard = p.heard;
         this.stats.buildMs = Math.round(performance.now() - t0);
         this.stats.maxBuildMs = Math.max(this.stats.maxBuildMs, this.stats.buildMs);
         short = false;
-        if (mine !== this.#gen) return;
         // One header for the whole run, then only fragments; a piece brings its own when its setup differs.
         const { init, media } = split(p.bytes);
         const fresh = !same(this.#init, init);
-        await this.#put(fresh ? p.bytes : media);
+        await this.#put(fresh ? p.bytes : media, mine);
         if (fresh) this.#init = init.slice();
         if (mine !== this.#gen) return;
         this.stats.pieces++;
@@ -216,9 +227,9 @@ export class Pieces {
         if (mine === this.#gen && this.#ms.readyState === 'open') this.#ms.endOfStream();
       }
     } catch (e) {
-      if (mine !== this.#gen || this.#closed) return;
+      if (mine !== this.#gen || this.#closed || e instanceof Stale) return;
       this.close();
-      this.#fail(e instanceof PiecesFailure ? e : new PiecesFailure('decoder_error', String(e)));
+      this.#fail(e instanceof PiecesFailure ? e : new PiecesFailure(offline(e) ? 'network_error' : 'decoder_error', String(e)));
     }
   }
 
@@ -235,7 +246,8 @@ export class Pieces {
    * right after the last piece's (`heard`): the packet across a join goes in one piece only, since Firefox for Android
    * plays a packet sent twice twice (about 18 ms a join, a drift of 0.3%; measured on a Pixel, 2026-12-12). Packets
    * are told apart by their place in decode order, or by time where the file gives none (docs/research). */
-  async #piece(from: number, span: number, heard: Heard | null) {
+  async #piece(from: number, span: number, heard: Heard | null, mine: number) {
+    const stale = () => { if (mine !== this.#gen) throw new Stale(); };
     const mb = this.#mb;
     const key = (await this.#vs.getKeyPacket(from)) ?? (await this.#vs.getFirstPacket());
     if (!key) throw new PiecesFailure('decoder_error', 'The file has no pictures.');
@@ -245,40 +257,45 @@ export class Pieces {
       if (p.type === 'key' && p.timestamp >= key.timestamp + span) { next = p.timestamp; break; }
       pictures.push(p);
     }
+    stale();
     const sound: EncodedPacket[] = [];
     const decoded: AudioSample[] = [];
-    if (this.#decode) {
-      // Exactly from this piece's start to the next one's, so the sound of two pieces neither overlaps nor leaves a gap.
-      const end = next ?? Infinity;
-      for await (const a of this.#decode.samples(key.timestamp, end)) {
-        const rate = a.sampleRate, from = a.timestamp, to = from + a.numberOfFrames / rate;
-        const head = Math.max(0, Math.round((key.timestamp - from) * rate)), tail = Math.min(a.numberOfFrames, Math.round((end - from) * rate));
-        if (tail <= head) { a.close(); continue; }
-        if (head === 0 && tail === a.numberOfFrames) decoded.push(a);
-        else { decoded.push(a.trim(head, tail)); a.close(); }
-        if (to >= end) break;
-      }
-    } else if (this.#as) {
-      const a0 = (await this.#as.getPacket(key.timestamp)) ?? (await this.#as.getFirstPacket());
-      if (a0) for await (const p of this.#as.packets(a0)) {
-        if (next !== null && p.timestamp >= next) break;
-        const sent = heard && (p.sequenceNumber >= 0 && heard.seq >= 0 ? p.sequenceNumber <= heard.seq : p.timestamp < heard.end - 1e-4);
-        if (!sent) sound.push(p);
-      }
-    }
-    const out = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'fragmented' }), target: new mb.BufferTarget() });
-    out.setMetadataTags({ creationTime: MADE });
-    const vsrc = new mb.EncodedVideoPacketSource(this.#vt.codec!);
-    out.addVideoTrack(vsrc);
-    const asrc = this.#at && !this.#decode ? new mb.EncodedAudioPacketSource(this.#at.codec!) : null;
-    // Phones play stereo: two channels keep the work and the pieces small.
-    const fsrc = this.#decode ? new mb.AudioSampleSource({ codec: 'flac', transform: { numberOfChannels: 2, sampleFormat: 's16' } }) : null;
-    if (asrc) out.addAudioTrack(asrc);
-    if (fsrc) out.addAudioTrack(fsrc);
-    await out.start();
-    // Both tracks in time order, the pictures kept in their own (decode) order.
-    let v = 0, a = 0, d = 0;
+    let d = 0; // decoded samples handed on: the rest are closed here, however the piece ends
+    let out: import('mediabunny').Output | null = null;
     try {
+      if (this.#decode) {
+        // Exactly from this piece's start to the next one's, so the sound of two pieces neither overlaps nor leaves a gap.
+        const end = next ?? Infinity;
+        for await (const a of this.#decode.samples(key.timestamp, end)) {
+          const rate = a.sampleRate, from = a.timestamp, to = from + a.numberOfFrames / rate;
+          const head = Math.max(0, Math.round((key.timestamp - from) * rate)), tail = Math.min(a.numberOfFrames, Math.round((end - from) * rate));
+          if (tail <= head) { a.close(); continue; }
+          if (head === 0 && tail === a.numberOfFrames) decoded.push(a);
+          else { decoded.push(a.trim(head, tail)); a.close(); }
+          if (to >= end) break;
+        }
+      } else if (this.#as) {
+        const a0 = (await this.#as.getPacket(key.timestamp)) ?? (await this.#as.getFirstPacket());
+        if (a0) for await (const p of this.#as.packets(a0)) {
+          if (next !== null && p.timestamp >= next) break;
+          const sent = heard && (p.sequenceNumber >= 0 && heard.seq >= 0 ? p.sequenceNumber <= heard.seq : p.timestamp < heard.end - 1e-4);
+          if (!sent) sound.push(p);
+        }
+      }
+      stale();
+      out = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'fragmented' }), target: new mb.BufferTarget() });
+      out.setMetadataTags({ creationTime: MADE });
+      const vsrc = new mb.EncodedVideoPacketSource(this.#vt.codec!);
+      // Each track's setup is given up front, so a piece without sound (after the sound has ended) keeps the same header.
+      out.addVideoTrack(vsrc, { decoderConfig: this.#vcfg });
+      const asrc = this.#at && !this.#decode ? new mb.EncodedAudioPacketSource(this.#at.codec!) : null;
+      // Phones play stereo: two channels keep the work and the pieces small.
+      const fsrc = this.#decode ? new mb.AudioSampleSource({ codec: 'flac', transform: { numberOfChannels: 2, sampleFormat: 's16' } }) : null;
+      if (asrc) out.addAudioTrack(asrc, { decoderConfig: this.#acfg! });
+      if (fsrc) out.addAudioTrack(fsrc);
+      await out.start();
+      // Both tracks in time order, the pictures kept in their own (decode) order.
+      let v = 0, a = 0;
       while (v < pictures.length || a < sound.length || d < decoded.length) {
         const vt = v < pictures.length ? pictures[v]!.timestamp : Infinity;
         const at = a < sound.length ? sound[a]!.timestamp : d < decoded.length ? decoded[d]!.timestamp : Infinity;
@@ -293,26 +310,30 @@ export class Pieces {
           decoded[d++]!.close();
         }
       }
+      await out.finalize();
+    } catch (e) {
+      if (out && out.state !== 'finalized') await out.cancel().catch(() => {});
+      throw e;
     } finally {
       for (; d < decoded.length; d++) decoded[d]!.close();
     }
-    await out.finalize();
     const last = sound.at(-1);
-    return { bytes: new Uint8Array(out.target.buffer!), start: key.timestamp, next, heard: last ? { seq: last.sequenceNumber, end: last.timestamp + last.duration } : heard };
+    return { bytes: new Uint8Array((out.target as import('mediabunny').BufferTarget).buffer!), start: key.timestamp, next, heard: last ? { seq: last.sequenceNumber, end: last.timestamp + last.duration } : heard };
   }
 
   /** Adds a piece; when the browser is full, lets go of what was played long ago and tries again. */
-  async #put(bytes: Uint8Array) {
+  async #put(bytes: Uint8Array, mine: number) {
     for (let tries = 0; ; tries++) {
       try {
         const t = this.#video.currentTime;
-        if (this.#sb.buffered.length && t - this.#sb.buffered.start(0) > BEHIND * 2) await this.#run(() => this.#sb.remove(0, t - BEHIND));
-        await this.#run(() => this.#sb.appendBuffer(bytes as BufferSource));
+        if (this.#sb.buffered.length && t - this.#sb.buffered.start(0) > BEHIND * 2) await this.#run(mine, () => this.#sb.remove(0, t - BEHIND));
+        await this.#run(mine, () => this.#sb.appendBuffer(bytes as BufferSource));
         return;
       } catch (e) {
         if ((e as DOMException)?.name !== 'QuotaExceededError' || tries > 4) throw e;
         const t = this.#video.currentTime;
-        await this.#run(() => this.#sb.remove(0, Math.max(0, t - 2)));
+        if (t - 2 <= 0) throw e; // nothing played long enough ago to let go of
+        await this.#run(mine, () => this.#sb.remove(0, t - 2));
         await new Promise((r) => setTimeout(r, 1000));
       }
     }
@@ -320,7 +341,11 @@ export class Pieces {
 
   #idle() { return this.#sb.updating ? new Promise<void>((r) => this.#sb.addEventListener('updateend', () => r(), { once: true })) : Promise.resolve(); }
 
-  #run(act: () => void) {
+  /** Changes the SourceBuffer for run `mine`: waits until it is free, and does nothing (Stale) once a newer run has begun,
+   * so a run that was replaced while it waited never adds to or takes from the next one's. */
+  async #run(mine: number, act: () => void) {
+    while (this.#sb.updating) await this.#idle();
+    if (mine !== this.#gen) throw new Stale();
     return new Promise<void>((resolve, reject) => {
       const done = () => { this.#sb.removeEventListener('error', bad); resolve(); };
       const bad = () => { this.#sb.removeEventListener('updateend', done); reject(new PiecesFailure('decoder_error', 'The browser refused a piece.')); };

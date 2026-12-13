@@ -12,7 +12,7 @@
   let lag: [number, number][] = [];
   let frames: number[] = [];
 
-  const reset = () => { since = performance.now(); lost = 0; last = null; lag = []; };
+  const reset = () => { since = performance.now(); lost = 0; last = null; lag = []; frames = []; };
   const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
   /** Milliseconds per minute, by least squares over [seconds, ms] points. */
   function trend(p: [number, number][]) {
@@ -66,7 +66,7 @@
   }
 </script>
 
-<div class="readout" role="status" aria-label="Sync readout">
+<div class="readout" role="group" aria-label="Sync readout">
   <b>{how}</b>
   {#each lines as [k, v] (k)}<span>{k}</span><span>{v}</span>{/each}
 </div>

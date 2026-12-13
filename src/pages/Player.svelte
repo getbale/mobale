@@ -4,7 +4,7 @@
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { api, ApiError, art, explain, media, query, words as file } from '../lib/api.svelte.ts';
   import { feeds, Viewing, type Change } from '../lib/playback.ts';
-  import { Pieces, warm } from '../lib/pieces.ts';
+  import { Pieces, PiecesFailure, warm } from '../lib/pieces.ts';
   import SyncReadout from '../ui/SyncReadout.svelte';
   import { cues, pick, shown, type Cue } from '../lib/subtitles.ts';
   import { follow, type Way } from '../lib/held.ts';
@@ -139,6 +139,7 @@
   async function attach(to: number) {
     const mine = turn;
     const plan = viewing!.plan;
+    delivery = plan.delivery;
     detach();
     const url = media(plan.stream.url);
     subtitles = plan.subtitle.inventory.filter((s) => !s.unplayable);
@@ -169,9 +170,10 @@
         p = await Pieces.open(video, url, plan.selected_tracks.audio?.index ?? 0, (e) => {
           console.warn('Mobale: pieces', e.message);
           if (fed === p) { fed = null; void failed(e.why === 'network_error' ? 'network_error' : 'decoder_error'); }
-        });
+        }, () => mine === turn && viewing?.plan === plan);
       } catch (e) {
-        console.warn('Mobale: pieces', e);
+        if (!(e instanceof PiecesFailure)) return; // overtaken by a newer start
+        console.warn('Mobale: pieces', e.message);
         if (mine === turn && viewing?.plan === plan) void failed((e as { why?: string }).why === 'network_error' ? 'network_error' : 'decoder_error');
         return;
       }
@@ -451,7 +453,8 @@
     ] }] };
   }
   const HOW: Record<string, string> = { original_http: 'Original file, played on this phone', server_remux_progressive: 'Original picture, repackaged by the server', server_remux_hls: 'Original picture, repackaged by the server', server_transcode_hls: 'Converted by the server' };
-  let readout = $state(''); // Playback info → Sync readout, for finding drift: how the video is played, while it shows
+  let readout = $state(false); // Playback info → Sync readout, for finding drift
+  let delivery = $state(''); // how the video playing now is played, for the readout's heading
   function info() {
     const p = viewing?.plan;
     if (!p) return;
@@ -462,7 +465,7 @@
       { label: 'Picture', value: [r.height ? `${r.height}p` : '', r.video_codec?.toUpperCase(), r.dynamic_range && r.dynamic_range !== 'sdr' ? r.dynamic_range.toUpperCase() : ''].filter(Boolean).join(' '), run: nothing, stay: true },
       { label: 'Sound', value: [r.audio_codec?.toUpperCase(), r.audio_layout].filter(Boolean).join(' '), run: nothing, stay: true },
       ...(r.bitrate_kbps ? [{ label: 'Speed', value: `${(r.bitrate_kbps / 1000).toFixed(1)} Mbps`, run: nothing, stay: true }] : []),
-      { label: 'Sync readout', value: readout ? 'On' : 'Off', run: () => { readout = readout ? '' : (HOW[p.delivery] ?? p.delivery); } },
+      { label: 'Sync readout', value: readout ? 'On' : 'Off', run: () => { readout = !readout; } },
     ] }] };
   }
   function more() {
@@ -710,7 +713,7 @@
     </div>
   {/if}
 
-  {#if readout}<SyncReadout video={() => video} pieces={() => fed} how={readout} />{/if}
+  {#if readout}<SyncReadout video={() => video} pieces={() => fed} how={HOW[delivery] ?? delivery} />{/if}
   {#if nudge && !panel}
     <!-- On a sideways screen it is drawn upright for the way the phone is held. -->
     <div class="nudge" class:flip={screen.orientation?.angle === 270} style:--a="{tall ? 0 : -(screen.orientation?.angle ?? 0)}deg" role="status">

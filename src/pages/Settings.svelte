@@ -44,11 +44,11 @@
 {#snippet accent()}
   <h2 class="title">Accent colour</h2>
   <div class="swatches">
-    <button class="sw server" class:on={kind === 'server'} aria-label="Server: your server’s colour" onclick={() => ui.close().then(() => pick(null))}><Icon name="restart" /></button>
+    <button class="sw server" class:on={kind === 'server'} aria-pressed={kind === 'server'} aria-label="Server: your server’s colour" onclick={() => ui.close().then(() => pick(null))}><Icon name="restart" /></button>
     {#each PRESETS as c (c)}
-      <button class="sw" style:background={c} aria-label="Use accent {c.toUpperCase()}" onclick={() => ui.close().then(() => pick(c))}>{#if mine === c}<span style:color={derive(c).ink}><Icon name="check" /></span>{/if}</button>
+      <button class="sw" style:background={c} aria-pressed={mine === c} aria-label="Use accent {c.toUpperCase()}" onclick={() => ui.close().then(() => pick(c))}>{#if mine === c}<span style:color={derive(c).ink}><Icon name="check" /></span>{/if}</button>
     {/each}
-    <button class="sw hue" aria-label="Custom" onclick={() => ui.close().then(custom)}>{#if kind === 'custom'}<span><Icon name="check" /></span>{/if}</button>
+    <button class="sw hue" aria-pressed={kind === 'custom'} aria-label="Custom" onclick={() => ui.close().then(custom)}>{#if kind === 'custom'}<span><Icon name="check" /></span>{/if}</button>
   </div>
   <p class="hint">{kind === 'server' ? 'Server · your server’s colour' : kind === 'preset' ? mine!.toUpperCase() : `Custom · ${mine!.toUpperCase()}`}</p>
 {/snippet}
@@ -59,7 +59,7 @@
     {#each HUES as shades, k (k)}
       <div class="triple">
         {#each shades as c (c)}
-          <button class="sw" style:background={c} aria-label="Use accent {c.toUpperCase()}" onclick={() => ui.close().then(() => pick(c))}>{#if mine === c}<span style:color={derive(c).ink}><Icon name="check" /></span>{/if}</button>
+          <button class="sw" style:background={c} aria-pressed={mine === c} aria-label="Use accent {c.toUpperCase()}" onclick={() => ui.close().then(() => pick(c))}>{#if mine === c}<span style:color={derive(c).ink}><Icon name="check" /></span>{/if}</button>
         {/each}
       </div>
     {/each}
@@ -113,7 +113,7 @@
         <h2>What loads from us</h2>
         <p>Only the app itself, from {location.host}. Nothing you watch or search, and no sign-in, passes through us.</p>
         <h2>On this phone</h2>
-        <p>Your sign-in, the profile you chose and your colours stay in this browser until you sign out.</p>
+        <p>Your sign-in and the profile you chose stay in this browser until you sign out. Your accent colours and each server’s own colour stay until you clear this site’s data in the browser.</p>
         <h2>Pictures and links</h2>
         <p>Artwork and profile pictures load from your server, or from where it points: some artwork from TMDB, preset profile pictures from DiceBear. Trailers open YouTube only when you tap one.</p>
         {#if DEMO}

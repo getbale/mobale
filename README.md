@@ -85,7 +85,7 @@ too old to answer other addresses.
 ## License
 
 [GNU AGPL v3.0 or later](LICENSE), the same license as Silo and Bale. If you run a changed copy for others, offer them
-its source; the profile menu's **Source code** row points here.
+its source; **Settings → Source code** points here.
 
 The Mobale and Bale names and logos are not covered by the AGPL: they're the author's own, all rights reserved. If you
 publish a fork, give it its own name and icon.
