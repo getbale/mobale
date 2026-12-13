@@ -86,3 +86,28 @@ header only when it changes.
   for both. The cause is still unknown. Mobale never feeds pieces to Chrome (`feeds()` in `src/lib/playback.ts`
   is Firefox for Android only), so this doesn't affect the app. If pieces ever reach Chrome, measure again
   there before keeping one header per run.
+
+## 7. Second investigation (2026-12-13)
+
+An independent look (Codex gpt-6.3-astra) confirmed the cause above and found smaller problems:
+
+- The old pieces held 180 doubled 20 ms Opus packets in 200 joins: 179.8 ms/min, the drift measured on the Pixel.
+  Removing only those packets' entries from the old files stopped desktop Firefox decoding any packet twice. Gecko
+  doesn't drop an audio packet whose time equals one it already has; AudioSink plays both, and video follows the audio
+  clock.
+- Piece 0's edit list (the Opus start) makes its header differ from the next piece's. Firefox then counts the sound as
+  a new stream and restarts the Opus decoder, which drops pre-skip again: 312 samples (6.5 ms) of silence once, at the
+  first join. A header kept the same for the whole run avoids it; one Mediabunny output per run would do that (not
+  done yet).
+- A run that starts after a jump needs Opus sound from 80 ms before it (Firefox's own seek preroll); without it the
+  decoder's first 6.5 ms are silent. Since then Mobale starts a new run's Opus 80 ms early.
+- Converted sound (Dolby, DTS) decoded afresh for every piece began a few samples off at joins (up to 0.54 ms). One
+  decoder now runs through the whole run, and the result matches a continuous conversion byte for byte. Converted sound
+  that ended before the picture left a piece without a sound track, which both browsers refused; it is now filled with
+  silence.
+- Chrome's decoded sound was identical for pieces with and without repeated headers, so the +11.6 ms/min reading on the
+  phone is unexplained; the measuring path (microphone buffering) is the more likely cause. The test page now leaves
+  out rows with no beep instead of counting them as 0, ignores noisy rows, takes each row's median, shows the
+  trend's uncertainty and reports a single jump in delay as a jump, not a drift.
+- The steady offsets (Firefox about −55 ms, Chrome about +160 ms) include the microphone path and the page's own
+  detection; they don't measure lip-sync.

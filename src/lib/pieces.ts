@@ -20,6 +20,19 @@ const MADE = new Date('2000-01-01T00:00:00Z');
 
 /** Where the sound sent so far ends: the last packet's place in decode order, and its end. */
 interface Heard { seq: number; end: number }
+/** What one run (from a start or a jump to its end) carries from piece to piece. */
+interface Run {
+  heard: Heard | null;
+  /** Sound decoded here: one decoder for the whole run, so every piece's sound continues the last one's sample for
+   * sample (a new decoder per piece starts a few samples off; measured 2026-12-12, docs/research). */
+  samples: AsyncGenerator<AudioSample, void, unknown> | null;
+  /** A decoded sample that reaches into the next piece. */
+  hold: AudioSample | null;
+  /** The decoded sound has ended. */
+  done: boolean;
+}
+/** Opus needs this much sound before a jump to settle; Firefox asks for the same when it seeks (MediaSourceDemuxer). */
+const OPUS_PREROLL = 0.08;
 
 /** Splits an MP4 into its header (`ftyp` + `moov`: the initialization segment) and the rest (`moof` + `mdat` pairs). */
 function split(bytes: Uint8Array) {
@@ -84,6 +97,7 @@ export class Pieces {
   #vcfg!: VideoDecoderConfig;
   #acfg: AudioDecoderConfig | null = null;
   #decode: AudioSampleSink | null = null; // set when the sound is decoded here and sent on as FLAC
+  #hz = 48000; // the decoded sound's sample rate
   #gen = 0; // rises with every refill from a new place, so an older one stops
   #cursor: number | null = null; // where the next piece starts; null at the end
   #rate = 1e6; // bytes per second of the pieces so far
@@ -133,6 +147,7 @@ export class Pieces {
       if (this.#at && sound && !MediaSource.isTypeSupported(`video/mp4; codecs="${picture},${sound}"`) && DECODERS[this.#at.codec!]) {
         await Promise.all([once(this.#at.codec!, DECODERS[this.#at.codec!]!), flac()]);
         this.#decode = new mb.AudioSampleSink(this.#at);
+        this.#hz = await this.#at.getSampleRate();
         sound = 'flac';
       }
       const type = `video/mp4; codecs="${[picture, sound].filter(Boolean).join(',')}"`;
@@ -191,40 +206,44 @@ export class Pieces {
       if (this.#sb.buffered.length) await this.#run(mine, () => this.#sb.remove(0, Infinity));
       let placed = !first;
       let short = true;
-      let heard: Heard | null = null; // the sound added so far: the next piece starts after it
-      while (mine === this.#gen && this.#cursor !== null) {
-        const ahead = this.#ahead();
-        if (placed && ahead > Math.min(AHEAD, Math.max(PIECE * 2, AHEAD_BYTES / this.#rate))) {
-          await new Promise<void>((r) => { this.#wake = r; setTimeout(r, 1000); });
-          this.#wake = null;
-          continue;
+      const run: Run = { heard: null, samples: null, hold: null, done: false };
+      try {
+        while (mine === this.#gen && this.#cursor !== null) {
+          const ahead = this.#ahead();
+          if (placed && ahead > Math.min(AHEAD, Math.max(PIECE * 2, AHEAD_BYTES / this.#rate))) {
+            await new Promise<void>((r) => { this.#wake = r; setTimeout(r, 1000); });
+            this.#wake = null;
+            continue;
+          }
+          const t0 = performance.now();
+          const p = await this.#piece(this.#cursor, short ? FIRST : PIECE, run, mine);
+          if (mine !== this.#gen) return;
+          this.stats.buildMs = Math.round(performance.now() - t0);
+          this.stats.maxBuildMs = Math.max(this.stats.maxBuildMs, this.stats.buildMs);
+          short = false;
+          // One header for the whole run, then only fragments; a piece brings its own when its setup differs.
+          const { init, media } = split(p.bytes);
+          const fresh = !same(this.#init, init);
+          await this.#put(fresh ? p.bytes : media, mine);
+          if (fresh) this.#init = init.slice();
+          if (mine !== this.#gen) return;
+          this.stats.pieces++;
+          this.#rate = this.#rate * 0.7 + (p.bytes.byteLength / Math.max(0.5, (p.next ?? p.start + PIECE) - p.start)) * 0.3;
+          this.#cursor = p.next;
+          if (!placed) {
+            placed = true;
+            // The first key frame can be a little before the place asked for: start on what is there.
+            const b = this.#sb.buffered;
+            this.#video.currentTime = b.length && at < b.start(0) ? b.start(0) : at;
+          }
         }
-        const t0 = performance.now();
-        const p = await this.#piece(this.#cursor, short ? FIRST : PIECE, heard, mine);
-        if (mine !== this.#gen) return;
-        heard = p.heard;
-        this.stats.buildMs = Math.round(performance.now() - t0);
-        this.stats.maxBuildMs = Math.max(this.stats.maxBuildMs, this.stats.buildMs);
-        short = false;
-        // One header for the whole run, then only fragments; a piece brings its own when its setup differs.
-        const { init, media } = split(p.bytes);
-        const fresh = !same(this.#init, init);
-        await this.#put(fresh ? p.bytes : media, mine);
-        if (fresh) this.#init = init.slice();
-        if (mine !== this.#gen) return;
-        this.stats.pieces++;
-        this.#rate = this.#rate * 0.7 + (p.bytes.byteLength / Math.max(0.5, (p.next ?? p.start + PIECE) - p.start)) * 0.3;
-        this.#cursor = p.next;
-        if (!placed) {
-          placed = true;
-          // The first key frame can be a little before the place asked for: start on what is there.
-          const b = this.#sb.buffered;
-          this.#video.currentTime = b.length && at < b.start(0) ? b.start(0) : at;
+        if (mine === this.#gen && this.#cursor === null && this.#ms.readyState === 'open') {
+          await this.#idle();
+          if (mine === this.#gen && this.#ms.readyState === 'open') this.#ms.endOfStream();
         }
-      }
-      if (mine === this.#gen && this.#cursor === null && this.#ms.readyState === 'open') {
-        await this.#idle();
-        if (mine === this.#gen && this.#ms.readyState === 'open') this.#ms.endOfStream();
+      } finally {
+        run.hold?.close();
+        void run.samples?.return().catch(() => {});
       }
     } catch (e) {
       if (mine !== this.#gen || this.#closed || e instanceof Stale) return;
@@ -246,7 +265,8 @@ export class Pieces {
    * right after the last piece's (`heard`): the packet across a join goes in one piece only, since Firefox for Android
    * plays a packet sent twice twice (about 18 ms a join, a drift of 0.3%; measured on a Pixel, 2026-12-12). Packets
    * are told apart by their place in decode order, or by time where the file gives none (docs/research). */
-  async #piece(from: number, span: number, heard: Heard | null, mine: number) {
+  async #piece(from: number, span: number, run: Run, mine: number) {
+    const heard = run.heard;
     const stale = () => { if (mine !== this.#gen) throw new Stale(); };
     const mb = this.#mb;
     const key = (await this.#vs.getKeyPacket(from)) ?? (await this.#vs.getFirstPacket());
@@ -265,17 +285,36 @@ export class Pieces {
     try {
       if (this.#decode) {
         // Exactly from this piece's start to the next one's, so the sound of two pieces neither overlaps nor leaves a gap.
-        const end = next ?? Infinity;
-        for await (const a of this.#decode.samples(key.timestamp, end)) {
-          const rate = a.sampleRate, from = a.timestamp, to = from + a.numberOfFrames / rate;
+        const last = pictures.at(-1);
+        const end = next ?? (last ? last.timestamp + last.duration : key.timestamp);
+        run.samples ??= this.#decode.samples(key.timestamp, Infinity);
+        let rate = 0, reached = key.timestamp;
+        while (!run.done) {
+          const a = run.hold ?? (await run.samples.next()).value;
+          run.hold = null;
+          if (!a) { run.done = true; break; }
+          rate = a.sampleRate;
+          const from = a.timestamp, to = from + a.numberOfFrames / rate;
+          if (from >= end) { run.hold = a; break; }
           const head = Math.max(0, Math.round((key.timestamp - from) * rate)), tail = Math.min(a.numberOfFrames, Math.round((end - from) * rate));
+          if (to > end) run.hold = a.clone(); // the rest belongs to the next piece
           if (tail <= head) { a.close(); continue; }
           if (head === 0 && tail === a.numberOfFrames) decoded.push(a);
           else { decoded.push(a.trim(head, tail)); a.close(); }
+          reached = from + tail / rate;
           if (to >= end) break;
         }
+        // Where there is no sound (it ended before the picture, or starts later), silence: every piece must carry the
+        // sound track, or the browser refuses it ("Initialization segment misses expected flac track").
+        if (!decoded.length || run.done) {
+          rate ||= this.#hz;
+          const at = decoded.length ? reached : key.timestamp, frames = Math.round((end - at) * rate);
+          if (frames > 0 && Number.isFinite(frames)) decoded.push(new mb.AudioSample({ data: new Int16Array(frames * 2), format: 's16', numberOfChannels: 2, sampleRate: rate, timestamp: at }));
+        }
       } else if (this.#as) {
-        const a0 = (await this.#as.getPacket(key.timestamp)) ?? (await this.#as.getFirstPacket());
+        // A new run (a start or a jump) begins a little earlier, so an Opus decoder has settled by the key frame.
+        const back = !heard && this.#at!.codec === 'opus' ? OPUS_PREROLL : 0;
+        const a0 = (await this.#as.getPacket(key.timestamp - back)) ?? (await this.#as.getFirstPacket());
         if (a0) for await (const p of this.#as.packets(a0)) {
           if (next !== null && p.timestamp >= next) break;
           const sent = heard && (p.sequenceNumber >= 0 && heard.seq >= 0 ? p.sequenceNumber <= heard.seq : p.timestamp < heard.end - 1e-4);
@@ -318,7 +357,8 @@ export class Pieces {
       for (; d < decoded.length; d++) decoded[d]!.close();
     }
     const last = sound.at(-1);
-    return { bytes: new Uint8Array((out.target as import('mediabunny').BufferTarget).buffer!), start: key.timestamp, next, heard: last ? { seq: last.sequenceNumber, end: last.timestamp + last.duration } : heard };
+    run.heard = last ? { seq: last.sequenceNumber, end: last.timestamp + last.duration } : heard;
+    return { bytes: new Uint8Array((out.target as import('mediabunny').BufferTarget).buffer!), start: key.timestamp, next };
   }
 
   /** Adds a piece; when the browser is full, lets go of what was played long ago and tries again. */
