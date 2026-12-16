@@ -25,12 +25,23 @@ export function choose(colour: string | null) {
   apply(colour ?? (store.session ? known(store.session.base) : null));
 }
 
+/** Rises with every server Mobale turns to (or leaves), so a branding answer that comes late for a server no longer in
+ * use is kept for next time but never painted over the current one's. */
+let turn = 0;
+
+/** No server any more (signed out, or Change server): the spec's default colour, whatever is still on its way. */
+export function leaveServer() {
+  turn++;
+  apply(null);
+}
+
 /**
  * Takes a server's accent from its public branding (`/api/v2/theme/branding`, no sign-in needed). The spec caches it
  * per server so nothing changes colour after launch: a known server keeps last time's colour until the next start;
  * a new one takes its colour as soon as it is known. A profile's own choice wins over both.
  */
 export async function useServer(base: string) {
+  const mine = ++turn;
   const had = base in read(KEY);
   apply(chosen() ?? known(base));
   let colour = '', name = '';
@@ -43,5 +54,5 @@ export async function useServer(base: string) {
   } catch { return; }
   write(KEY, { ...read(KEY), [base]: colour });
   write(NAMES, { ...read(NAMES), [base]: name });
-  if (!had) apply(chosen() ?? colour);
+  if (!had && mine === turn) apply(chosen() ?? colour);
 }
