@@ -127,6 +127,11 @@ Mediabunny's own HLS writer uses (there is no public one in 1.66.7). Fragments a
   before letting anything out, which would stall a continuous output. The mix uses the same formulas and gave the same
   bytes for stereo sources. The old code also failed on 5.1 sound at the end of a file: it padded stereo silence after
   6-channel samples, which the encoder refuses.
+- 7.1 sound is mixed the same way: centre, sides and backs at -3 dB each, no LFE (before, only left and right were
+  kept). The decoders keep FFmpeg's channel order (L R C LFE BL BR SL SR): checked by correlating Mediabunny's decoding
+  of a public 7.1 E-AC-3 sample (samples.ffmpeg.org) against ffmpeg's, 1.000 for every channel. The mix matched
+  ffmpeg's `pan` with the same weights to within 2 steps (rounding), with no clipping on that sample; pieces equalled
+  a single piece byte for byte, and it played to the end in desktop Firefox with no dropped frames.
 - Checked on a test file with seven sound tracks (AC-3 48 and 44.1 kHz, AC-3 5.1, E-AC-3, DTS, AAC, Opus). Each run
   cut into 13 fragments gave the same decoded sound, byte for byte, as the same run written as one fragment. All seven
   played to the end in desktop Firefox with no dropped frames and one buffered range. A file whose sound ends at

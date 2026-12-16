@@ -53,8 +53,9 @@ const OPUS_PREROLL = 0.08;
 /** Silence is sent in short samples, so the encoder never holds a whole piece of it back (it keeps one sample in hand). */
 const QUIET = 0.1;
 
-/** Decoded sound as 16-bit stereo, mixed as Mediabunny's own resampler does (it can't be used here: it holds 5 s back
- * before letting any out, which a continuous run would wait on). Phones play stereo; two channels keep the work small. */
+/** Decoded sound as 16-bit stereo, mixed as Mediabunny's own resampler does, and 7.1 the same way: centre, sides and
+ * backs at -3 dB, no LFE. (The resampler can't be used here: it holds 5 s back before letting any out, which a
+ * continuous run would wait on.) Phones play stereo; two channels keep the work small. */
 function stereo(mb: typeof import('mediabunny'), a: AudioSample) {
   const n = a.numberOfChannels, frames = a.numberOfFrames;
   const ch = (c: number) => { const b = new Float32Array(frames); a.copyTo(b, { planeIndex: c, format: 'f32-planar' }); return b; };
@@ -70,6 +71,11 @@ function stereo(mb: typeof import('mediabunny'), a: AudioSample) {
   } else if (n === 6) { // L R C LFE SL SR
     const [l, r, c, , sl, sr] = [0, 1, 2, -1, 4, 5].map((x) => (x < 0 ? null : ch(x)));
     for (let k = 0; k < frames; k++) put(k, l![k]! + Math.SQRT1_2 * (c![k]! + sl![k]!), r![k]! + Math.SQRT1_2 * (c![k]! + sr![k]!));
+  } else if (n === 8) { // L R C LFE BL BR SL SR (FFmpeg's order, which the decoders keep; checked on a 7.1 E-AC-3 sample)
+    const [l, r, c, , bl, br, sl, sr] = [0, 1, 2, -1, 4, 5, 6, 7].map((x) => (x < 0 ? null : ch(x)));
+    for (let k = 0; k < frames; k++) {
+      put(k, l![k]! + Math.SQRT1_2 * (c![k]! + sl![k]! + bl![k]!), r![k]! + Math.SQRT1_2 * (c![k]! + sr![k]! + br![k]!));
+    }
   } else { const l = ch(0), r = ch(1); for (let k = 0; k < frames; k++) put(k, l[k]!, r[k]!); }
   return new mb.AudioSample({ data: out, format: 's16', numberOfChannels: 2, sampleRate: a.sampleRate, timestamp: a.timestamp });
 }
