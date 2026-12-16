@@ -52,6 +52,11 @@ const UNEVEN = 3;
 /** Opus needs this much sound before a jump to settle; Firefox asks for the same when it seeks (MediaSourceDemuxer). */
 const OPUS_PREROLL = 0.08;
 
+/** A run's sound starts this long before the place asked for (#soundFrom). */
+const LEAD = 0.1;
+/** Decoded sound that starts this long after the last ended has silence put between (a run's first piece). */
+const GAP = 0.001;
+
 /** Silence is sent in short samples, so the encoder never holds a whole piece of it back (it keeps one sample in hand). */
 const QUIET = 0.1;
 
@@ -329,8 +334,18 @@ export class Pieces {
         // Exactly from this piece's start to the next one's, so the sound of two pieces neither overlaps nor leaves a gap.
         const last = pictures.at(-1);
         const end = next ?? (last ? last.timestamp + last.duration : key.timestamp);
-        run.samples ??= this.#decode.samples(key.timestamp, Infinity);
-        let rate = 0, reached = key.timestamp;
+        // A run's sound starts where play starts (#soundFrom), with silence from the key frame up to there.
+        run.samples ??= this.#decode.samples(this.#soundFrom(key.timestamp, from), Infinity);
+        let rate = this.#hz, reached = key.timestamp, heardAny = false;
+        // Silence from where the sound so far ends up to `to`: the sound track must go on, or the browser waits for it.
+        const silence = (to: number) => {
+          for (let left = Math.round((to - reached) * rate); left > 0 && Number.isFinite(left);) {
+            const frames = Math.min(left, Math.round(rate * QUIET));
+            decoded.push(new mb.AudioSample({ data: new Int16Array(frames * 2), format: 's16', numberOfChannels: 2, sampleRate: rate, timestamp: reached }));
+            reached += frames / rate;
+            left -= frames;
+          }
+        };
         while (!run.done) {
           const a = run.hold ?? (await run.samples.next()).value;
           run.hold = null;
@@ -341,27 +356,20 @@ export class Pieces {
           const head = Math.max(0, Math.round((key.timestamp - from) * rate)), tail = Math.min(a.numberOfFrames, Math.round((end - from) * rate));
           if (to > end) run.hold = a.clone(); // the rest belongs to the next piece
           if (tail <= head) { a.close(); continue; }
+          if (from + head / rate - reached > GAP) silence(from + head / rate); // a run's first sound starts after its key frame
           const part = head === 0 && tail === a.numberOfFrames ? a : a.trim(head, tail);
           try { decoded.push(stereo(mb, part)); } finally { part.close(); if (part !== a) a.close(); }
+          heardAny = true;
           reached = from + tail / rate;
           if (to >= end) break;
         }
-        // Where there is no sound (it ended before the picture, or starts later), silence: the sound track must go on, or
-        // the browser waits for it.
-        if (!decoded.length || run.done) {
-          rate ||= this.#hz;
-          let at = decoded.length ? reached : key.timestamp;
-          for (let left = Math.round((end - at) * rate); left > 0 && Number.isFinite(left);) {
-            const frames = Math.min(left, Math.round(rate * QUIET));
-            decoded.push(new mb.AudioSample({ data: new Int16Array(frames * 2), format: 's16', numberOfChannels: 2, sampleRate: rate, timestamp: at }));
-            at += frames / rate;
-            left -= frames;
-          }
-        }
+        // Where there is no sound (it ended before the picture, starts later, or starts after this piece), silence.
+        if (!heardAny || run.done) silence(end);
       } else if (this.#as) {
-        // A new run (a start or a jump) begins a little earlier, so an Opus decoder has settled by the key frame.
+        // A new run (a start or a jump) starts its sound where play starts (#soundFrom), a little earlier for Opus, so its
+        // decoder has settled by then.
         const back = !heard && this.#at!.codec === 'opus' ? OPUS_PREROLL : 0;
-        const a0 = (await this.#as.getPacket(key.timestamp - back)) ?? (await this.#as.getFirstPacket());
+        const a0 = (await this.#as.getPacket((heard ? key.timestamp : this.#soundFrom(key.timestamp, from)) - back)) ?? (await this.#as.getFirstPacket());
         if (a0) for await (const p of this.#as.packets(a0)) {
           if (next !== null && p.timestamp >= next) break;
           const sent = heard && (p.sequenceNumber >= 0 && heard.seq >= 0 ? p.sequenceNumber <= heard.seq : p.timestamp < heard.end - 1e-4);
@@ -404,6 +412,12 @@ export class Pieces {
     run.bytes = [];
     return { bytes, start: key.timestamp, next };
   }
+
+  /** Where a run's sound starts: just before the place asked for rather than at the key frame before it, since play
+   * starts there (the picture from the key frame is only decoded, never shown). The sound's own search from the key
+   * frame's time read the file again from an earlier index entry: 9 MB and 3.5 s on the demo's DTS file, on every
+   * jump (measured 2026-12-16); at the place asked for, it finds what the picture's search has just read. */
+  #soundFrom(key: number, asked: number) { return Math.max(key, asked - LEAD); }
 
   /** Opens the run's MP4. Fragments are cut by hand, one per piece (`#cut`), never by Mediabunny on its own. */
   async #begin(run: Run) {
