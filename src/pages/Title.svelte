@@ -6,7 +6,7 @@
   import { px, screen } from '../lib/screen.svelte.ts';
   import { code, details, fileLine, minutes, progress } from '../lib/text.ts';
   import type { Detail, Episode, Item, Season } from '../lib/types.ts';
-  import { marks, openPerson, play, ui, type Mark, type Route } from '../lib/ui.svelte.ts';
+  import { hold, marks, openPerson, play, ui, type Mark, type Route, type Row as MenuRow } from '../lib/ui.svelte.ts';
   import Card from '../ui/Card.svelte';
   import Facts from '../ui/Facts.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -22,6 +22,7 @@
   let seasons = $state.raw<Season[]>([]);
   let episodes = $state.raw<Record<number, Episode[]>>({});
   let season = $state(0);
+  let picked = $state<string | null>(null); // the episode chosen on the rail; none: the next one (play_content_id)
   let y = $state(0);
   let view: HTMLDivElement;
   let rail = $state<HTMLDivElement>();
@@ -47,6 +48,8 @@
       if (rail) {
         const list = episodes[season] ?? [];
         const k = list.findIndex((e) => (route.episode && !again ? e.episode_number === route.episode : e.content_id === got.play_content_id));
+        // An episode route chooses that episode (PM-Series-1); after a playback the page follows the next one again.
+        picked = route.episode && !again ? (list[k]?.content_id ?? null) : null;
         toSlot(start(season) + Math.max(0, k), 'instant');
         around();
       }
@@ -108,9 +111,31 @@
   };
 
   // ---- Play
-  const next = $derived(d?.type === 'series' ? Object.values(episodes).flat().find((e) => e.content_id === d!.play_content_id) : undefined);
-  const p = $derived(next ? (next.user_data?.is_in_progress || !next.user_data?.played ? progress(next.user_data) : null) : d?.type === 'series' ? null : progress(d ?? undefined) ?? progress(d?.user_data));
+  // A tap on an episode chooses it (Silo's phone apps); Play, the synopsis and More follow the chosen one, and a tap on
+  // the chosen one plays it (owner 2026-12-15, mockup docs/mockups/episode-tap.png).
+  const all = $derived(Object.values(episodes).flat());
+  const next = $derived(d?.type === 'series' ? (all.find((e) => e.content_id === picked) ?? all.find((e) => e.content_id === d!.play_content_id)) : undefined);
+  const started = (e: Episode) => (e.user_data?.is_in_progress || !e.user_data?.played ? progress(e.user_data) : null);
+  const p = $derived(next ? started(next) : d?.type === 'series' ? null : progress(d ?? undefined) ?? progress(d?.user_data));
   const playLabel = $derived([p ? 'Resume' : 'Play', next ? code(next.season_number, next.episode_number) : ''].filter(Boolean).join(' '));
+  const heading = (e: Episode) => `${e.episode_number}. ${e.title}`;
+  const seenState = (e: Episode) => ({ content_id: e.content_id, user_state: { played: !!e.user_data?.played } });
+  function tapEpisode(e: Episode) {
+    if (e.content_id === next?.content_id) play(d!, e.content_id);
+    else picked = e.content_id;
+  }
+  function episodeMenu(e: Episode) {
+    const at = started(e);
+    const seen = marks.get(seenState(e), 'played');
+    const listed = marks.get(e, 'in_watchlist');
+    const rows: MenuRow[] = [
+      { icon: 'play', label: at ? 'Resume' : 'Play', run: () => play(d!, e.content_id) },
+      ...(at ? [{ icon: 'restart' as const, label: 'Play from the start', run: () => play(d!, e.content_id, true) }] : []),
+      { icon: listed ? 'check' : 'plus', label: listed ? 'Remove from watchlist' : 'Add to watchlist', run: () => marks.toggle(e, 'in_watchlist') },
+      { icon: 'eye', label: seen ? 'Mark as unwatched' : 'Mark as watched', run: () => marks.toggle(seenState(e), 'played') },
+    ];
+    ui.open({ title: heading(e), rows });
+  }
 
   const trailer = $derived(d?.videos?.map((v) => (v.site?.toLowerCase() === 'youtube' && v.site_key ? `https://www.youtube.com/watch?v=${encodeURIComponent(v.site_key)}` : '')).find(Boolean));
   const file = $derived(d?.versions?.map(fileLine).join('\n') ?? '');
@@ -120,7 +145,8 @@
     ...(file ? [{ icon: 'info' as const, label: 'File details', run: () => ui.open({ title: 'File details', text: file, rows: [] }) }] : []),
   ] });
   const ACTS: [Mark, 'heart' | 'plus' | 'eye', string][] = [['is_favorite', 'heart', 'Favorite'], ['in_watchlist', 'plus', 'Watchlist'], ['played', 'eye', 'Watched']];
-  const reader = () => { if (d?.overview) ui.open({ title: d.title, text: d.overview, rows: [] }); };
+  const synopsis = $derived(next?.overview || d?.overview || '');
+  const reader = () => { if (synopsis) ui.open({ title: next ? heading(next) : d!.title, text: synopsis, rows: [] }); };
 </script>
 
 <div class="view solid" style="--foot:var(--bottom)" bind:this={view} onscroll={() => (y = view.scrollTop)}>
@@ -141,7 +167,7 @@
         {#if trailer || file || p}<button onclick={more}><i><Icon name="ellipsis" /></i><span>More</span></button>{/if}
       </div>
       </div>
-      <div class="syn two" role="button" tabindex="0" onclick={reader} onkeydown={(e) => e.key === 'Enter' && reader()}>{d.overview ?? ''}</div>
+      <div class="syn two" role="button" tabindex="0" onclick={reader} onkeydown={(e) => e.key === 'Enter' && reader()}>{#if next}<b>{heading(next)}</b>{'  '}{/if}{synopsis}</div>
       <div class="q one">{details(d) || ' '}</div>
     </div>
     {#if seasons.length}
@@ -156,11 +182,15 @@
           {#each { length: count(x.season_number) } as _, k (k)}
             {@const e = episodes[x.season_number]?.[k]}
             {@const ep = progress(e?.user_data?.is_in_progress ? e.user_data : undefined)}
-            <button class="card wide" style:width="{s.wide}px" onclick={() => e && play(d!, e.content_id)}>
+            {@const chosen = !!e && e.content_id === next?.content_id}
+            <button class="card wide" class:chosen style:width="{s.wide}px" aria-current={chosen || undefined}
+              aria-label={e ? `${heading(e)}${chosen ? ', chosen: tap to play' : ''}` : undefined}
+              use:hold={e ? () => episodeMenu(e) : undefined} onclick={() => e && tapEpisode(e)}>
               <span class="pic">
                 {#if e}<Pic src={e.still_url ?? d.backdrop_url} hash={e.still_url ? e.still_thumbhash : d.backdrop_thumbhash} fallback={e.title} />{/if}
-                {#if e?.user_data?.played}<span class="seen"><Icon name="check" size={13} /></span>{/if}
+                {#if e && marks.get(seenState(e), 'played')}<span class="seen"><Icon name="check" size={13} /></span>{/if}
                 {#if ep}<span class="bar"><i style:width="{ep.percent}%"></i></span>{/if}
+                {#if chosen}<span class="go"><Icon name="play" size={13} fill="currentColor" /></span>{/if}
               </span>
               <span class="ti one">{e ? `${e.episode_number}  ${e.title}` : ' '}</span>
               <span class="su one">{e ? (ep?.left ?? minutes(e.runtime)) || ' ' : ' '}</span>
@@ -201,6 +231,12 @@
 </header>
 
 <style>
-  .eps { margin-bottom: var(--L); }
+  /* Room for the chosen card's outline, which the rail would clip. */
+  .eps { padding-block: 5px; margin-block: -5px calc(var(--L) - 5px); }
+  .eps .chosen .pic { outline: 2px solid var(--acc); outline-offset: 3px; }
+  /* Silo's phone apps: a play disc in the middle of the chosen episode's still. */
+  .go { position: absolute; left: 50%; top: 50%; width: calc(var(--pill) + var(--S)); height: calc(var(--pill) + var(--S)); translate: -50% -50%;
+    border-radius: 50%; background: #fffffff0; color: #111; display: grid; place-items: center; }
+  .syn b { font-weight: 600; }
   .syn { cursor: pointer; }
 </style>
