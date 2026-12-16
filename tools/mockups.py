@@ -184,7 +184,7 @@ class Phone:
             sd = seeds[i % len(seeds)]
             self.card(self.L + i * slot["pitch"], y, w, h, kind, sd, (titles or TITLES)[(i if titles else sd) % len(titles or TITLES)],
                       subs[i % len(subs)] if subs else None, progs[i % len(progs)] if progs else None, states[i % len(states)] if states else None,
-                      ["4K", "1080P"][i % 2] if badges else None, plays)
+                      ["4K", "1080P"][i % 2] if badges else None, plays and bool(states) and states[i % len(states)] == "picked")
         return y + h + self.S + self.x["body"]["line"] + (self.x["caption"]["line"] if subs else 0) + self.G
 
     def pill(self, label, sel=False, chevron=False, press=False, shade=None, glyph=None):
@@ -865,8 +865,9 @@ def profile_menu():
 
 
 # ---- Episodes on a series page (owner 2026-12-15: a tap started the episode at once, so its synopsis and "from the
-# start" were out of reach). Silo's phone apps (iOS PhoneEpisodeRail, Android EpisodeList): a tap selects the episode,
-# the page's Play and synopsis follow it, a play disc on the still plays it at once, press and hold opens its menu.
+# start" were out of reach). After Silo's phone apps (iOS PhoneEpisodeRail, Android EpisodeList): a tap chooses the
+# episode and the page's Play and synopsis follow it; press and hold opens its menu. Owner's change: the play disc shows
+# on the chosen episode only, and a tap on the chosen episode plays it.
 EP_SYN = {4: ("All Hands", "Everyone on the platform has a reason to be elsewhere when the night train is cancelled."),
           5: ("Thin Ice", "A wire from the coast goes unanswered for nine days, and Ines walks out across the bay to find out why.")}
 
@@ -933,7 +934,7 @@ SHEETS = {
     "home": lambda: [home().out("A (recommended)"), home(hero=True).out("B: with Bale's hero"), home(top=True).out("C: menu at the top")],
     "library": lambda: [library().out("Movies"), library(scrolled=True, letters=True).out("Scrolled, letters open"), library(empty=True).out("Nothing matches the filters")],
     "detail": lambda: [movie().out("Movie"), series().out("Series"), series_scrolled().out("Series, scrolled")],
-    "episode-tap": lambda: [episodes_open().out("1 Opens on the next episode", 180), episodes_picked().out("2 Tap episode 5: Play and the synopsis follow it", 180),
+    "episode-tap": lambda: [episodes_open().out("1 Opens on the next episode", 180), episodes_picked().out("2 Tap episode 5: chosen; tap again to play", 180),
                             episodes_more().out("3 More: from the start", 180), episodes_hold().out("4 Press and hold an episode", 180)],
     "episodes": lambda: [series_scrolled().out("A: side to side (recommended)"), series_scrolled(listed=True).out("B: list")],
     "states": lambda: [states().out("Touch"), menu().out("Press and hold a card")],
