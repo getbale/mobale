@@ -136,3 +136,9 @@ Mediabunny's own HLS writer uses (there is no public one in 1.66.7). Fragments a
   cut into 13 fragments gave the same decoded sound, byte for byte, as the same run written as one fragment. All seven
   played to the end in desktop Firefox with no dropped frames and one buffered range. A file whose sound ends at
   2.85 s of 23 s also played to the end.
+- Copied sound (Opus, AAC) that ends long before the picture froze the picture where it ended: the browser plays only
+  where both are loaded, Mobale saw nothing loaded ahead and kept loading, and on a 10-minute test file Firefox let go of
+  everything before the end was reached, so playback never resumed. Sound that ends 3 s or more before the picture, or
+  starts 3 s or more after it, is now decoded on the phone and sent as FLAC with silence where there is none. Checked in
+  desktop Firefox: Opus ending at 10 s of 600 s, AAC ending at 10 s, Opus starting at 10 s, and a jump to 300 s all
+  played on, keeping about 30 s loaded ahead; full-length Opus is still copied.

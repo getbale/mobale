@@ -47,6 +47,8 @@ interface Run {
   encoded: number;
 }
 const fresh = (): Run => ({ heard: null, samples: null, hold: null, done: false, out: null, video: null, copied: null, flac: null, bytes: [], encoded: 0 });
+/** Copied sound that ends this long before the picture, or starts this long after it, is decoded here instead (#open). */
+const UNEVEN = 3;
 /** Opus needs this much sound before a jump to settle; Firefox asks for the same when it seeks (MediaSourceDemuxer). */
 const OPUS_PREROLL = 0.08;
 
@@ -179,6 +181,19 @@ export class Pieces {
         this.#decode = new mb.AudioSampleSink(this.#at);
         this.#hz = await this.#at.getSampleRate();
         sound = 'flac';
+      }
+      // The browser plays only where both picture and sound are loaded, so copied sound that stops early would freeze the
+      // picture at its end until the rest of the file was loaded (and a long file never is: the browser lets go of the
+      // start to make room). Such sound is decoded here and sent on as FLAC, with silence where there is none, as Dolby
+      // and DTS are. Rare: a commentary or a track cut short.
+      if (this.#at && sound && !this.#decode) {
+        const [vFrom, vTo, aFrom, aTo] = await Promise.all([v.getFirstTimestamp(), v.computeDuration(), this.#at.getFirstTimestamp(), this.#at.computeDuration()]);
+        if ((aTo < vTo - UNEVEN || aFrom > vFrom + UNEVEN) && (await this.#at.canDecode()) && MediaSource.isTypeSupported(`video/mp4; codecs="${picture},flac"`)) {
+          await flac();
+          this.#decode = new mb.AudioSampleSink(this.#at);
+          this.#hz = await this.#at.getSampleRate();
+          sound = 'flac';
+        }
       }
       const type = `video/mp4; codecs="${[picture, sound].filter(Boolean).join(',')}"`;
       if (!MediaSource.isTypeSupported(type)) throw new PiecesFailure('unsupported', `This browser can’t play ${type}.`);
