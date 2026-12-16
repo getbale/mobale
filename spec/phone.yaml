@@ -32,17 +32,23 @@ phone:
   row_art: {poster: "snap(phone.row.poster.width * 1.5)", wide: "snap(phone.row.wide.width * (1 / aspect.wide))"}
   grid_art: "snap(slots.poster.width * 1.5)"
   grid_row_gap: "gap.M"
-  # Detail: Bale's info box still hangs from the first-row line; the line leaves a heading and half a wide card showing.
-  line: "safe_bottom - tab_height - gap.M - snap(phone.row_art.wide / 2)"
+  # Home's hero over a first row of wide cards (Continue Watching): the row rests whole, an L above the tabs; the art
+  # ends where the hero's facts line starts (facts, M, two synopsis lines, S, genres, L, then the row's heading).
+  home:
+    line: "safe_bottom - phone.tabs.height - gap.L - (text.heading.line + gap.M + phone.row_art.wide + gap.S + 2 * text.body.line) - gap.L"
+    art: "max(snap(W * 9 / 16), phone.home.line - gap.L - text.body.line - gap.S - 2 * text.body.line - gap.S - text.body.line)"
+  # Detail (owner 2026-12-15: one backdrop for Home and Detail): its art is Home's, so a title opened from Home's hero
+  # keeps the picture's size and crop. Bale's info box stacks down from the art's bottom; the first-row line ends it.
   detail:
-    details_top: "phone.line - gap.L - text.body.line"
-    synopsis_top: "phone.detail.details_top - gap.S - count.synopsis_lines * text.body.line"
-    actions_top: "phone.detail.synopsis_top - gap.M - text.caption.line - gap.S - touch"
-    play_top: "phone.detail.actions_top - gap.M - button_height"
-    meta_top: "phone.detail.play_top - gap.M - text.body.line"
+    art_bottom: "phone.home.art"
+    meta_top: "phone.detail.art_bottom"
     logo_bottom: "phone.detail.meta_top - gap.M"
     logo_top: "phone.detail.logo_bottom - logo_slot_max_height"
-    art_bottom: "max(phone.detail.meta_top, snap(W * 9 / 16))"
+    play_top: "phone.detail.meta_top + text.body.line + gap.M"
+    actions_top: "phone.detail.play_top + button_height + gap.M"
+    synopsis_top: "phone.detail.actions_top + touch + gap.S + text.caption.line + gap.M"
+    details_top: "phone.detail.synopsis_top + count.synopsis_lines * text.body.line + gap.S"
+  line: "phone.detail.details_top + text.body.line + gap.L"
   pressed: {card_veil: "0.14", step_up: "0.04"}
   # One width for a source's score boxes: its longest score ("4.4", "100" or "100%", as Bale's; 4 is the widest figure) at caption size in
   # bold, and the padding. Boxes with the source's name in them fit their text.

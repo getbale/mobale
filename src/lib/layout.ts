@@ -19,7 +19,8 @@ export function layout(w: number, h: number, top: number, bottom: number) {
   const grid = fit(w - 2 * SIDE, T.cardPoster);
   const poster = grid.width;
   const wide = fit(w - 2 * SIDE, T.cardWide, 2).width;
-  const line = h - bottom - T.pill - GAP.M - Math.floor(Math.floor((wide * 9) / 16) / 2);
+  // Wide windows: Bale's info box hangs from the first-row line, which leaves a heading and half a wide card showing.
+  const rowLine = h - bottom - T.pill - GAP.M - Math.floor(Math.floor((wide * 9) / 16) / 2);
   const wider = w >= WIDE;
   // Home opens with its first row whole, resting an L above the tabs; the hero has what is above that.
   const home = (row: number) => {
@@ -28,18 +29,20 @@ export function layout(w: number, h: number, top: number, bottom: number) {
     return { line: at, art: wider ? above : Math.max(Math.floor((w * 9) / 16), above - 34 - GAP.S - 17) };
   };
   const heading = 22 + GAP.M;
-  const synopsis = line - GAP.L - 17 - GAP.S - 34;
-  // 16:9 across the screen, but never below the first row's line: a wide window would push the art past the hero.
-  const artMin = Math.min(Math.floor((w * 9) / 16), line);
+  const homeWide = home(heading + Math.floor((wide * 9) / 16) + GAP.S + 34);
+  // Phones: one backdrop for Home and Detail (owner 2026-12-15), so a title opened from Home's hero keeps the picture's
+  // size and crop. Detail's info box stacks down from the art's bottom: facts, Play, the actions, the synopsis, details.
+  const detailArt = wider ? rowLine - GAP.L - 17 - GAP.S : homeWide.art;
+  const line = wider ? rowLine : detailArt + 17 + GAP.M + BAR + GAP.M + (BAR + GAP.S + 17) + GAP.M + 34 + GAP.S + 17 + GAP.L;
   return {
     w, h, top, bottom, poster, wide, line, wider,
     cast: poster,
     grid,
     contentTop: top + BAR + GAP.S,
-    /** Detail's artwork ends where its facts line starts. */
-    detailArt: wider ? line - GAP.L - 17 - GAP.S : Math.max(artMin, synopsis - GAP.M - 69 - GAP.M - BAR - GAP.M - 17),
+    /** Detail's artwork ends where its facts line starts; on a phone it is Home's. */
+    detailArt,
     /** Home's hero, over a first row of wide cards (two lines under them) or of posters. */
-    home: { wide: home(heading + Math.floor((wide * 9) / 16) + GAP.S + 34), poster: home(heading + Math.floor(poster * 1.5) + GAP.S + 17) },
+    home: { wide: homeWide, poster: home(heading + Math.floor(poster * 1.5) + GAP.S + 17) },
   };
 }
 export type Layout = ReturnType<typeof layout>;
