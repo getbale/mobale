@@ -73,6 +73,7 @@ class Phone:
         self.x = {k: t["text"][k] for k in t["text"]}
         self.cw = t["content_width"]
         self.o = []
+        self.fixed = []  # drawn over the page and not scrolled with it: the Back circle, sheets
         self.accent = t["accent"]["default"]
         self.bg = self.c["page_background"]
 
@@ -117,6 +118,7 @@ class Phone:
         bar = self.p["bar"]
         flip = "transform:scaleX(-1);" if self.lang in RTL else ""
         self.a(self.L, bar["top"], None, bar["height"], f"display:flex;align-items:center;{flip}", self.circle("chevron-left"))
+        self.fixed.append(self.o.pop())
 
     def tabs(self, sel=0):
         p = self.p["tabs"]
@@ -145,7 +147,7 @@ class Phone:
         return (f"<div style='position:absolute;inset-inline-start:{8 * k}px;top:{8 * k}px;font:600 {f}px \"Plus Jakarta Sans\";line-height:1;letter-spacing:.025em;"
                 f"padding:{2 * k + .5}px {8 * k}px;border-radius:99px;background:rgba(0,0,0,.6);border:.5px solid rgba(255,255,255,.15)'>{label}</div>")
 
-    def card(self, x, y, w, h, kind, seed, title, sub=None, prog=None, state=None, badge=None):
+    def card(self, x, y, w, h, kind, seed, title, sub=None, prog=None, state=None, badge=None, play=False):
         rad = self.t["radius"]["poster" if kind == "poster" else "card"] if kind != "cast" else w
         pic = art(seed, 200 if kind != "wide" else 320, {"poster": 300, "wide": 180, "cast": 200}[kind], title if kind == "poster" else None)
         if kind == "wide":
@@ -161,14 +163,18 @@ class Phone:
         if state == "watched":
             d = self.t["watch_badge_size"]
             inner += f"<div style='position:absolute;inset-inline-end:{self.S}px;top:{self.S}px;width:{d}px;height:{d}px;border-radius:50%;background:rgba(0,0,0,.6);display:grid;place-items:center'>{icon('check', 13, 2.4)}</div>"
-        ring = "outline:2px solid #fff;outline-offset:4px;" if state == "key" else ""
+        if play:  # Silo's phone apps: a play disc in the still's middle, a full touch target round it
+            d = self.t["tab_height"] + self.S
+            inner += (f"<div style='position:absolute;left:50%;top:50%;width:{d}px;height:{d}px;margin:-{d / 2}px 0 0 -{d / 2}px;border-radius:50%;background:rgba(255,255,255,.94);display:grid;place-items:center'>"
+                      "<svg width='13' height='13' viewBox='0 0 24 24'><path d='M6 3.5v17l14-8.5z' fill='#111'/></svg></div>")
+        ring = "outline:2px solid #fff;outline-offset:4px;" if state == "key" else f"outline:2px solid {self.accent};outline-offset:3px;" if state == "picked" else ""
         self.a(x, y, w, h, f"border-radius:{rad}px;overflow:hidden;{ring}", inner)
         al = "text-align:center;" if kind == "cast" else ""
         line = "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"
         subd = f"<div style='{self.font('caption')}color:{self.c['text']['quaternary']};{line}'>{E(sub)}</div>" if sub else ""
         self.a(x, y + h + self.S, w, None, al, f"<div style='{self.font('body')}color:{self.c['text']['tertiary']};{line}'>{E(title)}</div>{subd}")
 
-    def row(self, y, kind, heading, seeds, titles=None, subs=None, progs=None, states=None, count=None, badges=False):
+    def row(self, y, kind, heading, seeds, titles=None, subs=None, progs=None, states=None, count=None, badges=False, plays=False):
         slot = self.p["row"][kind]
         w = slot["width"]
         h = w if kind == "cast" else self.p["row_art"][kind]
@@ -178,7 +184,7 @@ class Phone:
             sd = seeds[i % len(seeds)]
             self.card(self.L + i * slot["pitch"], y, w, h, kind, sd, (titles or TITLES)[(i if titles else sd) % len(titles or TITLES)],
                       subs[i % len(subs)] if subs else None, progs[i % len(progs)] if progs else None, states[i % len(states)] if states else None,
-                      ["4K", "1080P"][i % 2] if badges else None)
+                      ["4K", "1080P"][i % 2] if badges else None, plays)
         return y + h + self.S + self.x["body"]["line"] + (self.x["caption"]["line"] if subs else 0) + self.G
 
     def pill(self, label, sel=False, chevron=False, press=False, shade=None, glyph=None):
@@ -235,7 +241,7 @@ class Phone:
         return (f"<span style='display:inline-block;box-sizing:border-box;min-width:{self.t['phone']['score_width'].get(src, 0)}px;text-align:center;height:{b['height']}px;line-height:{b['height']}px;padding:0 {b['padding_x']}px;border-radius:{b['radius']}px;background:{c['fill']};"
                 f"box-shadow:inset 0 0 0 1px {c['outline']};font:700 {self.x['caption']['size']}px Inter;line-height:{b['height']}px;vertical-align:middle;text-shadow:none'><span style='{ink}'>{score}</span></span>")
 
-    def detail(self, title, seed, meta, syn, details, play, prog=None, sub=None, lines=1, loading=False, on=()):
+    def detail(self, title, seed, meta, syn, details, play, prog=None, sub=None, lines=1, loading=False, on=(), syn_html=None):
         """Detail's hero. `lines` = lines a caption needs; the stack hangs from the first-row line, so it grows upward."""
         d = dict(self.p["detail"])
         lift = (lines - 1) * 17
@@ -258,7 +264,7 @@ class Phone:
         self.a(self.L, d["meta_top"], self.cw, None, self.font("body") + f"color:{self.c['text']['secondary']};{one}", m)
         self.a(self.L, d["play_top"], self.cw, None, "", self.button(play, "play", self.cw, prog=prog, sub=sub))
         self.actions(d["actions_top"], lines=lines, on=on)
-        self.a(self.L, d["synopsis_top"], self.cw, None, self.font("body") + "display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;", E(syn))
+        self.a(self.L, d["synopsis_top"], self.cw, None, self.font("body") + "display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;", syn_html or E(syn))
         self.a(self.L, d["details_top"], self.cw, None, self.font("body") + f"color:{self.c['text']['quaternary']};{one}", E(details))
 
     def skeleton(self, x, y, w, h, r):
@@ -271,7 +277,7 @@ class Phone:
                f"<span style='font-size:11px;letter-spacing:1px;opacity:.9'>●●● ▮</span></div>") if self.TOP else ""
         ind = f"<div style='position:absolute;bottom:8px;left:50%;width:134px;margin-left:-67px;height:5px;border-radius:3px;background:rgba(255,255,255,.85)'></div>" if self.H - self.BOT else ""
         return (f"<div class=ph><div class=cap>{E(label)}</div><div lang={self.lang} {ar} style='position:relative;width:{self.W}px;height:{self.H}px;border-radius:44px;overflow:hidden;background:{GLOW + ',' if getattr(self, 'glow', False) else ''}{self.bg};color:#fff'>"
-                f"{''.join(self.o)}{bar}{ind}</div></div>")
+                f"<div style='position:absolute;inset:0;transform:translateY(-{scroll}px)'>{''.join(self.o)}</div>{''.join(self.fixed)}{bar}{ind}</div></div>")
 
 
 SYN = "When the harbor freezes over, a ferry pilot and a retired mapmaker follow a light that appears only on the longest night, and find a town that no chart admits to."
@@ -752,9 +758,9 @@ def settings(notes="row", groups=None):
 
 
 def sheet(f, title, body, hint=None):
-    f.o.append("<div style='position:absolute;inset:0;background:rgba(0,0,0,.4)'></div>")
+    f.fixed.append("<div style='position:absolute;inset:0;background:rgba(0,0,0,.4)'></div>")
     h = f"<div style='{f.font('caption')}color:{f.c['text']['secondary']};padding:{f.M}px {f.M}px 0'>{E(hint)}</div>" if hint else ""
-    f.o.append(f"<div style='position:absolute;left:0;right:0;bottom:0;background:{f.c['surface']['panel']};border-radius:{f.t['radius']['panel']}px {f.t['radius']['panel']}px 0 0;padding:{f.M}px 0 {f.H - f.BOT + f.S}px;box-shadow:0 13px 44px rgba(0,0,0,.5)'>"
+    f.fixed.append(f"<div style='position:absolute;left:0;right:0;bottom:0;background:{f.c['surface']['panel']};border-radius:{f.t['radius']['panel']}px {f.t['radius']['panel']}px 0 0;padding:{f.M}px 0 {f.H - f.BOT + f.S}px;box-shadow:0 13px 44px rgba(0,0,0,.5)'>"
                f"<div style='{f.font('heading', 600)}padding:0 {f.M}px {f.M}px'>{E(title)}</div>{body}{h}</div>")
 
 
@@ -858,6 +864,61 @@ def profile_menu():
     return f
 
 
+# ---- Episodes on a series page (owner 2026-12-15: a tap started the episode at once, so its synopsis and "from the
+# start" were out of reach). Silo's phone apps (iOS PhoneEpisodeRail, Android EpisodeList): a tap selects the episode,
+# the page's Play and synopsis follow it, a play disc on the still plays it at once, press and hold opens its menu.
+EP_SYN = {4: ("All Hands", "Everyone on the platform has a reason to be elsewhere when the night train is cancelled."),
+          5: ("Thin Ice", "A wire from the coast goes unanswered for nine days, and Ines walks out across the bay to find out why.")}
+
+
+def episode_hero(f, n, resume):
+    t, o = EP_SYN[n]
+    code = f"S02E{n:02d}"
+    syn = f"<b style='font-weight:600'>{E(f'{n}. {t}')}</b>&nbsp;&nbsp;{E(o)}"
+    f.detail("Juniper Station", 6, ["2022", "4 Seasons", "TV-14", "Drama"], "", "Mira Okafor · English 5.1 · Subtitles off · HD",
+             f.s("detail_resumeEpisodeCode" if resume else "detail_playEpisodeCode", code), prog=.6 if resume else None,
+             sub=f.s("shell_card_minutesLeft", 21) if resume else None, syn_html=syn)
+
+
+def episode_rail(f, picked):
+    y = f.p["line"]
+    season_pills(f, y)
+    f.row(y + f.t["tab_height"] + f.M, "wide", None, [4, 5], ["4 All Hands", "5 Thin Ice"], ["21 min left", "51 min"], [.6, None],
+          ["picked" if picked == 4 else None, "picked" if picked == 5 else None], plays=True)
+
+
+def episodes_open():
+    f = Phone()
+    episode_hero(f, 4, True)
+    episode_rail(f, 4)
+    f.backbar()
+    return f
+
+
+def episodes_picked():
+    f = Phone()
+    episode_hero(f, 5, False)
+    episode_rail(f, 5)
+    f.backbar()
+    return f
+
+
+def menu_rows(f, rows):
+    return "".join(f"<div style='height:{f.t['button_height']}px;display:flex;align-items:center;gap:{f.M}px;padding:0 {f.M}px;{f.font('body')}'>{icon(g, 17)}{E(x)}</div>" for g, x in rows)
+
+
+def episodes_more():
+    f = episodes_open()
+    sheet(f, "Juniper Station", menu_rows(f, [("rotate-ccw", "Play from the start"), ("film", "Trailer"), ("info", "File details")]))
+    return f
+
+
+def episodes_hold():
+    f = episodes_open()
+    sheet(f, "4. All Hands", menu_rows(f, [("play", "Resume"), ("rotate-ccw", "Play from the start"), ("plus", "Add to watchlist"), ("eye", "Mark as watched")]))
+    return f
+
+
 SHEETS = {
     "settings": lambda: [profile_menu().out("1 Profile menu: Settings"), settings().out("2 A: a note under each row"), settings("group").out("2 B: a note under each group"),
                          accent_sheet().out("3 Accent colour"), custom_sheet().out("4 Custom accent")],
@@ -872,6 +933,8 @@ SHEETS = {
     "home": lambda: [home().out("A (recommended)"), home(hero=True).out("B: with Bale's hero"), home(top=True).out("C: menu at the top")],
     "library": lambda: [library().out("Movies"), library(scrolled=True, letters=True).out("Scrolled, letters open"), library(empty=True).out("Nothing matches the filters")],
     "detail": lambda: [movie().out("Movie"), series().out("Series"), series_scrolled().out("Series, scrolled")],
+    "episode-tap": lambda: [episodes_open().out("1 Opens on the next episode", 180), episodes_picked().out("2 Tap episode 5: Play and the synopsis follow it", 180),
+                            episodes_more().out("3 More: from the start", 180), episodes_hold().out("4 Press and hold an episode", 180)],
     "episodes": lambda: [series_scrolled().out("A: side to side (recommended)"), series_scrolled(listed=True).out("B: list")],
     "states": lambda: [states().out("Touch"), menu().out("Press and hold a card")],
     "loading": lambda: [home(loading=True).out("Home"), library(loading=True).out("Library"), movie(loading=True).out("Detail")],
