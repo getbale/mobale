@@ -113,7 +113,7 @@
         <h2>What loads from us</h2>
         <p>Only the app itself, from {location.host}. Nothing you watch or search, and no sign-in, passes through us.</p>
         <h2>On this phone</h2>
-        <p>Your sign-in and the profile you chose stay in this browser until you sign out. Your accent colours and each server’s own colour stay until you clear this site’s data in the browser.</p>
+        <p>Your sign-in and the profile you chose stay in this browser until you sign out, and so do your last Home page and the posters and backdrops you’ve seen, so Mobale opens quickly. Your accent colours and each server’s own colour stay until you clear this site’s data in the browser.</p>
         <h2>Pictures and links</h2>
         <p>Artwork and profile pictures load from your server, or from where it points: some artwork from TMDB, preset profile pictures from DiceBear. Trailers open YouTube only when you tap one.</p>
         {#if DEMO}

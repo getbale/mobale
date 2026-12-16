@@ -28,6 +28,14 @@ function save(session: Session | null) {
     if (session) localStorage.setItem(KEY, JSON.stringify(session));
     else localStorage.removeItem(KEY);
   } catch { /* private browsing: signed in until the page closes */ }
+  // Signed out: nothing of this person's stays behind (the last Home, and artwork kept by the service worker).
+  if (!session) forget();
+}
+/** What Mobale keeps of the signed-in person's server between visits. */
+export const HOME = 'mobale.home';
+function forget() {
+  try { localStorage.removeItem(HOME); } catch { /* not kept */ }
+  if (typeof caches !== 'undefined') void caches.delete('mobale-art').catch(() => {});
 }
 
 export class ApiError extends Error {

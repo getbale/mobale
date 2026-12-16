@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { api, query } from '../lib/api.svelte.ts';
+  import { api, HOME, query, store } from '../lib/api.svelte.ts';
   import { px, screen } from '../lib/screen.svelte.ts';
   import { VIDEO } from '../lib/text.ts';
   import type { Section } from '../lib/types.ts';
@@ -23,6 +23,16 @@
   let expectHero = $state(false);
   try { expectHero = localStorage.getItem('mobale.hero') === '1'; } catch { /* not remembered */ }
 
+  // The last Home, shown at once when the phone has closed Mobale in the meantime, and replaced as soon as the server
+  // answers. Only this person's, and for 3 days at most: its pictures come from the service worker's store, as their
+  // links may have run out (a server changes them every 72 hours).
+  const who = (() => { const s = store.session; return s ? `${s.base} ${s.user} ${s.profile?.id ?? ''}` : ''; })();
+  const KEEP = 72 * 3600_000;
+  try {
+    const kept = JSON.parse(localStorage.getItem(HOME) ?? 'null') as { who: string; at: number; sections: Section[] } | null;
+    if (kept?.who === who && Date.now() - kept.at < KEEP) sections = kept.sections;
+  } catch { /* nothing kept */ }
+
   async function load() {
     if (loading) return;
     loading = true;
@@ -30,10 +40,14 @@
     try {
       const s = screen.at;
       const r = await api<{ sections: Section[] }>(`/home/sections?${query({ poster_width: px(s.poster), backdrop_width: px(Math.min(1280, Math.max(s.w, (s.home.wide.art * 16) / 9))), logo_width: px(320) })}`);
-      sections = r.sections
+      const fresh = r.sections
         .map((x) => ({ ...x, items: x.items.filter((i) => VIDEO.includes(i.type)) }))
         .filter((x) => x.items.length);
+      const text = JSON.stringify(fresh);
+      if (!sections || JSON.stringify(sections) !== text) sections = fresh;
       loaded = Date.now();
+      if (store.session && who === `${store.session.base} ${store.session.user} ${store.session.profile?.id ?? ''}`)
+        try { localStorage.setItem(HOME, JSON.stringify({ who, at: loaded, sections: fresh })); } catch { /* full, or private browsing */ }
       try { localStorage.setItem('mobale.hero', sections.some(isHero) ? '1' : '0'); } catch { /* as above */ }
     } catch (e) { if (!sections) failed = e; }
     loading = false;

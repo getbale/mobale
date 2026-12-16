@@ -24,3 +24,6 @@ if (/firefox/i.test(navigator.userAgent) && /android/i.test(navigator.userAgent)
 }
 
 mount(App, { target: document.getElementById('app')! });
+
+// Opens without the network, and keeps artwork (worker/sw.js). Only on https or this computer, where browsers allow it.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => {});
