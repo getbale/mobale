@@ -2,6 +2,7 @@
   // The player (demo/player.html, approved). Layout and gestures after Silo's Android player.
   import type HlsType from 'hls.js';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
+  import { ask, early } from '../lib/ahead.ts';
   import { api, ApiError, art, explain, media, query, words as file } from '../lib/api.svelte.ts';
   import { feeds, Viewing, type Change } from '../lib/playback.ts';
   import { Pieces, PiecesFailure, warm } from '../lib/pieces.ts';
@@ -72,7 +73,7 @@
     loading = true; problem = ''; starting = at ? `Resuming at ${clock(at)}` : 'Starting';
     subtitles = []; subtitle = null; lines = []; words = ''; marks = []; pictures = null; next = null; nextLeft = null; nextNo = false; skipping = null;
     try {
-      const got = await api<Watch>(`/watch/${encodeURIComponent(content)}`);
+      const got = await ask<Watch>(`/watch/${encodeURIComponent(content)}`);
       if (mine !== turn) return;
       what = got;
       const u = got.user_data;
@@ -294,6 +295,7 @@
       if (m && intros === 'Always') { seek(m.end_seconds); skipping = null; } else { skipping = m; skipUntil = Date.now() + 8000; }
     } else if (skipping && Date.now() > skipUntil) skipping = null;
     if (next && !nextNo && length && t >= endsAt()) {
+      if (nextLeft === null) early(`/watch/${encodeURIComponent(next.content_id)}`); // the next episode's details, as its card appears
       nextLeft ??= 10;
       if (on && !panel && scrub === null) nextLeft -= 0.1;
       if (nextLeft <= 0) return playNext();

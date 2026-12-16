@@ -1,6 +1,7 @@
 <script lang="ts">
   import { badge, code, DOT, progress } from '../lib/text.ts';
   import type { Item } from '../lib/types.ts';
+  import { pressAhead } from '../lib/ahead.ts';
   import { cardMenu, hold, marks, openTitle } from '../lib/ui.svelte.ts';
   import Icon from './Icon.svelte';
   import Pic from './Pic.svelte';
@@ -20,7 +21,7 @@
   const quality = $derived(badge(item.overlay_summary?.resolution));
 </script>
 
-<button class="card" class:wide class:poster={!wide} style:width={width ? `${width}px` : '100%'} use:hold={() => cardMenu(item)} onclick={() => openTitle(item)}>
+<button class="card" class:wide class:poster={!wide} style:width={width ? `${width}px` : '100%'} use:hold={() => cardMenu(item)} use:pressAhead={item} onclick={() => openTitle(item)}>
   <span class="pic">
     <Pic {...pic} fallback={label} />
     {#if quality && !wide}<span class="badge">{quality}</span>{/if}

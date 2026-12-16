@@ -1,4 +1,5 @@
 import type { IconName } from './icons.ts';
+import { aheadTitle, titleOf } from './ahead.ts';
 import { api, explain } from './api.svelte.ts';
 import { screen } from './screen.svelte.ts';
 import type { Item, UserState } from './types.ts';
@@ -156,8 +157,9 @@ export async function upright() {
 
 // ---- titles
 export const openTitle = (i: Item) => {
+  aheadTitle(i); // asked at once and side by side, while the page opens
   const series = i.type === 'episode' || i.type === 'season' ? i.series_id : undefined;
-  const id = encodeURIComponent(series ?? i.content_id);
+  const id = encodeURIComponent(titleOf(i));
   const at = series && i.season_number !== undefined ? `?s=${i.season_number}${i.episode_number ? `&e=${i.episode_number}` : ''}` : '';
   ui.go(`#/title/${id}${at}`);
 };

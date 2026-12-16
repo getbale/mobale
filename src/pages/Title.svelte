@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { api, query } from '../lib/api.svelte.ts';
+  import { ask, detailPath, episodesPath, seasonsPath } from '../lib/ahead.ts';
+  import { api } from '../lib/api.svelte.ts';
   import { GAP } from '../lib/layout.ts';
   import { px, screen } from '../lib/screen.svelte.ts';
   import { code, details, fileLine, minutes, progress } from '../lib/text.ts';
@@ -32,9 +33,9 @@
     failed = null;
     try {
       if (again) asked.clear();
-      const got = await api<Detail>(`/catalog/items/${id}?${query({ backdrop_width: px(Math.min(1280, Math.max(s.w, (s.detailArt * 16) / 9))), logo_width: px(320), photo_width: px(s.cast) })}`);
+      const got = await ask<Detail>(detailPath(route.id));
       if (got.type === 'series') {
-        const all = (await api<{ items: Season[] }>(`/catalog/series/${id}/seasons?include_artwork=false`)).items;
+        const all = (await ask<{ items: Season[] }>(seasonsPath(route.id))).items;
         // Specials come after the numbered seasons.
         seasons = all.filter((x) => x.episode_count !== 0).sort((a, b) => (a.season_number || 1e6) - (b.season_number || 1e6));
         const want = (again ? undefined : route.season) ?? got.play_season_number;
@@ -61,7 +62,7 @@
     if (asked.has(n)) return;
     asked.add(n);
     try {
-      const items = (await api<{ items: Episode[] }>(`/catalog/series/${id}/seasons/${n}/episodes?still_width=${px(s.wide)}`)).items;
+      const items = (await ask<{ items: Episode[] }>(episodesPath(route.id, n))).items;
       const before = start(n) < slot() ? count(n) : 0;
       const from = rail?.scrollLeft ?? 0;
       episodes = { ...episodes, [n]: items };
