@@ -102,7 +102,7 @@ async function probe() {
 }
 let phone: ReturnType<typeof probe> | undefined;
 
-// ---- where Dolby and DTS sound is converted (Settings → Audio; owner 2026-12-16, mockup docs/mockups/settings-sound.png).
+// ---- where Dolby and DTS sound is converted (Settings → Audio; owner 2026-12-15, mockup docs/mockups/settings-sound.png).
 // On this phone (the default) Mobale decodes it and sends it on as FLAC (pieces.ts); on the server, Silo is told this
 // phone can't play it, so it converts it. Kept per phone: the right choice depends on the phone and its connection.
 const SOUND = 'mobale.sound';
@@ -123,7 +123,7 @@ export const whole = () => feeds() && /firefox/i.test(navigator.userAgent);
 let direct: { containers: string[]; audio: string[] } | null = null; // what the browser plays by itself, from probe
 
 /** Whether Mobale feeds this plan's file to the player itself. Chrome for Android only does so where its own playback
- * can't (owner 2026-12-16): a container it doesn't read (Matroska), sound it can't decode (Dolby, DTS), or a sound track
+ * can't (owner 2026-12-15): a container it doesn't read (Matroska), sound it can't decode (Dolby, DTS), or a sound track
  * other than the first, which the browser can't pick. Anything else plays as it does in any browser. */
 export function piecesFor(plan: Plan, version: WatchVersion | null) {
   if (plan.delivery !== 'original_http' || !feeds()) return false;

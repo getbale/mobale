@@ -90,7 +90,7 @@ Firefox play every file clean).
 - Step 2: a wasm build to set up, plus checking battery and heat on a real phone.
 - Until it is proven, it runs only on Firefox for Android (where it helps most); others keep today's path.
 
-## Chrome for Android, limited (owner 2026-12-16)
+## Chrome for Android, limited (owner 2026-12-15)
 
 - Chrome for Android now tells the server what pieces can play (Matroska, Dolby and DTS sound, any sound track), but
   uses pieces only where its own playback can't: sound it can't decode, a container it doesn't read, or a sound track
