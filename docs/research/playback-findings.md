@@ -97,8 +97,7 @@ An independent look (Codex gpt-6.3-astra) confirmed the cause above and found sm
   clock.
 - Piece 0's edit list (the Opus start) makes its header differ from the next piece's. Firefox then counts the sound as
   a new stream and restarts the Opus decoder, which drops pre-skip again: 312 samples (6.5 ms) of silence once, at the
-  first join. A header kept the same for the whole run avoids it; one Mediabunny output per run would do that (not
-  done yet).
+  first join. A header kept the same for the whole run avoids it; see §8.
 - A run that starts after a jump needs Opus sound from 80 ms before it (Firefox's own seek preroll); without it the
   decoder's first 6.5 ms are silent. Since then Mobale starts a new run's Opus 80 ms early.
 - Converted sound (Dolby, DTS) decoded afresh for every piece began a few samples off at joins (up to 0.54 ms). One
@@ -111,3 +110,24 @@ An independent look (Codex gpt-6.3-astra) confirmed the cause above and found sm
   trend's uncertainty and reports a single jump in delay as a jump, not a drift.
 - The steady offsets (Firefox about −55 ms, Chrome about +160 ms) include the microphone path and the page's own
   detection; they don't measure lip-sync.
+
+## 8. One MP4 per run (2026-12-15)
+
+Each run (from a start or a jump to its end) is now one Mediabunny output: its header (`ftyp` + `moov`) once, then one
+`moof` + `mdat` fragment per piece, cut by hand through the muxer's `forceFragmentFinalization`, the internal call
+Mediabunny's own HLS writer uses (there is no public one in 1.66.7). Fragments are never cut by Mediabunny itself
+(`minimumFragmentDuration: Infinity`).
+
+- Firefox's log shows the sound's stream id set once at the start and no Opus decoder restart at the joins, so the
+  6.5 ms gap at the first join is gone.
+- Converted sound uses one FLAC encoder per run as well as one decoder. The encoder keeps one sample in hand and
+  libFLAC a part of a block, so a fragment's sound ends 0.06 to 0.17 s before its picture and the next fragment
+  carries the rest. The buffered range is the shorter of the two, which the player already allows for.
+- Mobale mixes converted sound to 16-bit stereo itself. Mediabunny's resampler, used for this before, holds 5 s back
+  before letting anything out, which would stall a continuous output. The mix uses the same formulas and gave the same
+  bytes for stereo sources. The old code also failed on 5.1 sound at the end of a file: it padded stereo silence after
+  6-channel samples, which the encoder refuses.
+- Checked on a test file with seven sound tracks (AC-3 48 and 44.1 kHz, AC-3 5.1, E-AC-3, DTS, AAC, Opus). Each run
+  cut into 13 fragments gave the same decoded sound, byte for byte, as the same run written as one fragment. All seven
+  played to the end in desktop Firefox with no dropped frames and one buffered range. A file whose sound ends at
+  2.85 s of 23 s also played to the end.
