@@ -4,7 +4,7 @@
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { ask, early } from '../lib/ahead.ts';
   import { api, ApiError, art, explain, media, query, words as file } from '../lib/api.svelte.ts';
-  import { feeds, Viewing, type Change } from '../lib/playback.ts';
+  import { piecesFor, Viewing, whole, type Change } from '../lib/playback.ts';
   import { Pieces, PiecesFailure, warm } from '../lib/pieces.ts';
   import SyncReadout from '../ui/SyncReadout.svelte';
   import { cues, pick, shown, type Cue } from '../lib/subtitles.ts';
@@ -165,7 +165,7 @@
         return go();
       }
     }
-    if (plan.delivery === 'original_http' && feeds()) {
+    if (piecesFor(plan, version)) {
       let p: Pieces;
       try {
         p = await Pieces.open(video, url, plan.selected_tracks.audio?.index ?? 0, (e) => {
@@ -611,7 +611,7 @@
 
   onMount(() => {
     ui.inPlayer = () => { if (!panel) return false; back(); return true; };
-    if (feeds()) void warm().catch(() => {});
+    if (whole()) void warm().catch(() => {});
     void open(first.id, !!first.fromStart);
     const timer = setInterval(beat, 100);
     const still = canTurn ? follow(turned) : null;

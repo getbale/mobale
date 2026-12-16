@@ -89,3 +89,17 @@ Firefox play every file clean).
 - Step 1: the biggest part of the work is seeking and keeping the right amount buffered. No server change.
 - Step 2: a wasm build to set up, plus checking battery and heat on a real phone.
 - Until it is proven, it runs only on Firefox for Android (where it helps most); others keep today's path.
+
+## Chrome for Android, limited (owner 2026-12-16)
+
+- Chrome for Android now tells the server what pieces can play (Matroska, Dolby and DTS sound, any sound track), but
+  uses pieces only where its own playback can't: sound it can't decode, a container it doesn't read, or a sound track
+  other than the first. Everything else plays directly, as before (`piecesFor` in `src/lib/playback.ts`). The Dolby
+  and DTS setting (Settings → Audio) shows there too.
+- Checked in desktop Chromium posing as Chrome for Android, with the server's plans pointed at local test MKVs (the
+  demo server converts its MKVs for remote viewers): DTS 5.1 and TrueHD played through pieces; a FLAC + AAC MKV played
+  directly on its first track and through pieces after switching to the AAC track; seeks to 60 s and to 100 s then
+  straight back to 5 s kept playing with 0 dropped frames. MP4 with AAC stays direct; Firefox for Android still uses
+  pieces for every original file; desktop Chrome is unchanged.
+- Open: the +11.6 ms/min drift measured once on the Pixel's Chrome with one header per run (playback-findings.md)
+  now matters for those files; the sync test page's rerun on the Pixel will tell. Not yet run on a real phone.

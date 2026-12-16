@@ -80,6 +80,7 @@ async function probe() {
     features: [], auth_header_refresh: false, validated_claims: [], transformations: [], ...over,
   });
   const native = document.createElement('video').canPlayType('application/vnd.apple.mpegurl') !== '';
+  direct = { containers, audio };
   const decoded = soundAt() === 'phone' ? DECODED : [];
   return {
     client_capabilities: {
@@ -114,8 +115,24 @@ export function setSoundAt(at: SoundAt) {
 /** Whether the setting means anything here: only where Mobale can decode that sound itself. */
 export const soundChoice = () => feeds();
 
-/** Whether Mobale plays original files through pieces.ts: on Firefox for Android, for now (docs/plan-local-repackaging.md). */
-export const feeds = () => /firefox/i.test(navigator.userAgent) && /android/i.test(navigator.userAgent) && canFeed();
+/** Whether Mobale can play original files through pieces.ts, and tells the server so: Firefox and Chrome for Android
+ * (docs/plan-local-repackaging.md). */
+export const feeds = () => /android/i.test(navigator.userAgent) && (/firefox/i.test(navigator.userAgent) || /chrome\//i.test(navigator.userAgent)) && canFeed();
+/** Firefox for Android feeds every original file itself: it crackles or waits on its own (see probe). */
+export const whole = () => feeds() && /firefox/i.test(navigator.userAgent);
+let direct: { containers: string[]; audio: string[] } | null = null; // what the browser plays by itself, from probe
+
+/** Whether Mobale feeds this plan's file to the player itself. Chrome for Android only does so where its own playback
+ * can't (owner 2026-12-16): a container it doesn't read (Matroska), sound it can't decode (Dolby, DTS), or a sound track
+ * other than the first, which the browser can't pick. Anything else plays as it does in any browser. */
+export function piecesFor(plan: Plan, version: WatchVersion | null) {
+  if (plan.delivery !== 'original_http' || !feeds()) return false;
+  if (whole()) return true;
+  const k = plan.selected_tracks.audio?.index ?? 0;
+  const container = (plan.source.container ?? version?.container ?? '').toLowerCase();
+  const sound = (version?.audio_tracks?.[k]?.codec ?? plan.effective_recipe.audio_codec ?? '').toLowerCase();
+  return !direct || !direct.containers.includes(container) || (!!sound && !direct.audio.includes(sound)) || k > 0;
+}
 
 // ---- a viewing
 const FEATURES = ['playback_plan_v3', 'neutral_playback_v3_contract_v1', 'seek_reanchor_v1', 'output_change_v1', 'paused_timeout_v1'];
