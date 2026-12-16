@@ -80,10 +80,11 @@ async function probe() {
     features: [], auth_header_refresh: false, validated_claims: [], transformations: [], ...over,
   });
   const native = document.createElement('video').canPlayType('application/vnd.apple.mpegurl') !== '';
+  const decoded = soundAt() === 'phone' ? DECODED : [];
   return {
     client_capabilities: {
       video_evidence: 'declared', audio_evidence: 'declared', codecs_video: progressiveVideo, codecs_video_hardware: progressiveVideo,
-      codecs_audio: feeds() ? [...new Set([...audio, ...DECODED])] : audio, containers: feeds() ? [...new Set([...containers, 'mkv'])] : containers, max_resolution: max, hdr: matchMedia('(dynamic-range: high), (video-dynamic-range: high)').matches, hdr_details: hdr,
+      codecs_audio: feeds() ? [...new Set([...audio, ...decoded])] : audio, containers: feeds() ? [...new Set([...containers, 'mkv'])] : containers, max_resolution: max, hdr: matchMedia('(dynamic-range: high), (video-dynamic-range: high)').matches, hdr_details: hdr,
       ...(video.includes('h264') ? { video_decode: [{ codec: 'h264', hardware: false, bit_depths: [8, ...(says('video/mp4; codecs="avc1.6e0028"') ? [10] : [])] }] } : {}),
     },
     client_playback_context: {
@@ -91,7 +92,7 @@ async function probe() {
       device: { platform: 'web', platform_details: { user_agent: navigator.userAgent.slice(0, 128) } },
       output: { hdr_details: hdr },
       deliveries: {
-        original_http: way(feeds() ? { containers: [...new Set([...containers, 'mkv'])], audio_decode_codecs: [...new Set([...inMp4, ...DECODED])], validated_claims: ['client_selected_audio_track_v1'] } : {}),
+        original_http: way(feeds() ? { containers: [...new Set([...containers, 'mkv'])], audio_decode_codecs: [...new Set([...inMp4, ...decoded])], validated_claims: ['client_selected_audio_track_v1'] } : {}),
         progressive: way({ enabled: !pieces, supported_on_device: !pieces, video_codecs: progressiveVideo, audio_decode_codecs: inMp4, hdr_details: hdr }),
         hls: way({ containers: ['hls'], supported_on_device: native || typeof MediaSource !== 'undefined' }),
       },
@@ -99,6 +100,19 @@ async function probe() {
   };
 }
 let phone: ReturnType<typeof probe> | undefined;
+
+// ---- where Dolby and DTS sound is converted (Settings → Audio; owner 2026-12-16, mockup docs/mockups/settings-sound.png).
+// On this phone (the default) Mobale decodes it and sends it on as FLAC (pieces.ts); on the server, Silo is told this
+// phone can't play it, so it converts it. Kept per phone: the right choice depends on the phone and its connection.
+const SOUND = 'mobale.sound';
+export type SoundAt = 'phone' | 'server';
+export const soundAt = (): SoundAt => { try { return localStorage.getItem(SOUND) === 'server' ? 'server' : 'phone'; } catch { return 'phone'; } };
+export function setSoundAt(at: SoundAt) {
+  try { if (at === 'server') localStorage.setItem(SOUND, at); else localStorage.removeItem(SOUND); } catch { /* private browsing */ }
+  phone = undefined; // the next video tells the server anew
+}
+/** Whether the setting means anything here: only where Mobale can decode that sound itself. */
+export const soundChoice = () => feeds();
 
 /** Whether Mobale plays original files through pieces.ts: on Firefox for Android, for now (docs/plan-local-repackaging.md). */
 export const feeds = () => /firefox/i.test(navigator.userAgent) && /android/i.test(navigator.userAgent) && canFeed();

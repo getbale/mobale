@@ -4,6 +4,7 @@
   import { derive } from '../lib/accent.ts';
   import { chooseProfile, DEMO, signOut, SOURCE, store, VERSION } from '../lib/api.svelte.ts';
   import { choose, chosen, known, serverName } from '../lib/branding.ts';
+  import { setSoundAt, soundAt, soundChoice, type SoundAt } from '../lib/playback.ts';
   import { ui, type Route } from '../lib/ui.svelte.ts';
   import Icon from '../ui/Icon.svelte';
 
@@ -26,6 +27,16 @@
   const pick = (c: string | null) => { mine = c; choose(c); };
   const chooser = () => ui.open({ title: 'Accent colour', rows: [], body: accent });
   const custom = () => ui.open({ title: 'Custom accent', rows: [], body: wheel });
+
+  // ---- Dolby and DTS sound: converted on this phone or on the server.
+  const SOUND: { at: SoundAt; label: string; note: string }[] = [
+    { at: 'phone', label: 'On this phone', note: 'Lossless. Uses more battery, and more data for the largest sound tracks.' },
+    { at: 'server', label: 'On the server', note: 'Lighter on the phone: the server converts it to smaller, compressed sound.' },
+  ];
+  let sound = $state(soundAt());
+  const soundName = $derived(SOUND.find((x) => x.at === sound)!.label);
+  const sounds = () => ui.open({ title: 'Dolby and DTS sound', rows: [], body: soundPanel });
+  const useSound = (at: SoundAt) => { sound = at; setSoundAt(at); void ui.close(); };
 
   const leave = () => ui.open({ title: 'Sign out?', text: `This phone signs out of ${name}. Your profiles and settings stay on the server.`,
     rows: [{ icon: 'log-out', label: 'Sign out', run: signOut }] });
@@ -53,6 +64,19 @@
   <p class="hint">{kind === 'server' ? 'Server · your server’s colour' : kind === 'preset' ? mine!.toUpperCase() : `Custom · ${mine!.toUpperCase()}`}</p>
 {/snippet}
 
+{#snippet soundPanel()}
+  <h2 class="title">Dolby and DTS sound</h2>
+  <div role="radiogroup" aria-label="Dolby and DTS sound">
+    {#each SOUND as o (o.at)}
+      <button class="row" role="radio" aria-checked={sound === o.at} onclick={() => useSound(o.at)}>
+        <span class="line"><span class="label" class:picked={sound === o.at}>{o.label}</span>{#if sound === o.at}<span class="picked"><Icon name="check" /></span>{/if}</span>
+        <span class="note">{o.note}</span>
+      </button>
+    {/each}
+  </div>
+  <p class="hint">Each phone keeps its own choice.</p>
+{/snippet}
+
 {#snippet wheel()}
   <h2 class="title">Custom accent</h2>
   <div class="hues">
@@ -75,6 +99,7 @@
   {/if}
 {/snippet}
 {#snippet more(text = '')}{#if text}<span class="value one">{text}</span>{/if}<span class="more"><Icon name="right" /></span>{/snippet}
+{#snippet soundTail()}{@render more(soundName)}{/snippet}
 {#snippet out()}<span class="more"><Icon name="external" size={15} /></span>{/snippet}
 
 <div class="view plain">
@@ -87,6 +112,12 @@
         {@render row('Profile', 'Who’s watching. Switch to another profile on this server.', () => chooseProfile(undefined), profileTail)}
         {@render row('Sign out', 'Signs this phone out of the server. Your profiles and settings stay on the server.', leave, undefined, true)}
       </div>
+      {#if soundChoice()}
+        <h3>Audio</h3>
+        <div class="group">
+          {@render row('Dolby and DTS sound', 'Phones can’t play Dolby or DTS sound, so it’s converted. Choose where.', sounds, soundTail)}
+        </div>
+      {/if}
       <h3>Appearance</h3>
       <div class="group">
         {@render row('Accent colour', 'The colour that marks what’s chosen or played. Server follows your server’s colour.', chooser, accentTail)}
@@ -163,4 +194,5 @@
   .sw.server.on { outline: var(--focus-line) solid #fff; outline-offset: var(--focus-offset); }
   .sw.hue { background: conic-gradient(#ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #ef4444); color: #fff; }
   .sw span { display: grid; }
+  .picked { color: var(--acc-text); display: flex; }
 </style>
