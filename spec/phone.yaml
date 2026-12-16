@@ -37,10 +37,15 @@ phone:
   home:
     line: "safe_bottom - phone.tabs.height - gap.L - (text.heading.line + gap.M + phone.row_art.wide + gap.S + 2 * text.body.line) - gap.L"
     art: "max(snap(W * 9 / 16), phone.home.line - gap.L - text.body.line - gap.S - 2 * text.body.line - gap.S - text.body.line)"
-  # Detail (owner 2026-12-15: one backdrop for Home and Detail): its art is Home's, so a title opened from Home's hero
-  # keeps the picture's size and crop. Bale's info box stacks down from the art's bottom; the first-row line ends it.
+  # Detail (owner 2026-12-15): the first row under the info box shows whole, an L above the screen's bottom, and the
+  # art is Home's where that leaves room for it, else as close to it as fits (never below 16:9 across the screen).
+  # The first row: a series' season pills and episode cards (pills, S, a wide card and its two lines), or the cast
+  # row (heading, M, a round photo and its two lines); the taller one, so both fit.
   detail:
-    art_bottom: "phone.home.art"
+    first_row: "snap(max(pill_height + gap.S + phone.row_art.wide + gap.S + 2 * text.body.line, text.heading.line + gap.M + phone.row.cast.width + gap.S + 2 * text.body.line))"
+    # facts, Play, the actions with their labels, two synopsis lines, the details line, and the L before the first row
+    stack: "text.body.line + gap.M + button_height + gap.M + touch + gap.S + text.caption.line + gap.M + count.synopsis_lines * text.body.line + gap.S + text.body.line + gap.L"
+    art_bottom: "min(phone.home.art, max(snap(W * 9 / 16), safe_bottom - gap.L - phone.detail.first_row - phone.detail.stack))"
     meta_top: "phone.detail.art_bottom"
     logo_bottom: "phone.detail.meta_top - gap.M"
     logo_top: "phone.detail.logo_bottom - logo_slot_max_height"

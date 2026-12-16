@@ -30,16 +30,19 @@ export function layout(w: number, h: number, top: number, bottom: number) {
   };
   const heading = 22 + GAP.M;
   const homeWide = home(heading + Math.floor((wide * 9) / 16) + GAP.S + 34);
-  // Phones: one backdrop for Home and Detail (owner 2026-12-15), so a title opened from Home's hero keeps the picture's
-  // size and crop. Detail's info box stacks down from the art's bottom: facts, Play, the actions, the synopsis, details.
-  const detailArt = wider ? rowLine - GAP.L - 17 - GAP.S : homeWide.art;
-  const line = wider ? rowLine : detailArt + 17 + GAP.M + BAR + GAP.M + (BAR + GAP.S + 17) + GAP.M + 34 + GAP.S + 17 + GAP.L;
+  // Phones: Detail's info box stacks down from the art's bottom: facts, Play, the actions, the synopsis, details.
+  // Detail's first row (a series' pills and episodes, or the cast row) shows whole an L above the bottom; the art is
+  // Home's where that leaves room, else as close as fits, never below 16:9 (spec/phone.yaml, phone.detail).
+  const firstRow = Math.round(Math.max(T.pill + GAP.S + Math.floor((wide * 9) / 16) + GAP.S + 34, 22 + GAP.M + poster + GAP.S + 34));
+  const stack = 17 + GAP.M + BAR + GAP.M + (BAR + GAP.S + 17) + GAP.M + 34 + GAP.S + 17 + GAP.L;
+  const detailArt = wider ? rowLine - GAP.L - 17 - GAP.S : Math.min(homeWide.art, Math.max(Math.floor((w * 9) / 16), h - bottom - GAP.L - firstRow - stack));
+  const line = wider ? rowLine : detailArt + stack;
   return {
     w, h, top, bottom, poster, wide, line, wider,
     cast: poster,
     grid,
     contentTop: top + BAR + GAP.S,
-    /** Detail's artwork ends where its facts line starts; on a phone it is Home's. */
+    /** Detail's artwork ends where its facts line starts; on a phone Home's, or as close as lets the first row show whole. */
     detailArt,
     /** Home's hero, over a first row of wide cards (two lines under them) or of posters. */
     home: { wide: homeWide, poster: home(heading + Math.floor(poster * 1.5) + GAP.S + 17) },
