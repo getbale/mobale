@@ -720,14 +720,14 @@ def page(f, title):
     return y + f.x["page_title"]["line"] + f.G
 
 
-def settings(notes="row"):
+def settings(notes="row", groups=None):
     f = Phone()
     y = page(f, "Settings")
     bh, sec, ter = f.t["button_height"], f.c["text"]["secondary"], f.c["text"]["quaternary"]
     foot = {"Account": "Sign out keeps your profiles and settings on the server.", "Appearance": "Server follows your server's colour.",
             "About": "Mobale is free software (AGPL); its source is on GitHub."}
     col = ""
-    for name, rows in GROUPS:
+    for name, rows in groups or GROUPS:
         col += f"<div style='{f.font('caption', 600)}letter-spacing:.08em;text-transform:uppercase;color:{f.c['text']['tertiary']};margin-bottom:{f.S}px'>{E(name)}</div>"
         body = ""
         for i, (label, value, end, note) in enumerate(rows):
@@ -787,6 +787,31 @@ def custom_sheet():
     return f
 
 
+# ---- Dolby and DTS sound (owner 2026-12-16: a setting for converting on the phone or on the server; default the phone).
+# The spec's Audio category, after Account as in its order; per phone, not synced to the profile.
+SOUND_NOTE = "Phones can't play Dolby or DTS sound, so it's converted. Choose where."
+SOUND = [("On this phone", "Lossless. Uses more battery, and more data for the largest sound tracks."),
+         ("On the server", "Lighter on the phone: the server converts it to smaller, compressed sound.")]
+
+
+def sound_groups(value):
+    return [GROUPS[0], ("Audio", [("Dolby and DTS sound", value, "›", SOUND_NOTE)]), *GROUPS[1:]]
+
+
+def sound_sheet():
+    f = settings(groups=sound_groups(SOUND[0][0]))
+    bh, ter = f.t["button_height"], f.c["text"]["quaternary"]
+    rows = ""
+    for i, (label, note) in enumerate(SOUND):
+        mark = icon("check", 20, stroke=2.5, color=ACC["text"]) if i == 0 else ""
+        div = "border-top:1px solid rgba(255,255,255,.07);" if i else ""
+        rows += (f"<div style='padding:0 {f.M}px;{div}'><div style='height:{bh}px;display:flex;align-items:center;gap:{f.S}px;{f.font('body')}'>"
+                 f"<span style='flex:1;color:{ACC['text'] if i == 0 else '#fff'}'>{E(label)}</span>{mark}</div>"
+                 f"<div style='{f.font('caption')}color:{ter};margin:-{f.S}px 0 {f.M - f.S}px'>{E(note)}</div></div>")
+    sheet(f, "Dolby and DTS sound", rows, "Each phone keeps its own choice.")
+    return f
+
+
 def text_page(title, rows):
     f = Phone()
     y = page(f, title)
@@ -836,6 +861,8 @@ def profile_menu():
 SHEETS = {
     "settings": lambda: [profile_menu().out("1 Profile menu: Settings"), settings().out("2 A: a note under each row"), settings("group").out("2 B: a note under each group"),
                          accent_sheet().out("3 Accent colour"), custom_sheet().out("4 Custom accent")],
+    "settings-sound": lambda: [settings(groups=sound_groups(SOUND[0][0])).out("1 Settings: Audio"), sound_sheet().out("2 Tap the row"),
+                               settings(groups=sound_groups(SOUND[1][0])).out("3 On the server")],
     "settings-about": lambda: [licences().out("5 Licences"), privacy().out("6 Privacy")],
     "rails": lambda: [home().out("A: two across (recommended)"), big(home).out("B: one across"), series_scrolled().out("A: a series"), big(series_scrolled).out("B: a series")],
     "calendar": lambda: [calendar().out("1 Opens on today"), calendar(first=7).out("2 The whole week"), calendar(month=True).out("3 Tap the month"), calendar(quiet=True).out("4 A quiet week")],
