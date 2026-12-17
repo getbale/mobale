@@ -142,7 +142,8 @@ class Phone:
 
     def heading(self, y, text, count=None, explore=False):
         n = f"<span style='{self.font('body', 500)}color:{self.c['text']['tertiary']};margin-inline-start:{self.S}px'>{count}</span>" if count else ""
-        self.a(self.L, y, self.cw, None, self.font("heading", 600) + "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", E(text) + n)
+        more = f"<span style='display:inline-block;vertical-align:-3px;margin-inline-start:4px'>{icon('chevron-right', 17)}</span>" if explore else ""
+        self.a(self.L, y, self.cw, None, self.font("heading", 600) + "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", E(text) + n + more)
         return y + self.t["heading_to_art"]
 
     def badge(self, w, label):
@@ -178,12 +179,12 @@ class Phone:
         subd = f"<div style='{self.font('caption')}color:{self.c['text']['quaternary']};{line}'>{E(sub)}</div>" if sub else ""
         self.a(x, y + h + self.S, w, None, al, f"<div style='{self.font('body')}color:{self.c['text']['tertiary']};{line}'>{E(title)}</div>{subd}")
 
-    def row(self, y, kind, heading, seeds, titles=None, subs=None, progs=None, states=None, count=None, badges=False, plays=False):
+    def row(self, y, kind, heading, seeds, titles=None, subs=None, progs=None, states=None, count=None, badges=False, plays=False, explore=False):
         slot = self.p["row"][kind]
         w = slot["width"]
         h = w if kind == "cast" else self.p["row_art"][kind]
         if heading:
-            y = self.heading(y, heading, count)
+            y = self.heading(y, heading, count, explore)
         for i in range(slot["count"] + 1):
             sd = seeds[i % len(seeds)]
             self.card(self.L + i * slot["pitch"], y, w, h, kind, sd, (titles or TITLES)[(i if titles else sd) % len(titles or TITLES)],
@@ -1086,6 +1087,151 @@ def sizes_review(proposed):
     return f
 
 
+# ---- Collections (owner 2026-12-17: "mock up collections"). Bale's spec: a library's Collections is a grid page (title =
+# the library's name, "N collections", no controls, collection posters at the rail's size, captions as other grids, no
+# badges), reached from the library menu (Browse, Collections; ui-components Top-bar menu); an admin's shelves start new
+# rows; a collection opens a grid page of its titles (ui-pages B.2 item 2). Silo's Android app: the library's section
+# menu lists Browse and Collections (only when the library has some) above the libraries (LibrarySectionMenu); Home
+# shows the server's collections rows; a title page shows the collection it is in (ItemCollectionsRail: one collection,
+# its other titles under its name; several, an "Also in" row of collections). Silo's web app opens a collection on a
+# hero with its backdrop, name and description (CollectionPageHero.tsx).
+COLS = ["Harbor Trilogy", "Night Trains", "The Mapmakers", "Comet Season", "Family Night", "Old Ferries", "Coastal Noir",
+        "Summer Kites", "Glass Houses", "Late Rivers", "Lamplight", "Winter Stories"]
+SHELVES = [("Franchises", [0, 1, 2, 3]), ("Moods", [4, 6, 10]), (None, [5, 7, 8, 9, 11])]
+GRID_ICON = ("<svg width='17' height='17' viewBox='0 0 24 24' fill='currentColor' style='flex:none'><rect x='3' y='3' width='8' height='8' rx='1'/>"
+             "<rect x='13' y='3' width='8' height='8' rx='1'/><rect x='3' y='13' width='8' height='8' rx='1'/><rect x='13' y='13' width='8' height='8' rx='1'/></svg>")
+SHELF_ICON = ("<svg width='17' height='17' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' style='flex:none'>"
+              "<path d='m16 6 4 14'/><path d='M12 6v14'/><path d='M8 8v12'/><path d='M4 4v16'/></svg>")
+HARBOR = [3, 9, 14]  # the trilogy's three films (Slow Comet first)
+
+
+def col_card(f, x, y, k, dim=False):
+    w = f.t["slots"]["poster"]["width"]
+    f.card(x, y, w, f.p["grid_art"], "poster", 20 + k, COLS[k])
+    if dim:
+        f.o[-2] = f.o[-2].replace("style='", "style='opacity:.35;", 1)
+        f.o[-1] = f.o[-1].replace("style='", "style='opacity:.35;", 1)
+
+
+def home_collections():
+    f = Phone()
+    y = f.p["content_top"]
+    y = f.row(y, "wide", f.s("home_section_continueWatching"), [3, 6], ["Slow Comet", "Juniper Station"], [f.s("shell_card_minutesLeft", 54), "S02E04 · " + f.s("shell_card_minutesLeft", 21)], [.46, .6])
+    slot = f.p["row"]["poster"]
+    y = f.heading(y, "Collections", explore=True)
+    for i in range(slot["count"] + 1):
+        f.card(f.L + i * slot["pitch"], y, slot["width"], f.p["row_art"]["poster"], "poster", 20 + i, COLS[i])
+    y += f.p["row_art"]["poster"] + f.S + f.x["body"]["line"] + f.G
+    f.row(y, "poster", f.s("home_section_recentlyAdded"), [0, 1, 2], badges=True, explore=True)
+    f.header(scrim=True)
+    f.tabs(0)
+    return f
+
+
+def lib_title(f, label, count, shelf=None):
+    tail = f"<div style='flex:1'></div><div style='{f.font('caption')}text-transform:uppercase;letter-spacing:.26em;color:{f.c['text']['quaternary']};white-space:nowrap'>{E(shelf)}</div>" if shelf else ""
+    f.a(f.L, f.p["content_top"], f.cw, f.x["page_title"]["line"], f"display:flex;align-items:center;gap:{f.S}px;",
+        f"<div style='{f.font('page_title', 700)}'>{E(label)}</div><div>{icon('chevron-down', 17)}</div><div style='{f.font('body')}color:{f.c['text']['quaternary']}'>{E(count)}</div>{tail}")
+
+
+def lib_collections(shelves="headings", scrolled=False):
+    """A library's Collections. shelves: 'headings' (a phone heading over each shelf) or 'title' (the spec's TV rule:
+    no headings, the shelf of the top row named on the title line)."""
+    f = Phone()
+    f.glow = True
+    slots = f.t["slots"]["poster"]
+    top = f.p["content_top"]
+    grid_y = top + f.x["page_title"]["line"] + f.G
+    pitch = f.p["grid_art"] + f.S + f.x["body"]["line"] + f.p["grid_row_gap"]
+    mark, y = len(f.o), grid_y - (pitch * 1.5 if scrolled else 0)
+    top_shelf = None
+    for name, ks in SHELVES:
+        if shelves == "headings" and name:
+            f.a(f.L, y, f.cw, None, f.font("heading", 600), E(name))
+            y += f.t["heading_to_art"]
+        elif shelves == "headings":  # the unnamed rest: a heading line keeps it apart
+            f.a(f.L, y, f.cw, None, f.font("heading", 600) + f"color:{f.c['text']['tertiary']}", "More collections")
+            y += f.t["heading_to_art"]
+        for i, k in enumerate(ks):
+            r, col = divmod(i, slots["count"])
+            yy = y + r * pitch
+            if top_shelf is None and yy + f.p["grid_art"] > grid_y:
+                top_shelf = name
+            col_card(f, slots["left_positions"][col], yy, k)
+        y += ((len(ks) - 1) // slots["count"] + 1) * pitch
+        if shelves == "headings":
+            y += f.G - f.p["grid_row_gap"]
+    inner = "".join(f.o[mark:])
+    del f.o[mark:]
+    m = f"linear-gradient(transparent {grid_y - f.M}px,#000 {grid_y}px)"
+    f.o.append(f"<div style='position:absolute;inset:0;-webkit-mask-image:{m};mask-image:{m}'>{inner}</div>")
+    f.header()
+    lib_title(f, "Movies", "12 collections", top_shelf if shelves == "title" else None)
+    f.tabs(1)
+    return f
+
+
+def check_rows(f, rows):
+    out = ""
+    for glyph, label, on in rows:
+        mark = icon("check", 20, stroke=2.5, color=ACC["text"]) if on else ""
+        out += (f"<div style='height:{f.t['button_height']}px;display:flex;align-items:center;gap:{f.M}px;padding:0 {f.M}px;{f.font('body')}color:{ACC['text'] if on else '#fff'}'>"
+                f"{glyph}<span style='flex:1'>{E(label)}</span>{mark}</div>")
+    return out
+
+
+def library_menu(on="Browse"):
+    f = library() if on == "Browse" else lib_collections()
+    eyebrow = f"<div style='{f.font('caption')}text-transform:uppercase;letter-spacing:.26em;color:{f.c['text']['quaternary']};padding:{f.M}px {f.M}px {f.S}px;border-top:1px solid rgba(255,255,255,.12);margin-top:{f.S}px'>Libraries</div>"
+    body = (check_rows(f, [(GRID_ICON, "Browse", on == "Browse"), (SHELF_ICON, "Collections", on == "Collections")]) + eyebrow
+            + check_rows(f, [(icon("film", 17), "Movies", True), (icon("tv", 17), "TV Shows", False), (icon("film", 17), "Documentaries", False)]))
+    sheet(f, "Movies", body)
+    return f
+
+
+def collection_page(hero=False):
+    f = Phone()
+    f.glow = not hero
+    grid = f.t["slots"]["poster"]
+    top = f.p["content_top"]
+    if hero:
+        d = f.p["detail"]
+        f.o.append(f"<div style='position:absolute;left:0;top:0;width:{f.W}px;height:{d['meta_top']}px;overflow:hidden'>{art(31, 640, 560)}"
+                   f"<div style='position:absolute;inset:0;background:linear-gradient(rgba(12,13,16,.35) 0,transparent {top}px,transparent {d['logo_top'] - f.M}px,rgba(12,13,16,.85) {d['logo_bottom']}px,{f.bg} 100%)'></div></div>")
+        f.a(f.L, d["logo_top"], f.cw, d["logo_bottom"] - d["logo_top"], "display:flex;flex-direction:column;justify-content:flex-end;",
+            f"<div style='{f.font('caption')}text-transform:uppercase;letter-spacing:.26em;color:{f.c['text']['secondary']};margin-bottom:{f.S}px'>Collection</div>"
+            "<div style='font-weight:900;font-size:40px;line-height:40px;letter-spacing:-.04em'>Harbor Trilogy</div>")
+        f.a(f.L, d["meta_top"], f.cw, None, f.font("body") + "display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;",
+            "Three winters on the same frozen coast: a comet, a ferry that never sails, and the light that only shows on the longest night.")
+        y = d["meta_top"] + 3 * f.x["body"]["line"] + f.G
+    else:
+        f.a(f.L, top, f.cw, None, f.font("page_title", 700), "Harbor Trilogy")
+        y = top + f.x["page_title"]["line"] + f.M
+    f.a(f.L, y, f.cw, f.x["heading"]["line"], f"display:flex;align-items:center;{f.font('body')}color:{f.c['text']['tertiary']};", "3 titles")
+    y += f.x["heading"]["line"] + f.M
+    for i, k in enumerate(HARBOR):
+        f.card(grid["left_positions"][i], y, grid["width"], f.p["grid_art"], "poster", k, TITLES[k], badge=["4K", "1080P", "1080P"][i])
+    f.backbar()
+    return f
+
+
+def movie_collection():
+    """Slow Comet scrolled to its rows: the collection it is in, its other titles under the collection's name."""
+    f = Phone()
+    y = f.p["content_top"] + f.S
+    y = f.row(y, "cast", f.s("detail_cast"), [11, 12, 13], ["Mira Okafor", "Jon Sandvik", "Lena Ruiz"], ["Ines", "Tomas", "Harbor master"], count="24")
+    slot, h = f.p["row"]["poster"], f.p["row_art"]["poster"]
+    y = f.heading(y, "Harbor Trilogy", explore=True)
+    for i, k in enumerate([9, 14]):  # the collection's other two films
+        f.card(f.L + i * slot["pitch"], y, slot["width"], h, "poster", k, TITLES[k], badge=["1080P", "1080P"][i])
+    y += h + f.S + f.x["body"]["line"] + f.G
+    f.row(y, "poster", f.s("detail_moreLikeThis"), [0, 5, 13], badges=True)
+    f.o.append(f"<div style='position:absolute;left:0;right:0;top:0;height:{f.p['content_top']}px;background:linear-gradient({f.bg} 85%,transparent)'></div>")
+    f.backbar()
+    f.a(f.L + f.t["tab_height"] + f.M, f.p["bar"]["top"], None, f.p["bar"]["height"], "display:flex;align-items:center;" + f.font("heading", 600), "Slow Comet")
+    return f
+
+
 def zoom(f, label, x, y, w, h, z=3):
     """A close look at part of a phone, z times larger."""
     inner = f.out("").split("<div class=cap></div>", 1)[1].rsplit("</div>", 1)[0]
@@ -1127,6 +1273,11 @@ SHEETS = {
     "review-sizes": lambda: [sizes_review(False).out("4 Today"), sizes_review(True).out("4 Proposed"),
                              zoom(sizes_review(False), "Today, 2x: 15 px link icon, spaced-out headers", 0, 505, 390, 180, 2),
                              zoom(sizes_review(True), "Proposed, 2x: 17 px, as the › beside it", 0, 505, 390, 180, 2)],
+    "collections": lambda: [home_collections().out("1 Home: the server's collections row"), library_menu().out("2 Tap the library's name"),
+                            lib_collections().out("3 Collections, an admin's shelves as headings"), collection_page().out("4 Tap a collection")],
+    "collections-options": lambda: [lib_collections().out("Shelves A: a heading over each (proposed)"), lib_collections("title", True).out("Shelves B: the shelf named on the title line"),
+                                    collection_page().out("Collection A: the spec's grid page"), collection_page(True).out("Collection B: with a hero, as Silo's web"),
+                                    movie_collection().out("A title page: the collection it's in")],
     "states": lambda: [states().out("Touch"), menu().out("Press and hold a card")],
     "loading": lambda: [home(loading=True).out("Home"), library(loading=True).out("Library"), movie(loading=True).out("Detail")],
     "languages": lambda: [series("bg", lines=1).out("Bulgarian (longest button)"), movie("el", lines=2).out("Greek (longest caption)"), home(lang="ar").out("Arabic (mirrored)")],
