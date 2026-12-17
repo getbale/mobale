@@ -56,6 +56,7 @@ def icon(name, size, stroke=2, color="currentColor", fill="none"):
              "bookmark": "<path d='m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z'/>", "chevron-down": "<path d='m6 9 6 6 6-6'/>",
              "external": "<path d='M15 3h6v6'/><path d='M10 14 21 3'/><path d='M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/>",
              "check": "<path d='M20 6 9 17l-5-5'/>",
+             "shuffle": "<path d='m18 14 4 4-4 4'/><path d='m18 2 4 4-4 4'/><path d='M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-7.6a4 4 0 0 1 3.3-1.7H22'/><path d='M2 6h1.972a4 4 0 0 1 3.6 2.2'/><path d='M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45'/>",
              "audio-lines": "<path d='M2 10v3'/><path d='M6 6v11'/><path d='M10 3v18'/><path d='M14 8v7'/><path d='M18 5v13'/><path d='M22 10v3'/>",
              "captions": "<rect width='18' height='14' x='3' y='5' rx='2' ry='2'/><path d='M7 15h4M15 15h2M7 11h2M13 11h4'/>"}
     if name in extra:
@@ -1189,7 +1190,8 @@ def library_menu(on="Browse"):
     return f
 
 
-def collection_page(hero=False):
+def collection_page(hero=False, shuffle=None):
+    """shuffle: None, "button" (a Shuffle button under the description, as Silo's web hero) or "bar" (an icon in the top bar, as Android)."""
     f = Phone()
     f.glow = not hero
     grid = f.t["slots"]["poster"]
@@ -1207,11 +1209,64 @@ def collection_page(hero=False):
     else:
         f.a(f.L, top, f.cw, None, f.font("page_title", 700), "Harbor Trilogy")
         y = top + f.x["page_title"]["line"] + f.M
+    if shuffle == "button":
+        y += f.S
+        f.a(f.L, y, f.cw, None, "", f.button("Shuffle", "shuffle", f.cw))
+        y += f.t["button_height"] + f.M
     f.a(f.L, y, f.cw, f.x["heading"]["line"], f"display:flex;align-items:center;{f.font('body')}color:{f.c['text']['tertiary']};", "3 titles")
     y += f.x["heading"]["line"] + f.M
     for i, k in enumerate(HARBOR):
         f.card(grid["left_positions"][i], y, grid["width"], f.p["grid_art"], "poster", k, TITLES[k], badge=["4K", "1080P", "1080P"][i])
     f.backbar()
+    if shuffle == "bar":
+        bar = f.p["bar"]
+        f.a(f.R - f.t["tab_height"], bar["top"], None, bar["height"], "display:flex;align-items:center;", f.circle("shuffle"))
+        f.fixed.append(f.o.pop())
+    return f
+
+
+# ---- Shuffle (owner 2026-12-17: "mock up Shuffle for collections and series"). Silo's server picks every title
+# (/api/v2/shuffles: scopes library, series, season, library_collection, user_collection; current and next). Silo's
+# web app: a Shuffle button on a collection's hero (CollectionPageHero.tsx); Android: a Shuffle icon in a collection's
+# top bar, "Shuffle Series" and "Shuffle Season N" in a series' overflow (SeriesDetailContent.kt), and in the player the
+# Up Next card says what it shuffles, with Pick Another and Stop shuffling (PlayerNextUpScreen.kt).
+def series_more_shuffle():
+    f = series()
+    sheet(f, "Juniper Station", menu_rows(f, [("rotate-ccw", "Play from the start"), ("film", "Trailer"), ("shuffle", "Shuffle series"),
+                                              ("shuffle", "Shuffle Season 2")]))
+    return f
+
+
+def player_shuffle(card=True, series=False):
+    """The upright player near the end of a shuffled title, its Up Next card naming the next pick."""
+    f = Phone()
+    f.bg = "#000"
+    vh = f.W * 9 / 16
+    vy = (f.H - vh) / 2
+    f.a(0, vy, f.W, vh, "overflow:hidden", art(9 if not series else 5, 640, 360))
+    bar = f.p["bar"]
+    eb = "Juniper Station · S02E07" if series else ""
+    name = "Ember Road" if series else "Half a Meridian"
+    top = (f"<div style='{f.font('caption')}letter-spacing:.2em;text-transform:uppercase;color:{f.c['text']['tertiary']}'>{eb}</div>" if eb else "")
+    f.a(f.L, bar["top"], f.cw, bar["height"], f"display:flex;align-items:center;gap:{f.M}px",
+        f.circle("chevron-left") + f"<div style='min-width:0'>{top}<div style='{f.font('heading', 600)}white-space:nowrap'>{name}</div></div>")
+    # the seek line and the time, as the player draws them near the end; f.BOT is the safe bottom line
+    ly = f.BOT - 70
+    f.a(f.L, ly - 22, f.cw, 17, f"display:flex;justify-content:space-between;{f.font('caption')}color:#fff", "<span>1:41:12</span><span>-0:24</span>")
+    f.a(f.L, ly, f.cw, 4, "border-radius:2px;background:rgba(255,255,255,.3)", f"<div style='width:97%;height:100%;border-radius:2px;background:{f.accent}'></div>")
+    if card:
+        w = f.cw
+        scope = "Season 2" if series else "Harbor Trilogy"
+        nxt = ("S02E03 · Copper Wire" if series else "The Last Tollkeeper")
+        pic = art(14 if not series else 3, 320, 180)
+        btn = lambda label, primary: (f"<div style='flex:1;height:{f.t['button_height']}px;border-radius:22px;display:grid;place-items:center;{f.font('body', 600)}"
+                                      f"background:{'#fff' if primary else 'rgba(255,255,255,.1)'};color:{'#111' if primary else '#fff'}'>{label}</div>")
+        body = (f"<div style='display:flex;gap:{f.M}px;align-items:center'><div style='width:120px;aspect-ratio:16/9;border-radius:{f.t['radius']['card']}px;overflow:hidden;flex:none'>{pic}</div>"
+                f"<div style='min-width:0'><div style='display:flex;align-items:center;gap:6px;{f.font('caption')}letter-spacing:.2em;text-transform:uppercase;color:{f.c['text']['tertiary']}'>{icon('shuffle', 13)}<span style='white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>Shuffling {E(scope)}</span></div>"
+                f"<div style='{f.font('heading', 600)}white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>{E(nxt)}</div></div></div>"
+                f"<div style='display:flex;gap:{f.S}px;margin-top:{f.M}px'>{btn('Play · 8', True)}{btn('Pick another', False)}</div>"
+                f"<div style='text-align:center;{f.font('body', 500)}color:{f.c['text']['secondary']};margin-top:{f.M}px'>Stop shuffling</div>")
+        f.a(f.L, ly - 22 - f.M - 214, w, None, f"background:{f.c['surface']['panel']};border-radius:{f.t['radius']['panel']}px;padding:{f.M}px;box-shadow:0 13px 44px rgba(0,0,0,.6);box-sizing:border-box", body)
     return f
 
 
@@ -1278,6 +1333,9 @@ SHEETS = {
     "collections-options": lambda: [lib_collections().out("Shelves A: a heading over each (proposed)"), lib_collections("title", True).out("Shelves B: the shelf named on the title line"),
                                     collection_page().out("Collection A: the spec's grid page"), collection_page(True).out("Collection B: with a hero, as Silo's web"),
                                     movie_collection().out("A title page: the collection it's in")],
+    "shuffle": lambda: [collection_page(True, "button").out("1 A collection: Shuffle under its description"), series_more_shuffle().out("2 A series: in its …"),
+                        player_shuffle().out("3 Near the end: the next pick"), player_shuffle(series=True).out("4 A season shuffled")],
+    "shuffle-options": lambda: [collection_page(True, "button").out("A: a Shuffle button (Silo's web)"), collection_page(True, "bar").out("B: an icon in the top bar (Silo's Android)")],
     "states": lambda: [states().out("Touch"), menu().out("Press and hold a card")],
     "loading": lambda: [home(loading=True).out("Home"), library(loading=True).out("Library"), movie(loading=True).out("Detail")],
     "languages": lambda: [series("bg", lines=1).out("Bulgarian (longest button)"), movie("el", lines=2).out("Greek (longest caption)"), home(lang="ar").out("Arabic (mirrored)")],
