@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { choose, compact, editionLabel, editions, versionLabel, versionNote } from '../src/lib/versions.ts';
+import { audioIndex, audioNote, audioShort, audioTitle, choose, combined, compact, editionLabel, editions, subtitleList, subtitleNote, subtitleShort, subtitleTitle, versionLabel, versionNote } from '../src/lib/versions.ts';
+import { details } from '../src/lib/text.ts';
 import type { Version } from '../src/lib/types.ts';
 
 const uhd: Version = { file_id: '1', resolution: '2160p', codec_video: 'hevc', hdr: true, container: 'mkv', file_size: 58.2e9, audio_tracks: [{ codec: 'truehd' }] };
@@ -44,4 +45,41 @@ test('chooses what plays', () => {
   assert.deepEqual(cut.versions.map((v) => v.file_id), ['3']); // Version lists the chosen edition's files
   assert.equal(choose([uhd, hd, ext], [], {}, '3').edition?.id, 'extended'); // the edition of the file played last
   assert.equal(choose([uhd, hd]).edition, undefined); // one edition: no Edition row
+});
+
+const tracks: Version = {
+  file_id: '5', effective_audio_track_index: 1,
+  audio_tracks: [{ language: 'en', codec: 'truehd', layout: '7.1', default: true }, { language: 'fr', codec: 'ac3', channels: 6 }, { language: 'en', title: 'Commentary', codec: 'ac3', layout: 'stereo' }],
+  subtitle_tracks: [
+    { language: 'es', codec: 'hdmv_pgs_subtitle' }, { language: 'en', codec: 'subrip', title: 'SDH', hearing_impaired: true }, { language: 'en', codec: 'subrip' },
+    { language: 'und', codec: 'ass' }, { language: 'de' }, { language: 'fr', codec: 'srt', external: true },
+  ],
+};
+
+test('lists sound tracks as Bale does', () => {
+  assert.equal(audioTitle(tracks.audio_tracks![2]!, 2), 'English');
+  assert.equal(audioNote(tracks.audio_tracks![2]!, 2, tracks), 'Commentary  ·  AC3  ·  Stereo');
+  assert.equal(audioNote(tracks.audio_tracks![1]!, 1, tracks), 'AC3  ·  5.1  ·  Preferred');
+  assert.equal(audioIndex(tracks), 1); // the server's choice for this profile
+  assert.equal(audioIndex(tracks, 2), 2);
+  assert.equal(audioIndex(tracks, 9), 1); // a choice from another file
+  assert.equal(audioShort(tracks.audio_tracks![0]), 'English 7.1');
+  assert.equal(audioNote({ title: 'Surround 7.1', codec: 'eac3', layout: '7.1' }, 0, tracks), 'EAC3 \u00a0·\u00a0 7.1');
+});
+
+test('counts subtitles as the server does and lists them as Bale does', () => {
+  assert.deepEqual(combined(tracks.subtitle_tracks!), [1, 2, 3, 4, 5, 0]); // the external one first
+  const list = subtitleList(tracks, 'en');
+  // English first (preferred), plain before SDH; then by language name; unknown last; the unreadable German left out.
+  assert.deepEqual(list.map((x) => [subtitleTitle(x.track, x.k), x.index]), [['English', 3], ['English', 2], ['French', 0], ['Spanish', 1], ['Track 4', 4]]);
+  assert.equal(subtitleNote(list[1]!.track), 'SRT  ·  SDH');
+  assert.equal(subtitleShort(tracks, -1), 'Off');
+  assert.equal(subtitleShort(tracks, 1), 'Spanish');
+  assert.equal(subtitleShort(tracks), '');
+});
+
+test('the details line names the chosen tracks', () => {
+  const d = { content_id: 'm', type: 'movie', title: 'M', crew: [{ name: 'Ada', job: 'Director' }], versions: [tracks] };
+  assert.equal(details(d, tracks, 1, 'Spanish'), 'Ada  ·  French 5.1  ·  Subtitles Spanish');
+  assert.equal(details(d, tracks, 0, 'off'), 'Ada  ·  English 7.1  ·  Subtitles off');
 });

@@ -20,12 +20,15 @@ export interface Version {
   resolution?: string; codec_video?: string; codec_audio?: string; hdr?: boolean; container?: string; file_size?: number;
   edition_key?: string | null; edition_raw?: string | null; video_tracks?: { video_range?: string; video_range_type?: string }[];
   effective_audio_track_index?: number;
-  audio_tracks?: { language?: string; layout?: string; channels?: number; codec?: string }[];
+  audio_tracks?: AudioTrack[]; subtitle_tracks?: SubtitleTrack[];
 }
+export interface AudioTrack { language?: string; layout?: string; channels?: number; codec?: string; title?: string; default?: boolean }
+export interface SubtitleTrack { language?: string; codec?: string; title?: string; forced?: boolean; default?: boolean; hearing_impaired?: boolean; external?: boolean }
 export interface Detail extends Item {
   cast?: Person[]; crew?: Person[]; versions?: Version[]; playback_variants?: Variant[]; play_season_number?: number;
   videos?: { site?: string; site_key?: string }[];
   user_data?: { position_seconds?: number; duration_seconds?: number; last_file_id?: string };
+  effective_subtitle_language?: string;
 }
 export interface Season {
   content_id: string; season_number: number; title: string; episode_count?: number;

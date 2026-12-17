@@ -14,7 +14,7 @@
   import Pic from '../ui/Pic.svelte';
   import Problem from '../ui/Problem.svelte';
   import Row from '../ui/Row.svelte';
-  import { choose as whatPlays, compact, versionLabel, versionNote, type Pick } from '../lib/versions.ts';
+  import { audioIndex, audioNote, audioShort, audioTitle, choose as whatPlays, compact, subtitleList, subtitleNote, subtitleShort, subtitleTitle, versionLabel, versionNote, type Pick } from '../lib/versions.ts';
 
   let { route, active }: { route: Route; active: boolean } = $props();
   let d = $state.raw<Detail | null>(null);
@@ -147,16 +147,31 @@
   const autoIn = (edition?: string) => whatPlays(d?.versions, d?.playback_variants, { edition }, d?.user_data?.last_file_id).version;
   const chosen = $derived(whatPlays(d?.versions, d?.playback_variants, pick, d?.user_data?.last_file_id));
   const go = (fromStart = false) => play(d!, next?.content_id, fromStart, own ? $state.snapshot(pick) : undefined);
+  // An edition is another cut: its tracks are counted afresh, so Audio returns to Auto (Bale's PlaybackSelection).
   const pickEdition = () => ui.open({ title: 'Edition', rows: chosen.editions.map((e) => (
-    { label: e.label, note: (v => (v ? versionLabel(v) : ''))(autoIn(e.id)), on: e.id === chosen.edition?.id, run: () => { pick = { edition: e.id }; } })) });
+    { label: e.label, note: (v => (v ? versionLabel(v) : ''))(autoIn(e.id)), on: e.id === chosen.edition?.id, run: () => { pick = { edition: e.id, subtitle: pick.subtitle }; } })) });
+  const heard = $derived(audioIndex(chosen.version, pick.audio));
+  const subs = $derived(subtitleShort(chosen.version, pick.subtitle));
+  const pickAudio = () => ui.open({ title: 'Audio', rows: [
+    { label: 'Auto', note: 'Use your audio preference', on: pick.audio === undefined, run: () => { pick = { ...pick, audio: undefined }; } },
+    ...(chosen.version?.audio_tracks ?? []).map((t, k) => ({ label: audioTitle(t, k), note: audioNote(t, k, chosen.version!), on: pick.audio === k, run: () => { pick = { ...pick, audio: k }; } })),
+  ] });
+  const pickSubtitles = () => ui.open({ title: 'Subtitles', rows: [
+    { label: 'Auto', note: 'Use your subtitle preferences', on: pick.subtitle === undefined, run: () => { pick = { ...pick, subtitle: undefined }; } },
+    { label: 'Off', note: 'Start without subtitles', on: pick.subtitle === -1, run: () => { pick = { ...pick, subtitle: -1 }; } },
+    ...subtitleList(chosen.version, d?.effective_subtitle_language).map((x) => ({ label: subtitleTitle(x.track, x.k), note: subtitleNote(x.track), on: pick.subtitle === x.index,
+      run: () => { pick = { ...pick, subtitle: x.index }; } })),
+  ] });
   const pickVersion = () => ui.open({ title: 'Version', rows: [
-    { label: 'Auto', note: 'Best match for this phone', on: !pick.file, run: () => { pick = { edition: pick.edition }; } },
+    { label: 'Auto', note: 'Best match for this phone', on: !pick.file, run: () => { pick = { ...pick, file: undefined }; } },
     ...chosen.versions.map((v) => ({ label: versionLabel(v), note: versionNote(v), on: String(v.file_id) === pick.file,
-      run: () => { pick = { edition: chosen.edition?.id, file: String(v.file_id) }; } })),
+      run: () => { pick = { ...pick, edition: chosen.edition?.id, file: String(v.file_id) }; } })),
   ] });
   const more = () => ui.open({ title: d!.title, rows: [
     ...(p ? [{ icon: 'restart' as const, label: 'Play from the start', run: () => go(true) }] : []),
     ...(trailer ? [{ icon: 'film' as const, label: 'Trailer', run: () => { window.open(trailer, '_blank', 'noopener'); } }] : []),
+    ...(own && chosen.version?.audio_tracks?.length ? [{ icon: 'audio-lines' as const, label: 'Audio', value: audioShort(chosen.version.audio_tracks[heard]) || 'Auto', run: pickAudio }] : []),
+    ...(own && chosen.version ? [{ icon: 'captions' as const, label: 'Subtitles', value: subs || 'Auto', run: pickSubtitles }] : []),
     ...(own && chosen.edition ? [{ icon: 'layers' as const, label: 'Edition', value: chosen.edition.label, run: pickEdition }] : []),
     ...(own && chosen.versions.length > 1 ? [{ icon: 'tv' as const, label: 'Version', value: compact(chosen.version), run: pickVersion }] : []),
     ...(file ? [{ icon: 'info' as const, label: 'File details', run: () => ui.open({ title: 'File details', text: file, rows: [] }) }] : []),
@@ -185,7 +200,7 @@
       </div>
       </div>
       <div class="syn two" role="button" tabindex="0" onclick={reader} onkeydown={(e) => e.key === 'Enter' && reader()}>{#if next}<b>{heading(next)}</b>{'  '}{/if}{synopsis}</div>
-      <div class="q one">{details(d, own ? (chosen.version ?? undefined) : undefined) || ' '}</div>
+      <div class="q one">{details(d, own ? (chosen.version ?? undefined) : undefined, own ? heard : undefined, subs === 'Off' ? 'off' : subs) || ' '}</div>
     </div>
     {#if seasons.length}
       <div class="pills" style="margin-bottom:var(--S)">

@@ -11,7 +11,7 @@
   import { follow, type Way } from '../lib/held.ts';
   import { clock, code, DOT, language } from '../lib/text.ts';
   import type { Episode, Marker, Season, Subtitle, Track, Trickplay, Watch, WatchVersion } from '../lib/types.ts';
-  import { choose as whatPlays } from '../lib/versions.ts';
+  import { choose as whatPlays, type Pick } from '../lib/versions.ts';
   import { turnTo, ui, upright, type Play } from '../lib/ui.svelte.ts';
   import Icon from '../ui/Icon.svelte';
 
@@ -32,6 +32,7 @@
   let turn = 0; // rises with everything newly opened, so answers to earlier questions are dropped
   let what = $state.raw<Watch | null>(null);
   let version: WatchVersion | null = null;
+  let chosen: Pick | undefined;
   let id = '';
   let starting = $state('Starting');
   let loading = $state(true);
@@ -80,14 +81,16 @@
       what = got;
       const u = got.user_data;
       const files = got.versions ?? [];
-      // The edition and version chosen on the title page, else Auto (spec ui-pages B.1 item 2).
-      version = whatPlays(files, got.playback_variants, content === first.id ? first.pick : undefined, u?.last_file_id).version as WatchVersion | null;
+      // The edition, version and tracks chosen on the title page, else Auto (spec ui-pages B.1 item 2).
+      chosen = content === first.id ? first.pick : undefined;
+      version = whatPlays(files, got.playback_variants, chosen, u?.last_file_id).version as WatchVersion | null;
       if (!version) throw new ApiError(404, 'There’s no video for this yet.');
       length = version.duration_seconds ?? 0;
       const from = at ?? (!fromStart && u?.position_seconds && (u.is_in_progress || !u.played) && u.position_seconds < (length || Infinity) - 5 ? u.position_seconds : 0);
       t = from;
       if (from) starting = `Resuming at ${clock(from)}`;
-      const v = await Viewing.start(version, from, quality, Math.min(screen.width, screen.height) * devicePixelRatio);
+      const heard = chosen?.audio !== undefined && chosen.audio < (version.audio_tracks?.length ?? 0) ? chosen.audio : undefined;
+      const v = await Viewing.start(version, from, quality, Math.min(screen.width, screen.height) * devicePixelRatio, heard);
       if (mine !== turn) return void v.stop(from);
       viewing = v;
       sent = Date.now();
@@ -260,6 +263,12 @@
 
   // ---- subtitles
   function firstSubtitle(got: Watch) {
+    // Chosen on the title page: Off, or a track by the server's combined index.
+    if (chosen?.subtitle !== undefined) {
+      const s = chosen.subtitle < 0 ? null : subtitles.find((x) => x.combined_index === chosen!.subtitle);
+      if (s) void useSubtitle(s);
+      if (s || chosen.subtitle < 0) return;
+    }
     const a = version?.audio_tracks?.[viewing?.plan.selected_tracks.audio?.index ?? 0];
     const s = pick(subtitles, { language: got.effective_subtitle_language, mode: got.effective_subtitle_mode, forced: got.effective_show_forced_subtitles, audio: a?.language });
     if (s) void useSubtitle(s);

@@ -1,16 +1,17 @@
 // Choosing what plays before playing: Edition (a cut) and Version (a file), in Detail's "…" (spec ui-pages B.1 item 2,
 // bale-spec b5a4d28). Editions are grouped as Silo's apps group them (silo-android PlaybackEditions.kt); labels follow
 // Bale's (PlaybackFormatting.Options.cs).
-import { DOT } from './text.ts';
-import type { Version } from './types.ts';
+import { DOT, language } from './text.ts';
+import type { AudioTrack, SubtitleTrack, Version } from './types.ts';
 
 export interface Variant {
   edition_key?: string | null; edition_raw?: string | null; default_file_id?: string | number | null;
   parts?: { part_index?: number; versions?: { file_id?: string | number }[] }[];
 }
 export interface Edition { id: string; label: string; versions: Version[]; files: Set<string> }
-/** What was chosen on the page; nothing chosen is Auto. */
-export interface Pick { edition?: string; file?: string }
+/** What was chosen on the page; nothing chosen is Auto. `audio`: an ordinal in the file's audio tracks; `subtitle`: a
+ * combined subtitle index (external tracks first, then embedded), -1 for Off. */
+export interface Pick { edition?: string; file?: string; audio?: number; subtitle?: number }
 
 const id = (x: string | number | null | undefined) => (x == null ? '' : String(x));
 const key = (k?: string | null) => k?.trim() ?? '';
@@ -94,4 +95,70 @@ export function versionLabel(v: Version) {
 export function versionNote(v: Version) {
   const b = v.file_size ?? 0;
   return join([v.container?.toUpperCase() ?? '', b <= 0 ? '' : b >= 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6).toFixed(1)} MB`]);
+}
+
+// ---- Audio and Subtitles (Bale's PlaybackFormatting.Options.cs and .Tracks.cs, after Silo's TV apps)
+const known = (l?: string) => (l && l !== 'und' ? l : '');
+const named = (l?: string) => (known(l) ? language(known(l)) : '');
+/** "7.1", "5.1", "Stereo", "Mono". */
+export function layout(t: AudioTrack) {
+  const l = t.layout?.replace(/\(.*\)/, '').trim().toLowerCase() ?? '';
+  if (l === 'stereo' || (!l && t.channels === 2)) return 'Stereo';
+  if (l === 'mono' || (!l && t.channels === 1)) return 'Mono';
+  return l || (t.channels === 6 ? '5.1' : t.channels === 8 ? '7.1' : '');
+}
+/** A track title worth showing: not one that only says "Track 2", "Stereo" or "Surround 7.1", which the notes already say. */
+const usefulTitle = (t?: string) => (t?.trim() && !/^((track|audio|stereo|mono|surround|ch|channels?|\d+(\.\d+)?)\s*)*$/i.test(t.trim()) ? t.trim() : '');
+export const audioTitle = (t: AudioTrack, k: number) => named(t.language) || usefulTitle(t.title) || `Track ${k + 1}`;
+export const audioNote = (t: AudioTrack, k: number, v: Version) =>
+  join([usefulTitle(t.title) !== audioTitle(t, k) ? usefulTitle(t.title) : '', sound(t.codec), layout(t), t.default ? 'Default' : '', v.effective_audio_track_index === k ? 'Preferred' : '']);
+/** The track that plays: the one chosen, else the server's choice for this profile, else the first. */
+export const audioIndex = (v: Version | null, pick?: number) => {
+  const n = v?.audio_tracks?.length ?? 0;
+  return pick !== undefined && pick < n ? pick : v?.effective_audio_track_index ?? 0;
+};
+/** The row's value and the details line's part: "English 7.1". */
+export const audioShort = (t?: AudioTrack) => (t ? [named(t.language), layout(t)].filter(Boolean).join(' ') : '');
+
+/** Start indexes as the server counts them: external tracks first, then embedded. */
+export function combined(tracks: SubtitleTrack[]) {
+  const outside = tracks.filter((t) => t.external).length;
+  let e = 0, i = 0;
+  return tracks.map((t) => (t.external ? e++ : outside + i++));
+}
+function subtitleCodec(c?: string) {
+  const s = c?.toLowerCase() ?? '';
+  return !s ? '' : s === 'srt' || s.includes('subrip') ? 'SRT' : s.includes('ass') ? 'ASS' : s.includes('ssa') ? 'SSA' : s === 'vtt' || s.includes('webvtt') ? 'WebVTT'
+    : /mov_text|movtext|tx3g/.test(s) ? 'Text' : /pgs|hdmv/.test(s) ? 'PGS' : /dvd|vobsub/.test(s) ? 'VobSub' : s.includes('dvb') ? 'DVB' : s.toUpperCase();
+}
+const rank = (c?: string) => ['SRT', 'ASS', 'SSA', 'WebVTT', 'Text', 'PGS', 'VobSub', 'DVB'].indexOf(subtitleCodec(c)) >>> 0;
+const sdh = (t: SubtitleTrack) => !!t.hearing_impaired || /\b(sdh|cc|hearing)\b/i.test(t.title ?? '');
+const forced = (t: SubtitleTrack) => !!t.forced || /forced/i.test(t.title ?? '');
+/** An embedded track the server couldn't read: it can't be played, so it isn't offered. */
+const unplayable = (t: SubtitleTrack) => !t.external && !t.codec?.trim();
+/** A subtitle title worth showing: not just the language, nor only what the notes already say (SDH, Forced…). */
+const subtitleName = (t: SubtitleTrack) => {
+  const x = usefulTitle(t.title);
+  return x && x.toLowerCase() !== named(t.language).toLowerCase() && !/^(sdh|cc|forced|full|default|hearing impaired)$/i.test(x) ? x : '';
+};
+export const subtitleTitle = (t: SubtitleTrack, k: number) => named(t.language) || subtitleName(t) || `Track ${k + 1}`;
+export const subtitleNote = (t: SubtitleTrack) =>
+  join([named(t.language) ? subtitleName(t) : '', subtitleCodec(t.codec), forced(t) ? 'Forced' : '', sdh(t) ? 'SDH' : '', t.default ? 'Default' : '', t.external ? 'External' : '']);
+/** The file's subtitles in the order Bale lists them: the preferred language, other languages by name, unknown last;
+ * then text before pictures, plain before forced before SDH, the default first. */
+export function subtitleList(v: Version | null, preferred?: string) {
+  const tracks = v?.subtitle_tracks ?? [];
+  const at = combined(tracks);
+  const pref = known(preferred?.split('-')[0]);
+  const group = (t: SubtitleTrack) => (!known(t.language) ? 2 : t.language!.split('-')[0] === pref ? 0 : 1);
+  return tracks.map((t, k) => ({ track: t, k, index: at[k]! })).filter((x) => !unplayable(x.track)).sort((a, b) =>
+    group(a.track) - group(b.track) || named(a.track.language).localeCompare(named(b.track.language)) || rank(a.track.codec) - rank(b.track.codec)
+    || (sdh(a.track) ? 2 : forced(a.track) ? 1 : 0) - (sdh(b.track) ? 2 : forced(b.track) ? 1 : 0) || Number(!!b.track.default) - Number(!!a.track.default) || a.k - b.k);
+}
+/** The chosen subtitles as the row and the details line name them: "Off", "Spanish"; '' for Auto. */
+export function subtitleShort(v: Version | null, pick?: number) {
+  if (pick === undefined) return '';
+  if (pick < 0) return 'Off';
+  const x = subtitleList(v).find((s) => s.index === pick);
+  return x ? subtitleTitle(x.track, x.k) : '';
 }

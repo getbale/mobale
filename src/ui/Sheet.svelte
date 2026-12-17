@@ -18,7 +18,7 @@
       <div class="grip" role="presentation" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>{#if !ui.sheet.body}<h2>{ui.sheet.title}</h2>{/if}</div>
       {@render ui.sheet.body?.()}
       {#if ui.sheet.text}<p>{ui.sheet.text}</p>{/if}
-      {#each ui.sheet.rows as row (row.label)}
+      {#each ui.sheet.rows as row, k (`${k} ${row.label}`)}
         {#if row.on !== undefined}
           <button class="row choice" role="radio" aria-checked={row.on} onclick={() => ui.close().then(row.run)}>
             <span class="line"><span class="label" class:on={row.on}>{row.label}</span>{#if row.on}<span class="on"><Icon name="check" /></span>{/if}</span>

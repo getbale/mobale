@@ -151,7 +151,8 @@ export class Viewing {
   #over = false;
 
   /** `small`: the screen's short side. A 4K conversion would be wasted on it, so one is asked for at 1080p instead. */
-  static async start(file: WatchVersion, position: number, quality: string, small: number): Promise<Viewing> {
+  /** `audio`: the sound track chosen on the title page, an ordinal in the file's audio tracks. */
+  static async start(file: WatchVersion, position: number, quality: string, small: number, audio?: number): Promise<Viewing> {
     const v = new Viewing();
     v.quality = quality;
     const base = store.session!.base;
@@ -169,7 +170,7 @@ export class Viewing {
       v.#take(await api<Decision>('/playback/start', { method: 'POST', body: {
         ...me, installation_id: v.#install, protocol_version: 3, client_features: FEATURES, file_id: file.file_id,
         profile_id: store.session!.profile!.id, playback_attempt_id: v.#attempt, quality_preference: quality === 'auto' && surely && small <= 1440 ? '1080p-high' : quality,
-        subtitle_fidelity_preference: 'compatible', start_position: position,
+        subtitle_fidelity_preference: 'compatible', start_position: position, ...(audio === undefined ? {} : { audio_track_index: audio }),
         ...((navigator as any).connection?.saveData ? { metered: true } : {}),
       } }));
     } catch (e) { delete installs[base]; throw e; }

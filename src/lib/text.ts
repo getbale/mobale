@@ -67,15 +67,17 @@ export const BOX_DOT = '\u00a0\u00a0·\u00a0\u00a0';
 
 export const badge = (r?: string) => (r === '2160p' ? '4K' : (r ?? '').toUpperCase());
 
-function audio(v?: Version) {
-  const t = v?.audio_tracks?.[v.effective_audio_track_index ?? 0];
+function audio(v?: Version, k = v?.effective_audio_track_index ?? 0) {
+  const t = v?.audio_tracks?.[k];
   if (!t) return '';
-  return [t.language && t.language !== 'und' ? language(t.language) : '', t.layout ?? ''].filter(Boolean).join(' ').replace(/\bstereo\b/i, 'Stereo');
+  const channels = t.layout?.replace(/\(.*\)/, '') || (t.channels === 1 ? 'Mono' : t.channels === 2 ? 'Stereo' : t.channels === 6 ? '5.1' : t.channels === 8 ? '7.1' : '');
+  return [t.language && t.language !== 'und' ? language(t.language) : '', channels].filter(Boolean).join(' ').replace(/\bstereo\b/i, 'Stereo').replace(/\bmono\b/i, 'Mono');
 }
-/** `v`: the file that will play, when the page knows it. */
-export function details(d: Detail, v = d.versions?.[0]) {
+/** `v`: the file that will play, when the page knows it; `k`: its sound track; `subs`: the subtitles chosen ("off" or a
+ * language), left out while Auto decides (the spec's "parts the page doesn't know are left out"). */
+export function details(d: Detail, v = d.versions?.[0], k?: number, subs = '') {
   const credit = d.crew?.find((c) => c.job === 'Director')?.name ?? d.cast?.[0]?.name ?? '';
-  return [credit, audio(v), quality(v?.resolution)].filter(Boolean).join(DOT);
+  return [credit, audio(v, k), subs && `Subtitles ${subs}`, quality(v?.resolution)].filter(Boolean).join(DOT);
 }
 export function fileLine(v: Version) {
   const t = v.audio_tracks?.[v.effective_audio_track_index ?? 0];
