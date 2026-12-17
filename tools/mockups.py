@@ -580,7 +580,7 @@ def person(bare=False, **kw):
     return f
 
 
-def foryou(show="rec", empty=False, scrolled=False, **kw):
+def foryou(show="rec", empty=False, scrolled=False, history=False, **kw):
     f = Phone(**kw)
     f.glow = True
     t, grid = f.t, f.t["slots"]["poster"]
@@ -599,22 +599,49 @@ def foryou(show="rec", empty=False, scrolled=False, **kw):
             y = f.row(y, "poster", "Because You Watched Winter Ferry", [9, 14, 4], badges=True)
             y = f.row(y, "poster", "Highly Rated in Your Library", [1, 6, 11], badges=True)
         else:
-            ks = [7, 3, 12, 0, 15, 9, 5, 10] if show == "watch" else [2, 11, 6, 14, 4]
-            f.a(f.L, y, f.cw, f.x["heading"]["line"], f"display:flex;justify-content:space-between;align-items:center;{f.font('body')}color:{f.c['text']['tertiary']};",
-                f"<span>{len(ks)} titles</span><span style='display:flex;align-items:center;gap:4px;color:#fff'>Date added{icon('chevron-down', 13)}</span>")
-            y += f.x["heading"]["line"] + f.M
-            pitch = f.p["grid_art"] + f.S + f.x["body"]["line"] + f.p["grid_row_gap"]
-            for i, k in enumerate(ks):
-                r, col = divmod(i, grid["count"])
-                f.card(grid["left_positions"][col], y + r * pitch, grid["width"], f.p["grid_art"], "poster", k, TITLES[k], badge=["4K", "1080P", "1080P"][i % 3])
+            ks = {"watch": [7, 3, 12, 0, 15, 9, 5, 10], "hist": HIST}.get(show, [2, 11, 6, 14, 4])
+            title_grid(f, y, ks, "Last watched" if show == "hist" else "Date added")
         inner = "".join(f.o[mark:])
         del f.o[mark:]
         m = f"linear-gradient(transparent {body_y - f.M}px,#000 {body_y}px)"
         f.o.append(f"<div style='position:absolute;inset:0;-webkit-mask-image:{m};mask-image:{m}'>{inner}</div>")
     f.header()
     f.a(f.L, top, f.cw, None, f.font("page_title", 700), "For You")
-    f.pills(pills_y, [f.pill("Recommended", sel=show == "rec"), f.pill("Watchlist", sel=show == "watch"), f.pill("Favorites", sel=show == "fav")])
+    f.pills(pills_y, [f.pill("Recommended", sel=show == "rec"), f.pill("Watchlist", sel=show == "watch"), f.pill("Favorites", sel=show == "fav")]
+            + ([f.pill("History", sel=show == "hist")] if history else []))
     f.tabs(2)
+    return f
+
+
+# ---- History (owner 2026-12-17: "mock up History in For You"). Silo's web app shows it as a personal catalog next to
+# Watchlist and Favorites (catalogSearchParams.ts source "history"): movies and series, a series counting as watched when
+# any of its episodes is, latest first. Bale's spec places it in the profile menu as a pushed grid page (ui-components
+# Profile menu; behavior-spec TB-1). A: the spec's place; B: a fourth pill in For You (a spec change).
+HIST = [5, 13, 1, 9, 14, 6, 0, 11, 3]
+
+
+def title_grid(f, y, ks, sort):
+    grid = f.t["slots"]["poster"]
+    f.a(f.L, y, f.cw, f.x["heading"]["line"], f"display:flex;justify-content:space-between;align-items:center;{f.font('body')}color:{f.c['text']['tertiary']};",
+        f"<span>{len(ks)} titles</span><span style='display:flex;align-items:center;gap:4px;color:#fff'>{sort}{icon('chevron-down', 13)}</span>")
+    y += f.x["heading"]["line"] + f.M
+    pitch = f.p["grid_art"] + f.S + f.x["body"]["line"] + f.p["grid_row_gap"]
+    for i, k in enumerate(ks):
+        r, col = divmod(i, grid["count"])
+        f.card(grid["left_positions"][col], y + r * pitch, grid["width"], f.p["grid_art"], "poster", k, TITLES[k], badge=["4K", "1080P", "1080P"][i % 3])
+
+
+def history_menu():
+    return profile_menu([("history", "History"), ("settings", "Settings"), ("users", "Switch profile"), ("log-out", "Sign out")])
+
+
+def history_page():
+    f = Phone()
+    f.glow = True
+    top = f.p["content_top"]
+    f.a(f.L, top, f.cw, None, f.font("page_title", 700), "History")
+    title_grid(f, top + f.x["page_title"]["line"] + f.M, HIST, "Last watched")
+    f.backbar()
     return f
 
 
@@ -855,11 +882,10 @@ def privacy():
         ("The demo", "Try the demo signs in through mobale.pages.dev to Silo's public demo server, shared by everyone.")])
 
 
-def profile_menu():
+def profile_menu(rows=(("users", "Switch profile"), ("settings", "Settings"), ("log-out", "Sign out"))):
     f = home()
     t = f.t
-    rows = [("users", "Switch profile", ""), ("settings", "Settings", ""), ("log-out", "Sign out", "")]
-    r = "".join(f"<div style='height:{t['button_height']}px;display:flex;align-items:center;gap:{f.M}px;padding:0 {f.M}px;{f.font('body')}'>{icon(g, 17)}{x}</div>" for g, x, _ in rows)
+    r = "".join(f"<div style='height:{t['button_height']}px;display:flex;align-items:center;gap:{f.M}px;padding:0 {f.M}px;{f.font('body')}'>{icon(g, 17)}{x}</div>" for g, x in rows)
     f.o.append("<div style='position:absolute;inset:0;background:rgba(0,0,0,.4)'></div>")
     f.o.append(f"<div style='position:absolute;left:0;right:0;bottom:0;background:{f.c['surface']['panel']};border-radius:{t['radius']['panel']}px {t['radius']['panel']}px 0 0;padding:{f.M}px 0 {f.H - f.BOT + f.S}px;box-shadow:0 13px 44px rgba(0,0,0,.5)'>"
                f"<div style='{f.font('heading', 600)}padding:0 {f.M}px {f.S}px'>Alex</div>{r}</div>")
@@ -1022,6 +1048,8 @@ SHEETS = {
     "rails": lambda: [home().out("A: two across (recommended)"), big(home).out("B: one across"), series_scrolled().out("A: a series"), big(series_scrolled).out("B: a series")],
     "calendar": lambda: [calendar().out("1 Opens on today"), calendar(first=7).out("2 The whole week"), calendar(month=True).out("3 Tap the month"), calendar(quiet=True).out("4 A quiet week")],
     "foryou": lambda: [foryou().out("1 Recommended"), foryou("watch").out("2 Watchlist"), foryou("fav").out("3 Favorites"), foryou("watch", empty=True).out("4 Nothing saved yet")],
+    "history": lambda: [history_menu().out("A1 Profile menu: History (the spec's place)"), history_page().out("A2 History, a page of its own"),
+                        foryou(history=True).out("B1 For You with a fourth pill"), foryou("hist", history=True).out("B2 History in For You")],
     "person": lambda: [person().out("A person"), person(bare=True).out("No photo, no biography")],
     "search": lambda: [search().out("1 Just opened"), search("results").out("2 Results"), search("scrolled").out("3 Scrolled"), search("none").out("4 Nothing found")],
     "home": lambda: [home().out("A (recommended)"), home(hero=True).out("B: with Bale's hero"), home(top=True).out("C: menu at the top")],
