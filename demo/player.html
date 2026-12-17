@@ -65,8 +65,9 @@ h2{font-size:17px;line-height:22px;font-weight:600}
 #p.fade:not(.tall) #sh{width:min(420px,66%);padding-left:96px;background:linear-gradient(to right,#0000,#000000d1 96px)}
 #p.fade.tall #sh{max-height:80%;padding-top:70px;background:linear-gradient(#0000,#000000d1 70px)}
 #p.fade:has(#ov:not([hidden])) :is(#c,#sub){opacity:0;pointer-events:none}#p.fade #sh h3{color:var(--t3)}
-/* look=rev: the other way, dark on the picture's side, clearing toward the screen's edge */
-#p.rev:not(.tall) #sh{background:linear-gradient(to right,#000000d1,#00000038)}#p.rev.tall #sh{background:linear-gradient(#000000d1,#00000038)}
+/* look=rev: dark on the picture's side, lighter toward the screen's edge; the inner edge eases in, so there is no seam */
+#p.rev:not(.tall) #sh{width:min(440px,68%);padding-left:120px;background:linear-gradient(to right,rgb(0 0 0/0.000) 0.0px,rgb(0 0 0/0.023) 12.0px,rgb(0 0 0/0.085) 24.0px,rgb(0 0 0/0.177) 36.0px,rgb(0 0 0/0.289) 48.0px,rgb(0 0 0/0.410) 60.0px,rgb(0 0 0/0.531) 72.0px,rgb(0 0 0/0.643) 84.0px,rgb(0 0 0/0.735) 96.0px,rgb(0 0 0/0.797) 108.0px,rgb(0 0 0/0.820) 120.0px,rgb(0 0 0/.78) calc(120px + 30%),rgb(0 0 0/.62) calc(120px + 70%),rgb(0 0 0/.5) 100%)}
+#p.rev.tall #sh{padding-top:96px;background:linear-gradient(to bottom,rgb(0 0 0/0.000) 0.0px,rgb(0 0 0/0.023) 9.6px,rgb(0 0 0/0.085) 19.2px,rgb(0 0 0/0.177) 28.8px,rgb(0 0 0/0.289) 38.4px,rgb(0 0 0/0.410) 48.0px,rgb(0 0 0/0.531) 57.6px,rgb(0 0 0/0.643) 67.2px,rgb(0 0 0/0.735) 76.8px,rgb(0 0 0/0.797) 86.4px,rgb(0 0 0/0.820) 96.0px,rgb(0 0 0/.78) calc(96px + 30%),rgb(0 0 0/.62) calc(96px + 70%),rgb(0 0 0/.5) 100%)}
 /* look=shelf: sideways, along the bottom like the TV player's Options shelf, clear at the top to 82 % black */
 #p.shelf:not(.tall) #ov{align-items:flex-end}#p.shelf:not(.tall) #sh{width:100%;height:auto;max-height:78%;padding:70px var(--x) var(--b);background:linear-gradient(#0000,#000000d1 70px)}#p.fade #sh button:active{background:#ffffff1a}
 /* page before */
