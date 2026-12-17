@@ -36,4 +36,5 @@
   --progress: 3px; /* card_progress_height: a card's progress bar */
   --progress-r: 2.2px; /* u: the progress bar's corners (as the spec's renders) */
   --art-shadow: 0 1px 3px rgba(0,0,0,0.45); /* artwork_text_shadow: text and icons drawn straight on artwork or video */
+  --hairline: rgba(255,255,255,0.12); /* colors.hairline: between rows that share one surface; one device pixel wide (--hairline-w) */
 }

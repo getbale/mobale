@@ -174,7 +174,7 @@
   h3 { font-size: var(--caption); line-height: var(--body-line); font-weight: 600; text-transform: uppercase; color: var(--t3); margin-bottom: var(--S); }
   .group { background: var(--panel); border-radius: var(--r-card); overflow: hidden; margin-bottom: var(--L); }
   .row { display: block; width: 100%; padding: 0 var(--M); text-align: start; }
-  .row + .row { border-top: 1px solid #ffffff12; }
+  .row + .row { border-top: var(--hairline-w, 1px) solid var(--hairline); }
   button.row:active { background: var(--rest); }
   .line { display: flex; align-items: center; gap: var(--S); min-height: var(--touch); }
   .label { flex: 1; min-width: 0; }

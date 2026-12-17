@@ -12,6 +12,9 @@ import { store } from './lib/api.svelte.ts';
 // The accent before the first paint: last time's for this server, else the spec's default.
 apply(store.session ? chosen() ?? known(store.session.base) : null);
 
+// The spec's hairline is one device pixel at every scale.
+document.documentElement.style.setProperty('--hairline-w', `${1 / (devicePixelRatio || 1)}px`);
+
 // Installed from Firefox, a page can't hold the screen upright itself; its manifest can.
 if (/firefox/i.test(navigator.userAgent) && /android/i.test(navigator.userAgent) && Math.min(screen.width, screen.height) < 600)
   document.querySelector<HTMLLinkElement>('link[rel=manifest]')!.href = '/manifest-phone.webmanifest';

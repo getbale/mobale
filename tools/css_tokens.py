@@ -62,6 +62,7 @@ def values():
         "progress": (t["card_progress_height"], "card_progress_height: a card's progress bar"),
         "progress-r": (t["u"], "u: the progress bar's corners (as the spec's renders)"),
         "art-shadow": (shadow(t), "artwork_text_shadow: text and icons drawn straight on artwork or video"),
+        "hairline": (hairline(t), "colors.hairline: between rows that share one surface; one device pixel wide (--hairline-w)"),
     }
 
 
@@ -69,6 +70,12 @@ def shadow(t):
     s, c = t["artwork_text_shadow"], t["colors"]["artwork_text_shadow"]
     r, g, b = (int(c["color"][i:i + 2], 16) for i in (1, 3, 5))
     return f"0 {num(s['offset_y'])}px {num(s['blur'])}px rgba({r},{g},{b},{num(c['alpha'])})"
+
+
+def hairline(t):
+    c = t["colors"]["hairline"]
+    r, g, b = (int(c["color"][i:i + 2], 16) for i in (1, 3, 5))
+    return f"rgba({r},{g},{b},{num(c['alpha'])})"
 
 
 def accent():

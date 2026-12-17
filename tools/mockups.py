@@ -749,7 +749,7 @@ def settings(notes="row", groups=None):
                 tail += f"<span style='color:{ter};font-size:15px'>↗</span>"
             line = f"<div style='height:{bh}px;display:flex;align-items:center;gap:{f.S}px'><span style='flex:1;color:{ink}'>{E(label)}</span>{tail}</div>"
             under = f"<div style='{f.font('caption')}color:{ter};margin:-{f.S}px 0 {f.M - f.S}px'>{E(note)}</div>" if notes == "row" else ""
-            div = "border-top:1px solid rgba(255,255,255,.07);" if i else ""
+            div = "border-top:1px solid rgba(255,255,255,.12);" if i else ""
             body += f"<div style='padding:0 {f.M}px;{div}'>{line}{under}</div>"
         col += f"<div style='background:{f.c['surface']['panel']};border-radius:{f.t['radius']['card']}px;{f.font('body')}'>{body}</div>"
         if notes == "group":
@@ -812,7 +812,7 @@ def sound_sheet():
     rows = ""
     for i, (label, note) in enumerate(SOUND):
         mark = icon("check", 20, stroke=2.5, color=ACC["text"]) if i == 0 else ""
-        div = "border-top:1px solid rgba(255,255,255,.07);" if i else ""
+        div = "border-top:1px solid rgba(255,255,255,.12);" if i else ""
         rows += (f"<div style='padding:0 {f.M}px;{div}'><div style='height:{bh}px;display:flex;align-items:center;gap:{f.S}px;{f.font('body')}'>"
                  f"<span style='flex:1;color:{ACC['text'] if i == 0 else '#fff'}'>{E(label)}</span>{mark}</div>"
                  f"<div style='{f.font('caption')}color:{ter};margin:-{f.S}px 0 {f.M - f.S}px'>{E(note)}</div></div>")
@@ -838,7 +838,7 @@ def licences():
     rows = [("Mobale", "AGPL-3.0-or-later"), ("Mediabunny and its decoders", "MPL-2.0"), ("hls.js", "Apache-2.0"), ("ThumbHash", "MIT"),
             ("Lucide icons", "ISC"), ("Inter, Inter Tight, Plus Jakarta Sans", "OFL-1.1")]
     bh, sec, ter = f.t["button_height"], f.c["text"]["secondary"], f.c["text"]["quaternary"]
-    body = "".join(f"<div style='height:{bh}px;display:flex;align-items:center;gap:{f.S}px;padding:0 {f.M}px;{'border-top:1px solid rgba(255,255,255,.07);' if i else ''}'>"
+    body = "".join(f"<div style='height:{bh}px;display:flex;align-items:center;gap:{f.S}px;padding:0 {f.M}px;{'border-top:1px solid rgba(255,255,255,.12);' if i else ''}'>"
                    f"<span style='flex:1' class=one>{E(a)}</span><span style='color:{sec}'>{E(b)}</span>{icon('chevron-right', 17, color=ter)}</div>" for i, (a, b) in enumerate(rows))
     f.a(f.L, y, f.cw, None, f"background:{f.c['surface']['panel']};border-radius:{f.t['radius']['card']}px;{f.font('body')}", body)
     f.a(f.L + f.M, y + len(rows) * bh + f.S, f.cw - 2 * f.M, None, f"{f.font('caption')}color:{ter}",
