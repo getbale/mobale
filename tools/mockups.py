@@ -56,6 +56,9 @@ def icon(name, size, stroke=2, color="currentColor", fill="none"):
              "bookmark": "<path d='m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z'/>", "chevron-down": "<path d='m6 9 6 6 6-6'/>",
              "external": "<path d='M15 3h6v6'/><path d='M10 14 21 3'/><path d='M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/>",
              "check": "<path d='M20 6 9 17l-5-5'/>",
+             "x": "<path d='M18 6 6 18'/><path d='m6 6 12 12'/>", "clock": "<circle cx='12' cy='12' r='10'/><path d='M12 6v6l4 2'/>",
+             "download": "<path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><path d='m7 10 5 5 5-5'/><path d='M12 15V3'/>",
+             "bell-off": "<path d='M10.268 21a2 2 0 0 0 3.464 0'/><path d='M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742'/><path d='m2 2 20 20'/><path d='M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05'/>",
              "shuffle": "<path d='m18 14 4 4-4 4'/><path d='m18 2 4 4-4 4'/><path d='M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-7.6a4 4 0 0 1 3.3-1.7H22'/><path d='M2 6h1.972a4 4 0 0 1 3.6 2.2'/><path d='M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45'/>",
              "audio-lines": "<path d='M2 10v3'/><path d='M6 6v11'/><path d='M10 3v18'/><path d='M14 8v7'/><path d='M18 5v13'/><path d='M22 10v3'/>",
              "captions": "<rect width='18' height='14' x='3' y='5' rx='2' ry='2'/><path d='M7 15h4M15 15h2M7 11h2M13 11h4'/>"}
@@ -1287,6 +1290,89 @@ def movie_collection():
     return f
 
 
+# ---- Requests (Bale spec ui-pages B.2 items 11 and 12, behavior-spec PM-Req / PM-ReqList; owner 12-16). On the TV the
+# Requests page is a landing whose hero follows the focused card and carries the request's status. Phones have no focus
+# and Mobale's Home has no hero (owner's choice A), so the page is pushed like History: a page title, then the rows, and
+# each of your own requests shows its status under its title, as Bale's request poster (RequestStatusView) and Silo's
+# My Requests list do. Request Detail is the movie page with the request parts in place of playback.
+REQ_MINE = [(5, "Pending"), (12, "On the way"), (1, "Declined")]
+
+
+def req_mine_row(f, y, states=None):
+    slot, h = f.p["row"]["poster"], f.p["row_art"]["poster"]
+    y = f.heading(y, "Your requests")
+    for i, (k, st) in enumerate(REQ_MINE + [(15, "Pending")]):
+        x = f.L + i * slot["pitch"]
+        f.card(x, y, slot["width"], h, "poster", k, TITLES[k], state=(states or {}).get(i))
+        bad = st == "Declined"
+        f.a(x, y + h + f.S + f.x["body"]["line"], slot["width"], None,
+            f.font("caption") + f"color:{f.c['destructive']['dark'] if bad else f.c['text']['quaternary']};white-space:nowrap;overflow:hidden;text-overflow:ellipsis", st)
+    return y + h + f.S + f.x["body"]["line"] + f.x["caption"]["line"] + f.G
+
+
+def requests_page(empty=False, hold=False):
+    f = Phone()
+    f.glow = True
+    top = f.p["content_top"]
+    f.a(f.L, top, f.cw, None, f.font("page_title", 700), "Requests")
+    y = top + f.x["page_title"]["line"] + f.M
+    if empty:
+        mid = (y + f.BOT) / 2
+        f.a(f.L, mid - 60, f.cw, None, "text-align:center;", f"<div style='color:{f.c['text']['tertiary']};display:flex;justify-content:center'>{icon('inbox', 34)}</div>"
+            f"<div style='{f.font('heading', 600)}margin-top:{f.M}px'>Nothing here yet</div>"
+            f"<div style='{f.font('body')}color:{f.c['text']['tertiary']};margin-top:{f.S}px'>Use Search to find a movie or series to request</div>")
+    else:
+        y = req_mine_row(f, y, {0: "pressed"} if hold else None)
+        y = f.row(y, "poster", "Trending", [9, 3, 14, 6], states=[None, "watched", None, None])
+        f.row(y, "poster", "Upcoming movies", [10, 0, 13, 7])
+    f.backbar()
+    if hold:
+        sheet(f, TITLES[5], menu_rows(f, [("x", "Cancel request")]), hint="Requested Dec 14 · Pending · 1080p")
+    return f
+
+
+def requests_menu():
+    return profile_menu([("history", "History"), ("inbox", "Requests"), ("settings", "Settings"), ("users", "Switch profile"), ("log-out", "Sign out")])
+
+
+def toast(f, line, sub=None):
+    """The spec's toast (ui-components B.3 item 6) in the top bar's row, right edge on the content edge."""
+    bar = f.p["bar"]
+    s = f"<div style='{f.font('caption')}color:rgba(255,255,255,.7)'>{E(sub)}</div>" if sub else ""
+    f.fixed.append(f"<div style='position:absolute;right:{f.L}px;top:{bar['top'] + bar['height'] / 2}px;transform:translateY(-50%);display:flex;gap:{f.S + 4}px;align-items:center;"
+                   f"background:{f.c['surface']['panel']};border-radius:8px;padding:{f.S}px {f.M}px;box-shadow:0 13px 44px rgba(0,0,0,.6);border-left:4px solid {f.accent}'>"
+                   f"<span style='color:{f.accent};display:flex'>{icon('check', 17, 2.4)}</span><div><div style='{f.font('body', 600)}'>{E(line)}</div>{s}</div></div>")
+
+
+def request_detail(state="new"):
+    """state: new, sent (toast, your request pending), theirs (someone else's request, followed)."""
+    f = Phone()
+    d = f.p["detail"]
+    credit = "Directed by Ada Lindqvist"
+    facts = {"new": credit, "sent": f"Requested today · 1080p", "theirs": f"{credit} · Requested by another member"}[state]
+    f.detail("Winter Ferry", 5, ["2025", "1 h 52 min", "PG-13", "Drama"], SYN, facts, "Request")
+    # no playback: the button and the circles give way to the request's own row (B.2 item 11)
+    f.o.pop(-3)  # the actions row
+    f.o.pop(-3)  # the Play button
+    h = f.t["button_height"]
+    pill = lambda glyph, label: (f"<div style='width:{f.cw}px;height:{h}px;border-radius:{h / 2}px;background:rgba(255,255,255,.06);display:flex;gap:{f.S}px;align-items:center;"
+                                 f"justify-content:center;{f.font('body', 600)}color:{f.c['text']['secondary']}'>{icon(glyph, 15)}{E(label)}</div>")
+    if state == "new":
+        first, second = f.button("Request", "plus", f.cw), None
+    elif state == "sent":
+        first, second = pill("clock", "Requested · Pending"), f.button("Cancel request", "x", f.cw, primary=False)
+    else:
+        first, second = pill("download", "On the way"), f.button("Stop notifying me", "bell-off", f.cw, primary=False)
+    f.a(f.L, d["play_top"], f.cw, None, "", first)
+    if second:
+        f.a(f.L, d["actions_top"], f.cw, None, "", second)
+    f.row(f.p["line"], "poster", "More like this", [7, 2, 11, 4], states=[None, "watched", None, None])
+    f.backbar()
+    if state == "sent":
+        toast(f, "Request sent", "Winter Ferry")
+    return f
+
+
 def zoom(f, label, x, y, w, h, z=3):
     """A close look at part of a phone, z times larger."""
     inner = f.out("").split("<div class=cap></div>", 1)[1].rsplit("</div>", 1)[0]
@@ -1336,6 +1422,10 @@ SHEETS = {
     "shuffle": lambda: [collection_page(True, "button").out("1 A collection: Shuffle under its description"), series_more_shuffle().out("2 A series: in its …"),
                         player_shuffle().out("3 Near the end: the next pick"), player_shuffle(series=True).out("4 A season shuffled")],
     "shuffle-options": lambda: [collection_page(True, "button").out("A: a Shuffle button (Silo's web)"), collection_page(True, "bar").out("B: an icon in the top bar (Silo's Android)")],
+    "requests": lambda: [requests_menu().out("1 Profile menu: Requests"), requests_page().out("2 Requests: yours first, then the server's"),
+                         requests_page(hold=True).out("3 Press and hold your request"), requests_page(empty=True).out("4 Nothing requested, nothing to discover")],
+    "request-detail": lambda: [request_detail().out("1 A title not in the library"), request_detail("sent").out("2 Tap Request"),
+                               request_detail("theirs").out("3 Someone else asked for it")],
     "states": lambda: [states().out("Touch"), menu().out("Press and hold a card")],
     "loading": lambda: [home(loading=True).out("Home"), library(loading=True).out("Library"), movie(loading=True).out("Detail")],
     "languages": lambda: [series("bg", lines=1).out("Bulgarian (longest button)"), movie("el", lines=2).out("Greek (longest caption)"), home(lang="ar").out("Arabic (mirrored)")],
