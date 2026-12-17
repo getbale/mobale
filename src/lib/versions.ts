@@ -155,9 +155,59 @@ export function subtitleList(v: Version | null, preferred?: string) {
     group(a.track) - group(b.track) || named(a.track.language).localeCompare(named(b.track.language)) || rank(a.track.codec) - rank(b.track.codec)
     || (sdh(a.track) ? 2 : forced(a.track) ? 1 : 0) - (sdh(b.track) ? 2 : forced(b.track) ? 1 : 0) || Number(!!b.track.default) - Number(!!a.track.default) || a.k - b.k);
 }
-/** The chosen subtitles as the row and the details line name them: "Off", "Spanish"; '' for Auto. */
-export function subtitleShort(v: Version | null, pick?: number) {
-  if (pick === undefined) return '';
+/** What the server says Auto will do for this title and profile (the title's effective_subtitle_* fields). */
+export interface AutoSubtitles { language?: string | null; mode?: string | null; forced?: boolean | null; signature?: SubtitleSig | null; audio?: string }
+/** A language to compare: its primary subtag, three-letter codes folded to two ("eng", "en-US" → "en"); none for "und". */
+export function languageKey(l?: string | null) {
+  const t = l?.trim().replace(/_/g, '-').toLowerCase();
+  if (!t || t === 'und') return null;
+  try { return Intl.getCanonicalLocales(t)[0]!.split('-')[0]!.toLowerCase(); } catch { return t.split('-')[0]!; }
+}
+const norm = (x?: string | null) => x?.trim().toLowerCase() ?? '';
+const sameSig = (t: SubtitleTrack, g: SubtitleSig) => norm(g.source) === (t.external ? 'external' : 'embedded')
+  && (norm(g.language) === norm(t.language) || (!!languageKey(g.language) && languageKey(g.language) === languageKey(t.language)))
+  && norm(g.codec) === norm(t.codec) && (!norm(g.label) || norm(g.label) === norm(t.title))
+  && !!g.forced === !!t.forced && !!g.hearing_impaired === sdh(t);
+const sigScore = (t: SubtitleTrack, g: SubtitleSig) => (norm(g.source) === (t.external ? 'external' : 'embedded') ? 4 : 0)
+  + (!!g.forced === !!t.forced ? 2 : 0) + (!!g.hearing_impaired === sdh(t) ? 2 : 0) + (norm(g.codec) === norm(t.codec) ? 1 : 0) + (norm(g.label) === norm(t.title) ? 1 : 0);
+const pictures = (t: SubtitleTrack) => (/pgs/i.test(t.codec ?? '') ? !!t.external : /vobsub|dvdsub|dvbsub/i.test((t.codec ?? '').replace(/[^a-z0-9]/gi, '')));
+
+/** The track Auto starts with (an ordinal in the file's list), or null for none: Bale's AutoResolvedSubtitleOrdinal,
+ * after Silo's AutoSubtitleResolver. The remembered track first, then the preferred language; "auto" shows subtitles
+ * only when the sound is in another language; forced ones when asked for. */
+export function autoSubtitle(v: Version | null, a: AutoSubtitles): number | null {
+  const tracks = v?.subtitle_tracks ?? [];
+  if (!tracks.length) return null;
+  const mode = norm(a.mode) || 'auto';
+  const heard = languageKey(a.audio);
+  const order = (ks: number[], g?: SubtitleSig | null) => ks.filter((k) => !unplayable(tracks[k]!)).sort((x, y) => {
+    const [t, u] = [tracks[x]!, tracks[y]!];
+    return (g ? sigScore(u, g) - sigScore(t, g) : 0) || Number(pictures(t)) - Number(pictures(u)) || Number(!!t.forced) - Number(!!u.forced)
+      || Number(sdh(t)) - Number(sdh(u)) || Number(!!t.external) - Number(!!u.external) || x - y;
+  })[0] ?? null;
+  const all = tracks.map((_, k) => k);
+  const best = (l: string | null, g?: SubtitleSig | null) => order(all.filter((k) => l === null || languageKey(tracks[k]!.language) === l), g);
+  const bestForced = (l: string | null) => order(all.filter((k) => !!tracks[k]!.forced && (l === null || languageKey(tracks[k]!.language) === l)));
+  if (mode === 'off') return a.forced && heard ? bestForced(heard) : null;
+  if (a.signature) { const k = all.find((k) => !unplayable(tracks[k]!) && sameSig(tracks[k]!, a.signature!)); if (k !== undefined) return k; }
+  if (a.language != null && !a.language.trim()) return null;
+  const want = languageKey(a.language);
+  if (!want) return mode === 'always' ? best(null, a.signature) : null;
+  if (mode === 'auto' && heard === want) return a.forced ? bestForced(want) : null;
+  return best(want, a.signature) ?? (a.forced ? bestForced(null) : null);
+}
+
+/** The chosen subtitles as the row and the details line name them: "Off", "Spanish". For Auto, what Auto will do when
+ * the server has said ("Auto · Spanish", "Auto · None"), else ''; `short` gives the details line's part instead
+ * ("Spanish", "Off", or '' when unknown). */
+export function subtitleShort(v: Version | null, pick?: number, auto?: AutoSubtitles | null, short = false) {
+  if (pick === undefined) {
+    if (!auto) return '';
+    const k = autoSubtitle(v, auto);
+    const t = k === null ? null : v!.subtitle_tracks![k]!;
+    const name = t ? subtitleTitle(t, k!) : null;
+    return short ? (name ?? 'Off') : `Auto · ${name ?? 'None'}`;
+  }
   if (pick < 0) return 'Off';
   const x = subtitleList(v).find((s) => s.index === pick);
   return x ? subtitleTitle(x.track, x.k) : '';

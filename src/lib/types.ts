@@ -28,7 +28,8 @@ export interface Detail extends Item {
   cast?: Person[]; crew?: Person[]; versions?: Version[]; playback_variants?: Variant[]; play_season_number?: number;
   videos?: { site?: string; site_key?: string }[];
   user_data?: { position_seconds?: number; duration_seconds?: number; last_file_id?: string };
-  effective_subtitle_language?: string;
+  effective_subtitle_language?: string; effective_subtitle_mode?: string; effective_show_forced_subtitles?: boolean;
+  effective_subtitle_track_signature?: { source?: string; language?: string; codec?: string; label?: string; forced?: boolean; hearing_impaired?: boolean };
 }
 export interface Season {
   content_id: string; season_number: number; title: string; episode_count?: number;

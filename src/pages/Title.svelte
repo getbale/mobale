@@ -24,13 +24,24 @@
   import Problem from '../ui/Problem.svelte';
   import Row from '../ui/Row.svelte';
   import { forgetAudio, forgetSubtitles, prefsFor, saveAudio, saveSubtitles } from '../lib/trackPrefs.ts';
-  import { audioIndex, audioNote, audioShort, audioTitle, choose as whatPlays, compact, subtitleList, subtitleNote, subtitleShort, subtitleTitle, versionLabel, versionNote, type Pick } from '../lib/versions.ts';
+  import { audioIndex, audioNote, audioShort, audioTitle, choose as whatPlays, compact, subtitleList, subtitleNote, subtitleShort, subtitleTitle, versionLabel, versionNote, type AutoSubtitles, type Pick } from '../lib/versions.ts';
 
   let { route, active }: { route: Route; active: boolean } = $props();
   let d = $state.raw<Detail | null>(null);
   let failed = $state.raw<unknown>(null);
   let similar = $state.raw<Item[]>([]);
   let inCollections = $state.raw<TitleRow | null>(null);
+  /** The profile's subtitle settings, for what Auto does on a title without its own saved choice (Bale's
+   * SubtitleSettingsFeed). Null until read, or when the server can't say. */
+  let profileSubs = $state.raw<{ language?: string | null; mode?: string | null; forced?: boolean | null } | null>(null);
+  async function readProfileSubs() {
+    try {
+      const keys = ['playback.subtitle_language', 'playback.subtitle_mode', 'playback.show_forced_subtitles'];
+      const r = await api<{ items: { key: string; value: unknown }[] }>(`/settings/values/effective?${keys.map((k) => `keys=${k}`).join('&')}`);
+      const v = (k: string) => r.items.find((x) => x.key === k)?.value;
+      profileSubs = { language: v(keys[0]!) as string | null, mode: v(keys[1]!) as string | null, forced: v(keys[2]!) as boolean | null };
+    } catch { /* Auto stays unnamed */ }
+  }
   let seasons = $state.raw<Season[]>([]);
   let episodes = $state.raw<Record<number, Episode[]>>({});
   let season = $state(0);
@@ -68,6 +79,7 @@
     } catch (e) { if (!d) failed = e; }
     if (again) return;
     void collections();
+    void readProfileSubs();
     similar = (await api<{ items: Item[] }>(`/recommendations/similar/${id}?limit=12&poster_width=${px(s.poster)}`).catch(() => ({ items: [] }))).items;
   }
   load();
@@ -173,7 +185,19 @@
   const pickEdition = () => ui.open({ title: 'Edition', rows: chosen.editions.map((e) => (
     { label: e.label, note: (v => (v ? versionLabel(v) : ''))(autoIn(e.id)), on: e.id === chosen.edition?.id, run: () => { pick = { edition: e.id, subtitle: pick.subtitle }; } })) });
   const heard = $derived(audioIndex(chosen.version, pick.audio));
-  const subs = $derived(subtitleShort(chosen.version, pick.subtitle));
+  // What Auto does: the title's own remembered choice and settings, else the profile's (Bale's PlaybackSummary.AutoContext).
+  const auto = $derived.by((): AutoSubtitles | null => {
+    if (!d) return null;
+    const known = d.effective_subtitle_mode || d.effective_subtitle_language || d.effective_subtitle_track_signature;
+    if (!known && !profileSubs) return null;
+    return {
+      language: d.effective_subtitle_language?.trim() || profileSubs?.language, mode: d.effective_subtitle_mode?.trim() || profileSubs?.mode,
+      forced: d.effective_show_forced_subtitles ?? profileSubs?.forced, signature: d.effective_subtitle_track_signature,
+      audio: chosen.version?.audio_tracks?.[heard]?.language,
+    };
+  });
+  const subs = $derived(subtitleShort(chosen.version, pick.subtitle, auto));
+  const subsShort = $derived(subtitleShort(chosen.version, pick.subtitle, auto, true));
   const pickAudio = () => ui.open({ title: 'Audio', rows: [
     { label: 'Auto', note: 'Use your audio preference', on: pick.audio === undefined, run: () => { pick = { ...pick, audio: undefined }; void forgetAudio(prefsFor(d!)); } },
     ...(chosen.version?.audio_tracks ?? []).map((t, k) => ({ label: audioTitle(t, k), note: audioNote(t, k, chosen.version!), on: pick.audio === k,
@@ -227,7 +251,7 @@
       </div>
       </div>
       <div class="syn two" role="button" tabindex="0" onclick={reader} onkeydown={(e) => e.key === 'Enter' && reader()}>{#if next}<b>{heading(next)}</b>{'  '}{/if}{synopsis}</div>
-      <div class="q one">{details(d, own ? (chosen.version ?? undefined) : undefined, own ? heard : undefined, subs === 'Off' ? 'off' : subs) || ' '}</div>
+      <div class="q one">{details(d, own ? (chosen.version ?? undefined) : undefined, own ? heard : undefined, subsShort === 'Off' ? 'off' : subsShort) || ' '}</div>
     </div>
     {#if seasons.length}
       <div class="pills" style="margin-bottom:var(--S)">

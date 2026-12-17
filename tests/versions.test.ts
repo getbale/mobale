@@ -93,3 +93,30 @@ test('saving a choice sends what Silo’s web app sends', () => {
   const sig = { source: 'embedded', language: 'es', codec: 'hdmv_pgs_subtitle', label: '', forced: false, hearing_impaired: false };
   assert.deepEqual(subtitleBody(3, sig), { subtitle_language: 'es', subtitle_track_index: 3, subtitle_mode: 'always', track_signature: sig });
 });
+
+test('names what Auto subtitles will do, as Bale', async () => {
+  const { autoSubtitle, languageKey } = await import('../src/lib/versions.ts');
+  const v: Version = { subtitle_tracks: [
+    { language: 'eng', codec: 'subrip', forced: true }, { language: 'en-US', codec: 'subrip', title: 'English (United States)' },
+    { language: 'spa', codec: 'hdmv_pgs_subtitle' }, { language: 'es', codec: 'subrip' }, { language: 'fr' }] };
+  assert.equal(languageKey('ENG_us'), 'en');
+  assert.equal(languageKey('fre'), 'fr');
+  assert.equal(languageKey('und'), null);
+  // the profile's default: auto, no language: nothing
+  assert.equal(autoSubtitle(v, { mode: 'auto', language: null, forced: true, audio: 'en' }), null);
+  assert.equal(subtitleShort(v, undefined, { mode: 'auto', forced: true, audio: 'en' }), 'Auto · None');
+  assert.equal(subtitleShort(v, undefined, { mode: 'auto', forced: true, audio: 'en' }, true), 'Off');
+  // a preferred language in another language than the sound: its first track (Bale counts only external PGS as burned in)
+  assert.equal(autoSubtitle(v, { mode: 'auto', language: 'es', audio: 'en' }), 2);
+  assert.equal(autoSubtitle({ subtitle_tracks: [{ language: 'es', codec: 'pgs', external: true }, { language: 'es', codec: 'subrip' }] }, { mode: 'always', language: 'es' }), 1);
+  assert.equal(autoSubtitle(v, { mode: 'auto', language: 'en', audio: 'eng' }), null);
+  assert.equal(autoSubtitle(v, { mode: 'auto', language: 'en', forced: true, audio: 'eng' }), 0);
+  assert.equal(autoSubtitle(v, { mode: 'always', language: 'en', audio: 'en' }), 1);
+  // the remembered track wins
+  assert.equal(autoSubtitle(v, { mode: 'always', language: 'en-US', signature: { source: 'embedded', language: 'en-US', codec: 'subrip', label: 'English (United States)' } }), 1);
+  assert.equal(subtitleShort(v, undefined, { mode: 'always', language: 'es' }), 'Auto · Spanish');
+  // off, an unreadable track never picked
+  assert.equal(autoSubtitle(v, { mode: 'off', language: 'es', audio: 'fr' }), null);
+  assert.equal(autoSubtitle(v, { mode: 'always', language: 'fr' }), null);
+  assert.equal(subtitleShort(v, undefined, null, true), '');
+});
