@@ -937,10 +937,13 @@ def menu_rows(f, rows):
 
 
 # ---- Choosing a version before playing (owner 2026-12-17). Bale's spec: Detail's "…" holds the playback choices
-# (ui-pages Detail item 2: audio, subtitles, quality); Bale's Detail shows a Quality row only when there is more than one
-# file, valued with resolution and range, and its picker offers Auto ("Best match for this device") then each file:
-# resolution · video codec · HDR/DV · audio codec, over container and size (PlaybackFormatting.Options.cs).
+# (ui-pages Detail item 2); Bale's Detail shows each row only when there is a choice, valued with the current one. The
+# file picker offers Auto ("Best match for this device") then each file: resolution · video codec · HDR/DV · audio codec,
+# over container and size (PlaybackFormatting.Options.cs). Labelled Version and Edition as Silo's apps (web
+# VersionDropdown.tsx, Android detail_version/detail_edition), Edition first as on the web: an edition (a cut) holds
+# its versions (files). Quality stays the player's conversion menu (spec change asked of the Bale thread 2026-12-17).
 VERSIONS = [("Auto", "Best match for this phone"), ("4K · HEVC · HDR · TrueHD", "MKV · 58.20 GB"), ("1080p · H.264 · AC3", "MP4 · 9.80 GB")]
+EDITIONS = [("Theatrical", "4K · HEVC · HDR · TrueHD"), ("Extended", "1080p · H.264 · AC3")]
 
 
 def value_row(f, g, label, value):
@@ -950,22 +953,23 @@ def value_row(f, g, label, value):
 
 def version_more(value="4K · HDR", **kw):
     f = movie(**kw)
-    sheet(f, "Slow Comet", menu_rows(f, [("rotate-ccw", "Play from the start"), ("film", "Trailer")]) + value_row(f, "tv", "Quality", value) + menu_rows(f, [("info", "File details")]))
+    sheet(f, "Slow Comet", menu_rows(f, [("rotate-ccw", "Play from the start"), ("film", "Trailer")]) + value_row(f, "layers", "Edition", "Theatrical")
+          + value_row(f, "tv", "Version", value) + menu_rows(f, [("info", "File details")]))
     return f
 
 
-def version_pick(chosen=0, **kw):
+def version_pick(chosen=0, title="Version", choices=VERSIONS, **kw):
     f = movie(**kw)
     bh, ter = f.t["button_height"], f.c["text"]["quaternary"]
     rows = ""
-    for i, (label, note) in enumerate(VERSIONS):
+    for i, (label, note) in enumerate(choices):
         on = i == chosen
         mark = icon("check", 20, stroke=2.5, color=ACC["text"]) if on else ""
         div = "border-top:1px solid rgba(255,255,255,.12);" if i else ""
         rows += (f"<div style='padding:0 {f.M}px;{div}'><div style='height:{bh}px;display:flex;align-items:center;gap:{f.S}px;{f.font('body')}'>"
                  f"<span style='flex:1;color:{ACC['text'] if on else '#fff'}'>{E(label)}</span>{mark}</div>"
                  f"<div style='{f.font('caption')}color:{ter};margin:-{f.S}px 0 {f.M - f.S}px'>{E(note)}</div></div>")
-    sheet(f, "Quality", rows)
+    sheet(f, title, rows)
     return f
 
 
@@ -1083,9 +1087,9 @@ SHEETS = {
     "foryou": lambda: [foryou().out("1 Recommended"), foryou("watch").out("2 Watchlist"), foryou("fav").out("3 Favorites"), foryou("watch", empty=True).out("4 Nothing saved yet")],
     "history": lambda: [history_menu().out("A1 Profile menu: History (the spec's place)"), history_page().out("A2 History, a page of its own"),
                         foryou(history=True).out("B1 For You with a fourth pill"), foryou("hist", history=True).out("B2 History in For You")],
-    "versions": lambda: [version_more().out("1 Tap …: Quality shows the file that will play"), version_pick().out("2 Tap Quality"),
-                         movie(details="Ada Lindqvist · English 5.1 · Subtitles off · HD").out("3 Chose 1080p: the details line follows"),
-                         version_more("1080p", details="Ada Lindqvist · English 5.1 · Subtitles off · HD").out("4 … again: Quality 1080p")],
+    "versions": lambda: [version_more().out("1 Tap …: the cut and the file that will play"), version_pick().out("2 Tap Version"),
+                         version_more("1080p", details="Ada Lindqvist · English 5.1 · Subtitles off · HD").out("3 After choosing 1080p (details line: HD)"),
+                         version_pick(title="Edition", choices=EDITIONS).out("4 Tap Edition (only when there are cuts)")],
     "person": lambda: [person().out("A person"), person(bare=True).out("No photo, no biography")],
     "search": lambda: [search().out("1 Just opened"), search("results").out("2 Results"), search("scrolled").out("3 Scrolled"), search("none").out("4 Nothing found")],
     "home": lambda: [home().out("A (recommended)"), home(hero=True).out("B: with Bale's hero"), home(top=True).out("C: menu at the top")],
