@@ -18,7 +18,7 @@
   interface Suggestions { kind?: string; key?: string; title: string; items: Item[] }
   const LISTS = [['', 'Recommended'], ['watchlist', 'Watchlist'], ['favorites', 'Favorites']] as const;
   // Without a sort, the server gives the latest saved first.
-  const SORTS: [string, string][] = [['', 'Date added'], ['title', 'Title'], ['-year', 'Year'], ['-rating', 'Rating']];
+  const SORTS: [string, string][] = [['', 'Date added'], ['title', 'Title'], ['-year', 'Year'], ['-rating_imdb', 'Rating']];
   let list = $state<(typeof LISTS)[number][0]>('');
   let sort = $state('');
   let total = $state<number | null>(null);

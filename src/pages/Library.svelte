@@ -9,7 +9,7 @@
   import TopBar from '../ui/TopBar.svelte';
 
   let { active }: { active: boolean } = $props();
-  const SORTS: [string, string][] = [['title', 'Title'], ['-added_at', 'Date added'], ['-year', 'Year'], ['-rating', 'Rating']];
+  const SORTS: [string, string][] = [['title', 'Title'], ['-added_at', 'Date added'], ['-year', 'Year'], ['-rating_imdb', 'Rating']];
   const WATCH: [string, string, unknown][] = [['Unwatched', 'watched', false], ['Watched', 'watched', true], ['In progress', 'in_progress', true]];
   let libraries = $state.raw<Library[] | null>(null);
   let failed = $state.raw<unknown>(null);
