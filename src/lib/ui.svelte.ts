@@ -233,11 +233,12 @@ export function cardMenu(i: Item) {
     ...(i.position_seconds ? [{ icon: 'restart' as const, label: 'Play from the start', run: () => play(i, undefined, true) }] : []),
     { icon: 'info', label: i.type === 'movie' ? 'Go to movie' : 'Go to series', run: () => openTitle(i) },
   ];
-  if (i.type !== 'episode') {
-    const listed = marks.get(i, 'in_watchlist');
-    rows.push({ icon: listed ? 'check' : 'plus', label: listed ? 'Remove from watchlist' : 'Add to watchlist', run: () => marks.toggle(i, 'in_watchlist') });
-  }
+  const listed = marks.get(i, 'in_watchlist');
+  rows.push({ icon: listed ? 'check' : 'plus', label: listed ? 'Remove from watchlist' : 'Add to watchlist', run: () => marks.toggle(i, 'in_watchlist') });
   const seen = marks.get(i, 'played');
   rows.push({ icon: 'eye', label: seen ? 'Mark as unwatched' : 'Mark as watched', run: () => marks.toggle(i, 'played') });
-  ui.open({ title: i.series_title ?? i.title, rows });
+  // An episode's menu is headed by the episode, as on its series page, so its rows plainly act on the episode (owner
+  // 2026-12-16, docs/mockups/episode-menu.png).
+  const episode = i.type === 'episode' ? (i.episode_number != null ? `${i.episode_number}. ${i.title}` : i.title) : null;
+  ui.open({ title: episode ?? i.series_title ?? i.title, rows });
 }
