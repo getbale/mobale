@@ -72,6 +72,13 @@ export function derive(stored?: string | null): Accent {
   return { base, text: lighten(ACCENT.contrast.text, [...grounds, ...ACCENT.pills]), mark, tint: `rgba(${r},${g},${b},${ACCENT.tint})`, ink, backdrop };
 }
 
+/** The check's colour on a swatch of colour `c`: the spec's light or dark ink, whichever stands out more on the swatch
+ *  itself (derive().ink is measured against the lightened mark, which the swatch isn't). */
+export function inkOn(c: string) {
+  const { light, dark } = ACCENT.ink;
+  return contrast(light, c) >= contrast(dark, c) ? light : dark;
+}
+
 /** Sets the accent's colours on the page; with no colour, the spec's default. */
 export function apply(stored?: string | null) {
   const a = derive(stored), root = document.documentElement.style;

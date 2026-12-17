@@ -338,9 +338,12 @@
   // The phone's Back leaves full screen before it closes a panel, and the phone then turns back to how it is held.
   // A browser may refuse to go back in by itself, so the next tap, or the phone being turned, tries again.
   let way = $state<Way>('landscape');
+  // Firefox for Android has no picture-in-picture for pages, but makes its own window from a full-screen video on Home.
+  const ownPip = firefox && !document.pictureInPictureEnabled;
   /** In a picture-in-picture window: the page's own, or the phone's (Firefox for Android shrinks the whole full-screen page
-   * into one when Home is pressed, and sets no pictureInPictureElement). */
-  const shrunk = $derived(w * h < 0.5 * screen.width * screen.height);
+   * into one when Home is pressed, and sets no pictureInPictureElement). The size check is for that browser only: elsewhere a
+   * small window is split screen, not picture in picture. */
+  const shrunk = $derived(ownPip && w * h < 0.5 * screen.width * screen.height);
   const popped = () => !!document.pictureInPictureElement || shrunk;
   let wasPopped = false; // Firefox leaves full screen when its window is opened again; that isn't the phone's Back
   $effect(() => { if (shrunk) wasPopped = true; });
@@ -389,8 +392,6 @@
     if (regrips++ < 5) regrip = window.setTimeout(() => void turnTo(way).then(() => { regrip = window.setTimeout(slipped, 500); }), 50);
   }
   let quiet = false; // we closed full screen ourselves
-  // Firefox for Android has no picture-in-picture for pages, but makes its own window from a full-screen video on Home.
-  const ownPip = firefox && !document.pictureInPictureEnabled;
   async function small() {
     if (ownPip) return ui.say('Press Home while the video fills the screen: Firefox keeps it playing in a small window', 5000);
     quiet = true;

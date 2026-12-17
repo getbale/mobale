@@ -15,6 +15,10 @@ export function fit(content: number, min: number, least = 1) {
   return { count, width: (content - (count - 1) * GAP.M) / count };
 }
 
+/** Whether the Custom accent grid's two groups of three fit at full touch size in `width` (S between swatches and
+ *  between the groups); else its swatches take tab height and the touch gap (each keeps a touch-size target). */
+export const swatchesFit = (width: number) => width >= 6 * T.touch + 5 * GAP.S;
+
 export function layout(w: number, h: number, top: number, bottom: number) {
   const grid = fit(w - 2 * SIDE, T.cardPoster);
   const poster = grid.width;

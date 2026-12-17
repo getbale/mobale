@@ -74,7 +74,7 @@
 <style>
   .readout {
     position: absolute; left: var(--x); top: calc(var(--t) + var(--touch) + var(--S)); z-index: 2; pointer-events: none;
-    display: grid; grid-template-columns: auto auto; gap: 2px var(--M); padding: var(--S) var(--M); border-radius: var(--r-card);
+    display: grid; grid-template-columns: auto auto; column-gap: var(--M); padding: var(--S) var(--M); border-radius: var(--r-card);
     background: #000000b3; font: 500 var(--caption)/var(--body-line) 'Inter Variable', sans-serif; font-variant-numeric: tabular-nums; color: #fff;
   }
   b { grid-column: 1 / -1; font-weight: 600; color: var(--acc-text); }

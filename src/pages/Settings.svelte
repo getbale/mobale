@@ -1,7 +1,8 @@
 <script lang="ts">
   // Settings (Bale's spec B.2 item 8) with only what Mobale has built, and its Licences and Privacy pages. A phone has
   // no focus, so every row shows its description under it (owner 2026-12-11, mockup A: docs/mockups/settings.png).
-  import { derive } from '../lib/accent.ts';
+  import { derive, inkOn } from '../lib/accent.ts';
+  import { GAP, swatchesFit } from '../lib/layout.ts';
   import { chooseProfile, DEMO, signOut, SOURCE, store, VERSION } from '../lib/api.svelte.ts';
   import { choose, chosen, known, serverName } from '../lib/branding.ts';
   import { setSoundAt, soundAt, soundChoice, type SoundAt } from '../lib/playback.ts';
@@ -24,6 +25,8 @@
   const now = $derived(derive(mine ?? (s ? known(s.base) : null)).base);
   const kind = $derived(!mine ? 'server' : PRESETS.includes(mine) ? 'preset' : 'custom');
   const value = $derived(kind === 'server' ? 'Server' : kind === 'preset' ? mine!.toUpperCase() : 'Custom');
+  let hw = $state(0);
+  const fits = $derived(!hw || swatchesFit(hw - 2 * GAP.M)); // clientWidth includes the side padding
   const pick = (c: string | null) => { mine = c; choose(c); };
   const chooser = () => ui.open({ title: 'Accent colour', rows: [], body: accent });
   const custom = () => ui.open({ title: 'Custom accent', rows: [], body: wheel });
@@ -55,9 +58,9 @@
 {#snippet accent()}
   <h2 class="title">Accent colour</h2>
   <div class="swatches">
-    <button class="sw server" class:on={kind === 'server'} aria-pressed={kind === 'server'} aria-label="Server: your server’s colour" onclick={() => ui.close().then(() => pick(null))}><Icon name="restart" /></button>
+    <button class="sw server" aria-pressed={kind === 'server'} aria-label="Server: your server’s colour" onclick={() => ui.close().then(() => pick(null))}><Icon name={kind === 'server' ? 'check' : 'restart'} /></button>
     {#each PRESETS as c (c)}
-      <button class="sw" style:background={c} aria-pressed={mine === c} aria-label="Use accent {c.toUpperCase()}" onclick={() => ui.close().then(() => pick(c))}>{#if mine === c}<span style:color={derive(c).ink}><Icon name="check" /></span>{/if}</button>
+      <button class="sw" style:background-color={c} aria-pressed={mine === c} aria-label="Use accent {c.toUpperCase()}" onclick={() => ui.close().then(() => pick(c))}>{#if mine === c}<span style:color={inkOn(c)}><Icon name="check" /></span>{/if}</button>
     {/each}
     <button class="sw hue" aria-pressed={kind === 'custom'} aria-label="Custom" onclick={() => ui.close().then(custom)}>{#if kind === 'custom'}<span><Icon name="check" /></span>{/if}</button>
   </div>
@@ -79,11 +82,11 @@
 
 {#snippet wheel()}
   <h2 class="title">Custom accent</h2>
-  <div class="hues">
+  <div class="hues" class:small={!fits} bind:clientWidth={hw}>
     {#each HUES as shades, k (k)}
       <div class="triple">
         {#each shades as c (c)}
-          <button class="sw" style:background={c} aria-pressed={mine === c} aria-label="Use accent {c.toUpperCase()}" onclick={() => ui.close().then(() => pick(c))}>{#if mine === c}<span style:color={derive(c).ink}><Icon name="check" /></span>{/if}</button>
+          <button class="sw" style:background-color={c} aria-pressed={mine === c} aria-label="Use accent {c.toUpperCase()}" onclick={() => ui.close().then(() => pick(c))}>{#if mine === c}<span style:color={inkOn(c)}><Icon name="check" /></span>{/if}</button>
         {/each}
       </div>
     {/each}
@@ -100,7 +103,7 @@
 {/snippet}
 {#snippet more(text = '')}{#if text}<span class="value one">{text}</span>{/if}<span class="more"><Icon name="right" /></span>{/snippet}
 {#snippet soundTail()}{@render more(soundName)}{/snippet}
-{#snippet out()}<span class="more"><Icon name="external" size={15} /></span>{/snippet}
+{#snippet out()}<span class="more"><Icon name="external" /></span>{/snippet}
 
 <div class="view plain">
   <div class="in">
@@ -133,7 +136,7 @@
       <h1>Licences</h1>
       <div class="group">
         {#each LICENCES as [what, licence, url] (what)}
-          <button class="row" onclick={() => go(url)}><span class="line"><span class="label one">{what}</span><span class="value">{licence}</span><span class="more"><Icon name="external" size={15} /></span></span></button>
+          <button class="row" onclick={() => go(url)}><span class="line"><span class="label one">{what}</span><span class="value">{licence}</span><span class="more"><Icon name="external" /></span></span></button>
         {/each}
       </div>
       <p class="foot">The Mobale and Bale names and logos are not covered by these licences.</p>
@@ -168,7 +171,7 @@
 <style>
   .in { padding: var(--content-top) var(--G) calc(var(--bottom) + var(--L)); }
   h1 { margin-bottom: var(--L); }
-  h3 { font-size: var(--caption); line-height: var(--body-line); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--t3); margin-bottom: var(--S); }
+  h3 { font-size: var(--caption); line-height: var(--body-line); font-weight: 600; text-transform: uppercase; color: var(--t3); margin-bottom: var(--S); }
   .group { background: var(--panel); border-radius: var(--r-card); overflow: hidden; margin-bottom: var(--L); }
   .row { display: block; width: 100%; padding: 0 var(--M); text-align: start; }
   .row + .row { border-top: 1px solid #ffffff12; }
@@ -191,7 +194,10 @@
   .triple { display: flex; gap: var(--S); }
   .sw { width: var(--touch); height: var(--touch); border-radius: 50%; display: grid; place-items: center; }
   .sw.server { background: #3a3c42; color: #fff; }
-  .sw.server.on { outline: var(--focus-line) solid #fff; outline-offset: var(--focus-offset); }
+  /* Tab-height swatches whose touch area reaches a slop past them, so neighbours' areas meet across the touch gap. */
+  .small { row-gap: 0; }
+  .small .triple { gap: 0; }
+  .small .sw { padding: var(--slop); background-clip: content-box; }
   .sw.hue { background: conic-gradient(#ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #ef4444); color: #fff; }
   .sw span { display: grid; }
   .picked { color: var(--acc-text); display: flex; }
