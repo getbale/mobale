@@ -8,8 +8,9 @@
   const name = $derived(store.session?.profile?.name ?? '');
   const picture = $derived(art(store.session?.profile?.picture));
   const menu = () => ui.open({ title: name, rows: [
-    { icon: 'users', label: 'Switch profile', run: () => chooseProfile(undefined) },
+    { icon: 'history', label: 'History', run: () => ui.go('#/history') },
     { icon: 'settings', label: 'Settings', run: () => ui.go('#/settings') },
+    { icon: 'users', label: 'Switch profile', run: () => chooseProfile(undefined) },
     { icon: 'log-out', label: 'Sign out', run: signOut },
   ] });
 </script>
