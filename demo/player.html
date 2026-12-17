@@ -64,7 +64,11 @@ h2{font-size:17px;line-height:22px;font-weight:600}
 #p.fade #ov{background:none}#p.fade #sh{border-radius:0;background:none}
 #p.fade:not(.tall) #sh{width:min(420px,66%);padding-left:96px;background:linear-gradient(to right,#0000,#000000d1 96px)}
 #p.fade.tall #sh{max-height:80%;padding-top:70px;background:linear-gradient(#0000,#000000d1 70px)}
-#p.fade:has(#ov:not([hidden])) :is(#c,#sub){opacity:0;pointer-events:none}#p.fade #sh h3{color:var(--t3)}#p.fade #sh button:active{background:#ffffff1a}
+#p.fade:has(#ov:not([hidden])) :is(#c,#sub){opacity:0;pointer-events:none}#p.fade #sh h3{color:var(--t3)}
+/* look=rev: the other way, dark on the picture's side, clearing toward the screen's edge */
+#p.rev:not(.tall) #sh{background:linear-gradient(to right,#000000d1,#00000038)}#p.rev.tall #sh{background:linear-gradient(#000000d1,#00000038)}
+/* look=shelf: sideways, along the bottom like the TV player's Options shelf, clear at the top to 82 % black */
+#p.shelf:not(.tall) #ov{align-items:flex-end}#p.shelf:not(.tall) #sh{width:100%;height:auto;max-height:78%;padding:70px var(--x) var(--b);background:linear-gradient(#0000,#000000d1 70px)}#p.fade #sh button:active{background:#ffffff1a}
 /* page before */
 #pre{inset:0;z-index:10;background:#0c0d10;display:flex;flex-direction:column;justify-content:flex-end;padding:26px var(--x) calc(var(--b) + 44px)}#pre>svg{position:absolute;inset:0 0 40%;width:100%;height:60%;-webkit-mask:linear-gradient(#000 60%,#0000);mask:linear-gradient(#000 60%,#0000)}#pre>*{position:relative}#pre>svg{position:absolute}#pre .lg{font:800 36px/40px Inter,sans-serif;margin-bottom:17px}#pre .btn{flex:none;margin:17px 0;background:linear-gradient(to right,#c9ccd2 60%,#fff 60%);color:#111}#pre p{color:var(--t2)}
 #p:not(.tall) #pre{align-items:flex-start}#p:not(.tall) #pre .btn{width:300px}
