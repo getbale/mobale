@@ -56,7 +56,8 @@ document.querySelectorAll('#c [data-a]').forEach(b=>{const k={leave:'back',pip:'
 $('#pre').innerHTML=scene(400,'slice')+`<div class="lg">Juniper Station</div><p>This is a mockup of the player with a made-up video. Tap Resume to try it.</p><button class="btn" id="go">${ic('play',13)} &nbsp;Resume S02E04 &nbsp;21m left</button>`;
 $('#go').onclick=()=>{$('#pre').style.display='none';full();start(`Resuming at ${f(t)}`)};
 {let g='',from='0%';for(const[a]of CH.slice(1)){const c=a/D*100;g+=`#000 ${from} calc(${c}% - 1px),transparent calc(${c}% - 1px) calc(${c}% + 1px),`;from=`calc(${c}% + 1px)`}const m=`linear-gradient(to right,${g}#000 ${from} 100%)`;$('#bar .tr').style.mask=$('#bar .tr').style.webkitMask=m}
-if(q.get('look'))P.classList.add('fade',q.get('look'));
+// The menus fade over the picture (owner's choice 2026-12-17); look=solid shows the old card, rev/shelf the other tries.
+{const l=q.get('look')||'fade';if(l!='solid')P.classList.add('fade',l)}
 size();play(false);draw();setInterval(tick,100);
 if(shot){clearTimeout(hideT);$('#pre').style.display='none';on=shot!='start';play(on);setTimeout(()=>{show(true);if(shot=='start')start('Resuming at 26:51');if(shot=='scrub')drag(D*.71);if(shot=='tracks')A.tracks();if(shot=='more')A.more();if(shot=='chapters')A.chapters();if(shot=='intro'){show(false);$('#skip').hidden=false}if(shot=='next'){show(false);t=D-25;draw()}},50)}
 }
