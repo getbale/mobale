@@ -388,9 +388,9 @@ def library(scrolled=False, letters=False, empty=False, loading=False, **kw):
     return f
 
 
-def movie(lang="en", lines=1, loading=False, **kw):
+def movie(lang="en", lines=1, loading=False, details="Ada Lindqvist · English 5.1 · Subtitles off · 4K", **kw):
     f = Phone(lang=lang, **kw)
-    f.detail("Slow Comet", 3, ["2024", "1 h 48 min", "PG", "Adventure"], SYN, "Ada Lindqvist · English 5.1 · Subtitles off · 4K",
+    f.detail("Slow Comet", 3, ["2024", "1 h 48 min", "PG", "Adventure"], SYN, details,
              f.s("cardMenu_resume"), prog=.46, sub=f.s("shell_card_minutesLeft", 54), lines=lines, loading=loading, on=(1,))
     if loading:
         f.skeleton(f.L, f.p["line"] + 3, f.cw * .4, 17, 8)
@@ -936,6 +936,39 @@ def menu_rows(f, rows):
     return "".join(f"<div style='height:{f.t['button_height']}px;display:flex;align-items:center;gap:{f.M}px;padding:0 {f.M}px;{f.font('body')}'>{icon(g, 17)}{E(x)}</div>" for g, x in rows)
 
 
+# ---- Choosing a version before playing (owner 2026-12-17). Bale's spec: Detail's "…" holds the playback choices
+# (ui-pages Detail item 2: audio, subtitles, quality); Bale's Detail shows a Quality row only when there is more than one
+# file, valued with resolution and range, and its picker offers Auto ("Best match for this device") then each file:
+# resolution · video codec · HDR/DV · audio codec, over container and size (PlaybackFormatting.Options.cs).
+VERSIONS = [("Auto", "Best match for this phone"), ("4K · HEVC · HDR · TrueHD", "MKV · 58.20 GB"), ("1080p · H.264 · AC3", "MP4 · 9.80 GB")]
+
+
+def value_row(f, g, label, value):
+    return (f"<div style='height:{f.t['button_height']}px;display:flex;align-items:center;gap:{f.M}px;padding:0 {f.M}px;{f.font('body')}'>{icon(g, 17)}"
+            f"<span style='flex:1'>{E(label)}</span><span style='color:{f.c['text']['tertiary']};display:flex;align-items:center;gap:4px'>{E(value)}{icon('chevron-right', 15)}</span></div>")
+
+
+def version_more(value="4K · HDR", **kw):
+    f = movie(**kw)
+    sheet(f, "Slow Comet", menu_rows(f, [("rotate-ccw", "Play from the start"), ("film", "Trailer")]) + value_row(f, "tv", "Quality", value) + menu_rows(f, [("info", "File details")]))
+    return f
+
+
+def version_pick(chosen=0, **kw):
+    f = movie(**kw)
+    bh, ter = f.t["button_height"], f.c["text"]["quaternary"]
+    rows = ""
+    for i, (label, note) in enumerate(VERSIONS):
+        on = i == chosen
+        mark = icon("check", 20, stroke=2.5, color=ACC["text"]) if on else ""
+        div = "border-top:1px solid rgba(255,255,255,.12);" if i else ""
+        rows += (f"<div style='padding:0 {f.M}px;{div}'><div style='height:{bh}px;display:flex;align-items:center;gap:{f.S}px;{f.font('body')}'>"
+                 f"<span style='flex:1;color:{ACC['text'] if on else '#fff'}'>{E(label)}</span>{mark}</div>"
+                 f"<div style='{f.font('caption')}color:{ter};margin:-{f.S}px 0 {f.M - f.S}px'>{E(note)}</div></div>")
+    sheet(f, "Quality", rows)
+    return f
+
+
 def episodes_more():
     f = episodes_open()
     sheet(f, "Juniper Station", menu_rows(f, [("rotate-ccw", "Play from the start"), ("film", "Trailer"), ("info", "File details")]))
@@ -1050,6 +1083,9 @@ SHEETS = {
     "foryou": lambda: [foryou().out("1 Recommended"), foryou("watch").out("2 Watchlist"), foryou("fav").out("3 Favorites"), foryou("watch", empty=True).out("4 Nothing saved yet")],
     "history": lambda: [history_menu().out("A1 Profile menu: History (the spec's place)"), history_page().out("A2 History, a page of its own"),
                         foryou(history=True).out("B1 For You with a fourth pill"), foryou("hist", history=True).out("B2 History in For You")],
+    "versions": lambda: [version_more().out("1 Tap …: Quality shows the file that will play"), version_pick().out("2 Tap Quality"),
+                         movie(details="Ada Lindqvist · English 5.1 · Subtitles off · HD").out("3 Chose 1080p: the details line follows"),
+                         version_more("1080p", details="Ada Lindqvist · English 5.1 · Subtitles off · HD").out("4 … again: Quality 1080p")],
     "person": lambda: [person().out("A person"), person(bare=True).out("No photo, no biography")],
     "search": lambda: [search().out("1 Just opened"), search("results").out("2 Results"), search("scrolled").out("3 Scrolled"), search("none").out("4 Nothing found")],
     "home": lambda: [home().out("A (recommended)"), home(hero=True).out("B: with Bale's hero"), home(top=True).out("C: menu at the top")],
