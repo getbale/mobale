@@ -55,7 +55,9 @@ def icon(name, size, stroke=2, color="currentColor", fill="none"):
              "code": "<path d='m16 18 6-6-6-6'/><path d='m8 6-6 6 6 6'/>", "settings": "<path d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/><circle cx='12' cy='12' r='3'/>",
              "bookmark": "<path d='m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z'/>", "chevron-down": "<path d='m6 9 6 6 6-6'/>",
              "external": "<path d='M15 3h6v6'/><path d='M10 14 21 3'/><path d='M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/>",
-             "check": "<path d='M20 6 9 17l-5-5'/>"}
+             "check": "<path d='M20 6 9 17l-5-5'/>",
+             "audio-lines": "<path d='M2 10v3'/><path d='M6 6v11'/><path d='M10 3v18'/><path d='M14 8v7'/><path d='M18 5v13'/><path d='M22 10v3'/>",
+             "captions": "<rect width='18' height='14' x='3' y='5' rx='2' ry='2'/><path d='M7 15h4M15 15h2M7 11h2M13 11h4'/>"}
     if name in extra:
         body = extra[name]
     else:
@@ -958,6 +960,21 @@ def version_more(value="4K · HDR", **kw):
     return f
 
 
+# ---- Audio and subtitles before playing (owner 2026-12-17): the spec's "…" order is audio, subtitles, edition, version
+# (bale-spec b5a4d28). Lists as Bale's (PlaybackFormatting.Options.cs, after Silo's TV apps): Audio offers Auto then each
+# track (language over title · codec · layout · Default); Subtitles offers Auto, Off, then each track, the preferred
+# language first. The details line names what was chosen ("Subtitles off" or "Subtitles <language>", DetailsLine.cs).
+AUDIO = [("Auto", "Use your audio preference"), ("English", "TrueHD · 7.1 · Default"), ("English", "Commentary · AC3 · Stereo"), ("French", "AC3 · 5.1")]
+SUBS = [("Auto", "Use your subtitle preferences"), ("Off", "Start without subtitles"), ("English", "SRT"), ("English", "SDH · SRT"), ("Spanish", "PGS")]
+
+
+def tracks_more(audio="English 7.1", subs="Off", **kw):
+    f = movie(**kw)
+    sheet(f, "Slow Comet", menu_rows(f, [("rotate-ccw", "Play from the start"), ("film", "Trailer")]) + value_row(f, "audio-lines", "Audio", audio)
+          + value_row(f, "captions", "Subtitles", subs) + value_row(f, "layers", "Edition", "Theatrical") + value_row(f, "tv", "Version", "4K · HDR") + menu_rows(f, [("info", "File details")]))
+    return f
+
+
 def version_pick(chosen=0, title="Version", choices=VERSIONS, **kw):
     f = movie(**kw)
     bh, ter = f.t["button_height"], f.c["text"]["quaternary"]
@@ -1090,6 +1107,9 @@ SHEETS = {
     "versions": lambda: [version_more().out("1 Tap …: the cut and the file that will play"), version_pick().out("2 Tap Version"),
                          version_more("1080p", details="Ada Lindqvist · English 5.1 · Subtitles off · HD").out("3 After choosing 1080p (details line: HD)"),
                          version_pick(title="Edition", choices=EDITIONS).out("4 Tap Edition (only when there are cuts)")],
+    "tracks": lambda: [tracks_more().out("1 Tap …: Audio and Subtitles come first"), version_pick(title="Audio", choices=AUDIO).out("2 Tap Audio"),
+                       version_pick(title="Subtitles", choices=SUBS).out("3 Tap Subtitles"),
+                       movie(details="Ada Lindqvist · French 5.1 · Subtitles Spanish · 4K").out("4 Chose French and Spanish")],
     "person": lambda: [person().out("A person"), person(bare=True).out("No photo, no biography")],
     "search": lambda: [search().out("1 Just opened"), search("results").out("2 Results"), search("scrolled").out("3 Scrolled"), search("none").out("4 Nothing found")],
     "home": lambda: [home().out("A (recommended)"), home(hero=True).out("B: with Bale's hero"), home(top=True).out("C: menu at the top")],
