@@ -53,7 +53,9 @@ def icon(name, size, stroke=2, color="currentColor", fill="none"):
     extra = {"chevron-left": "<path d='m15 18-6-6 6-6'/>", "heart": "<path d='M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 12 5a5.5 5.5 0 0 0-10 3.5c0 2.3 1.5 4 3 5.5l7 7Z'/>",
              "chevron-right": "<path d='m9 18 6-6-6-6'/>", "rotate-ccw": "<path d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'/><path d='M3 3v5h5'/>",
              "code": "<path d='m16 18 6-6-6-6'/><path d='m8 6-6 6 6 6'/>", "settings": "<path d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/><circle cx='12' cy='12' r='3'/>",
-             "bookmark": "<path d='m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z'/>", "chevron-down": "<path d='m6 9 6 6 6-6'/>"}
+             "bookmark": "<path d='m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z'/>", "chevron-down": "<path d='m6 9 6 6 6-6'/>",
+             "external": "<path d='M15 3h6v6'/><path d='M10 14 21 3'/><path d='M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/>",
+             "check": "<path d='M20 6 9 17l-5-5'/>"}
     if name in extra:
         body = extra[name]
     else:
@@ -929,6 +931,88 @@ def home_hold(listed):
     return f
 
 
+# ---- Design review items (Codex review 2026-12-13; owner 2026-12-17: mock them up). Each pair: today, then proposed.
+def contrast(a, b):
+    def lum(h):
+        c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        c = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    x, y = sorted([lum(a), lum(b)], reverse=True)
+    return (x + 0.05) / (y + 0.05)
+
+
+def tick(colour, ink):
+    return icon("check", 17, color=ink)
+
+
+def accent_review(proposed):
+    """1. The selected Server swatch: today an outline like keyboard focus; proposed the check, as every other swatch."""
+    f = settings()
+    d = f.t["button_height"]
+    wheel = "conic-gradient(#ef4444,#f59e0b,#eab308,#22c55e,#06b6d4,#3b82f6,#8b5cf6,#ec4899,#ef4444)"
+    inner = icon("check", 17, color="#fff") if proposed else icon("rotate-ccw", 17, color="#fff")
+    ring = "" if proposed else "outline:2px solid #fff;outline-offset:4px;"
+    server = f"<div style='width:{d}px;height:{d}px;border-radius:50%;background:#3a3c42;display:grid;place-items:center;{ring}'>{inner}</div>"
+    cells = [server] + [f"<div style='width:{d}px;height:{d}px;border-radius:50%;background:{c}'></div>" for c in PRESETS] + [f"<div style='width:{d}px;height:{d}px;border-radius:50%;background:{wheel}'></div>"]
+    grid = f"<div style='display:grid;grid-template-columns:repeat(5,{d}px);justify-content:space-between;row-gap:{f.M}px;padding:0 {f.M}px'>{''.join(cells)}</div>"
+    sheet(f, "Accent colour", grid, "Server · your server's colour")
+    return f
+
+
+def custom_review(w, small, chosen="#f59e0b", ink=None):
+    """2. The Custom accent grid. Today: 44 px swatches in two groups of three, which don't fit at 320 wide and squash.
+    Proposed (small): swatches of tab height, as the spec's panel, spaced by the touch gap so each keeps a 44 px touch area."""
+    f = settings() if w == 390 else Phone(w=320, h=568, top=20, bottom=0)
+    if w != 390:
+        page(f, "Settings")
+    pill, gap = f.t["tab_height"], (f.t["phone"]["touch_gap"] if small else f.S)
+    d = pill if small else f.t["button_height"]
+    inner = f.W - 2 * f.M
+    need = 2 * (3 * d + 2 * gap)
+    sw = d if need <= inner else (inner / 2 - 2 * gap) / 3  # flex squashes the width, not the height
+    cells = ""
+    for name, shades in HUES.items():
+        dots = ""
+        for c in shades:
+            on = c.lower() == chosen.lower()
+            mark = icon("check", 17 if not small else 13, color=ink or ("#fff" if contrast("#ffffff", c) >= contrast("#141417", c) else "#141417")) if on else ""
+            dots += f"<div style='width:{sw}px;height:{d}px;border-radius:50%;background:{c};display:grid;place-items:center;flex:none'>{mark}</div>"
+        cells += f"<div style='display:flex;gap:{gap}px'>{dots}</div>"
+    rowgap = gap if small else f.S
+    grid = f"<div style='display:grid;grid-template-columns:repeat(2,auto);justify-content:space-between;row-gap:{rowgap}px;padding:0 {f.M}px'>{cells}</div>"
+    sheet(f, "Custom accent", grid, f"{chosen.upper()} · tap a colour to use it")
+    return f
+
+
+def check_review(proposed):
+    """3. The check on a swatch. Today its colour is picked against the lightened accent, not the swatch it sits on;
+    on blue 600 (#2563EB) that gives a black check at 4.1:1. Proposed: picked against the swatch itself (white, 5.2:1)."""
+    c = "#2563eb"
+    ink = "#ffffff" if proposed else "#000000"
+    return custom_review(390, False, chosen=c, ink=ink)
+
+
+def sizes_review(proposed):
+    """4. Sizes typed by hand in Settings: the link icon (15 px; proposed the 17 px icon size, as the › beside it) and the
+    group headers' letter spacing (0.08 em; the spec's header has none). The 1 px row divider stays and goes to the spec."""
+    f = settings()
+    html = "".join(f.o)
+    if proposed:
+        html = html.replace("letter-spacing:.08em;", "")
+        html = html.replace(f"<span style='color:{f.c['text']['quaternary']};font-size:15px'>↗</span>", icon("external", 17, color=f.c["text"]["quaternary"]))
+    else:
+        html = html.replace(f"<span style='color:{f.c['text']['quaternary']};font-size:15px'>↗</span>", icon("external", 15, color=f.c["text"]["quaternary"]))
+    f.o = [html]
+    return f
+
+
+def zoom(f, label, x, y, w, h, z=3):
+    """A close look at part of a phone, z times larger."""
+    inner = f.out("").split("<div class=cap></div>", 1)[1].rsplit("</div>", 1)[0]
+    return (f"<div class=ph><div class=cap>{E(label)}</div><div style='width:{w * z}px;height:{h * z}px;overflow:hidden;border-radius:12px;position:relative'>"
+            f"<div style='position:absolute;left:0;top:0;transform:scale({z}) translate(-{x}px,-{y}px);transform-origin:0 0'>{inner}</div></div></div>")
+
+
 SHEETS = {
     "settings": lambda: [profile_menu().out("1 Profile menu: Settings"), settings().out("2 A: a note under each row"), settings("group").out("2 B: a note under each group"),
                          accent_sheet().out("3 Accent colour"), custom_sheet().out("4 Custom accent")],
@@ -948,6 +1032,13 @@ SHEETS = {
     "episodes": lambda: [series_scrolled().out("A: side to side (recommended)"), series_scrolled(listed=True).out("B: list")],
     "episode-menu": lambda: [home_hold(False).out("1 Today: hold the episode on Home"), home_hold(True).out("2 Proposed: with Add to watchlist"),
                              episodes_hold().out("3 The series page today", 180)],
+    "review-accent": lambda: [accent_review(False).out("1 Today: Server outlined, like keyboard focus"), accent_review(True).out("1 Proposed: Server carries the check"),
+                              check_review(False).out("3 Today: black check on blue 600, 4.1:1"), check_review(True).out("3 Proposed: white check, 5.2:1")],
+    "review-custom": lambda: [custom_review(320, False).out("2 Today at 320 wide: squashed"), custom_review(320, True).out("2 Proposed at 320 wide"),
+                              custom_review(390, False).out("2 At 390 wide: unchanged (big ones fit)")],
+    "review-sizes": lambda: [sizes_review(False).out("4 Today"), sizes_review(True).out("4 Proposed"),
+                             zoom(sizes_review(False), "Today, 2x: 15 px link icon, spaced-out headers", 0, 505, 390, 180, 2),
+                             zoom(sizes_review(True), "Proposed, 2x: 17 px, as the › beside it", 0, 505, 390, 180, 2)],
     "states": lambda: [states().out("Touch"), menu().out("Press and hold a card")],
     "loading": lambda: [home(loading=True).out("Home"), library(loading=True).out("Library"), movie(loading=True).out("Detail")],
     "languages": lambda: [series("bg", lines=1).out("Bulgarian (longest button)"), movie("el", lines=2).out("Greek (longest caption)"), home(lang="ar").out("Arabic (mirrored)")],
