@@ -3,7 +3,7 @@
   import type HlsType from 'hls.js';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { ask, early } from '../lib/ahead.ts';
-  import { api, ApiError, art, explain, media, query, words as file } from '../lib/api.svelte.ts';
+  import { api, ApiError, art, explain, media, offline, query, words as file } from '../lib/api.svelte.ts';
   import { piecesFor, Viewing, whole, type Change } from '../lib/playback.ts';
   import { Pieces, PiecesFailure, warm } from '../lib/pieces.ts';
   import SyncReadout from '../ui/SyncReadout.svelte';
@@ -35,6 +35,7 @@
   let starting = $state('Starting');
   let loading = $state(true);
   let problem = $state('');
+  let lost = false; // the problem is the network: try again by itself once the phone is back online
   let offset = 0; // player time + offset = time in the title
   let t = $state(0);
   let length = $state(0);
@@ -96,7 +97,7 @@
       void extras(mine, got, version);
       nowPlaying();
     } catch (e) {
-      if (mine === turn) { problem = explain(e); tell('none'); }
+      if (mine === turn) { problem = explain(e); lost = offline(e); tell('none'); }
     }
   }
   async function extras(mine: number, got: Watch, v: WatchVersion) {
@@ -208,6 +209,7 @@
     detach();
     tell('none');
     problem = 'This video stopped playing.';
+    lost = false;
   }
   async function change(op: Change, at: number, tracks?: { audio?: Track; subtitle?: Track }, why?: string) {
     const v = viewing;
@@ -226,6 +228,7 @@
     if (status === 410) { ui.say('Stopped by the server'); return leave(); }
     if (status === 404 && recovered++ < 3) return void open(id, false, at);
     problem = explain(e);
+    lost = offline(e);
     detach();
     tell('none');
   }
@@ -603,6 +606,13 @@
     ];
     for (const [a, f] of acts) try { m.setActionHandler(a, f); } catch { /* not on this phone */ }
   }
+  function again() {
+    recovered = 0;
+    lost = false;
+    void open(id, false, t || undefined);
+  }
+  /** Back online after the server couldn't be reached: as if Try again were pressed. */
+  function online() { if (problem && lost) again(); }
   function keys(e: KeyboardEvent) {
     if (e.key === 'Escape') { if (panel) back(); else if (!document.fullscreenElement) leave(); }
     else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); toggle(); show(true); }
@@ -616,7 +626,8 @@
     const timer = setInterval(beat, 100);
     const still = canTurn ? follow(turned) : null;
     screen.orientation?.addEventListener('change', slipped);
-    return () => { screen.orientation?.removeEventListener('change', slipped); clearTimeout(regrip); clearInterval(timer); still?.(); };
+    addEventListener('online', online);
+    return () => { removeEventListener('online', online); screen.orientation?.removeEventListener('change', slipped); clearTimeout(regrip); clearInterval(timer); still?.(); };
   });
   onDestroy(() => {
     turn++;
@@ -706,7 +717,7 @@
         {#if first.logo}<img class="mark" src={art(first.logo)} alt={first.title} />{:else}<div class="name two">{first.title}</div>{/if}
         {#if problem}
           <p>{problem}</p>
-          <div class="pair"><button class="btn primary" onclick={() => { recovered = 0; void open(id, false, t || undefined); }}>Try again</button><button class="btn" data-leave onclick={leave}>Close</button></div>
+          <div class="pair"><button class="btn primary" onclick={again}>Try again</button><button class="btn" data-leave onclick={leave}>Close</button></div>
         {:else}
           <p>{#if what?.type === 'episode'}{code(what.season_number, what.episode_number)}{DOT}{what.title}<br />{/if}{starting}</p>
           <div class="ln"><i></i></div>

@@ -142,3 +142,13 @@ Mediabunny's own HLS writer uses (there is no public one in 1.66.7). Fragments a
   starts 3 s or more after it, is now decoded on the phone and sent as FLAC with silence where there is none. Checked in
   desktop Firefox: Opus ending at 10 s of 600 s, AAC ending at 10 s, Opus starting at 10 s, and a jump to 300 s all
   played on, keeping about 30 s loaded ahead; full-length Opus is still copied.
+- That decoding never happened on Firefox for Android (Pixel 7 Pro, Firefox Beta 158, 2026-12-16): it has no WebCodecs
+  `AudioDecoder`, and Mediabunny has no Opus or AAC decoder of its own, so Mediabunny's `canDecode()` said no and the
+  sound was copied as before. Sound starting 8 s late hung a jump to 0:00 (seeking for ever while the whole file loaded);
+  sound ending at 2:00 of 4:18 played on only because the whole rest of the file was loaded at once. Gaps in copied sound
+  are now filled with silent packets in its own format instead: Opus's 20 ms CELT frame with nothing coded (`f8 ff fe`
+  mono, `fc ff fe` stereo) and AAC-LC's frame with no coefficients (`01 18 20 07` mono, `21 10 04 60 8c 1c` stereo; FFmpeg
+  writes the same bytes at 32, 44.1 and 48 kHz). Both decode in FFmpeg to digital silence. On the Pixel, Opus and AAC
+  files with sound starting at 8 s or ending at 2:00 played from 0:00 and across 2:00 with about 35 s loaded ahead; the
+  real sound was still heard and the filled part was silent (measured through capture). Decoding to FLAC remains for
+  other codecs and channel layouts, where the browser can.

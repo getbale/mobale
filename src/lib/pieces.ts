@@ -49,6 +49,19 @@ interface Run {
 const fresh = (): Run => ({ heard: null, samples: null, hold: null, done: false, out: null, video: null, copied: null, flac: null, bytes: [], encoded: 0 });
 /** Copied sound that ends this long before the picture, or starts this long after it, is decoded here instead (#open). */
 const UNEVEN = 3;
+/** One packet of silence in the file's own sound format, for gaps in copied sound (#fill): Opus's 20 ms CELT frame with
+ * nothing coded, and AAC-LC's frame with no coefficients, the same at every sample rate (both checked by decoding them with
+ * FFmpeg, 2026-12-16). Mono and stereo only. */
+function quiet(cfg: AudioDecoderConfig): { data: Uint8Array; length: number } | null {
+  const ch = cfg.numberOfChannels;
+  if (ch !== 1 && ch !== 2) return null;
+  if (cfg.codec === 'opus') return { data: new Uint8Array([ch === 1 ? 0xf8 : 0xfc, 0xff, 0xfe]), length: 0.02 };
+  if (cfg.codec.toLowerCase() === 'mp4a.40.2') {
+    return { data: new Uint8Array(ch === 1 ? [0x01, 0x18, 0x20, 0x07] : [0x21, 0x10, 0x04, 0x60, 0x8c, 0x1c]), length: 1024 / cfg.sampleRate };
+  }
+  return null;
+}
+
 /** Opus needs this much sound before a jump to settle; Firefox asks for the same when it seeks (MediaSourceDemuxer). */
 const OPUS_PREROLL = 0.08;
 
@@ -99,6 +112,11 @@ const offline = (e: unknown) => e instanceof TypeError || !navigator.onLine || /
 /** Tries a failed read again a few times, then gives up, so a lost connection ends in the player's own retry rather than
  * waiting for ever (Mediabunny's default never stops). */
 const retry = (n: number) => (n > 5 ? null : Math.min(8, 2 ** (n - 1)));
+/** With the connection lost, what is loaded plays on and the next piece is tried again; the player is told only when less
+ * than this is left to play (seconds). */
+const LAST = 1;
+/** How long to wait between tries while the connection is lost, unless the phone says it is back online sooner. */
+const AGAIN = 5000;
 
 let loading: Promise<typeof import('mediabunny')> | undefined;
 /** Loads Mediabunny ahead of need, as the player opens (again next time if loading failed). */
@@ -136,6 +154,7 @@ export class Pieces {
   #vcfg!: VideoDecoderConfig;
   #acfg: AudioDecoderConfig | null = null;
   #decode: AudioSampleSink | null = null; // set when the sound is decoded here and sent on as FLAC
+  #quiet: { data: Uint8Array; length: number } | null = null; // silence for gaps in copied sound
   #hz = 48000; // the decoded sound's sample rate
   #gen = 0; // rises with every refill from a new place, so an older one stops
   #cursor: number | null = null; // where the next piece starts; null at the end
@@ -143,7 +162,7 @@ export class Pieces {
   #closed = false;
   #wake: (() => void) | null = null;
   /** For the player's sync readout: pieces added, starts from a new place, and how long building a piece took. */
-  readonly stats = { pieces: 0, refills: 0, buildMs: 0, maxBuildMs: 0 };
+  readonly stats = { pieces: 0, refills: 0, buildMs: 0, maxBuildMs: 0, lost: 0 };
 
   private constructor(video: HTMLVideoElement, fail: (e: PiecesFailure) => void) {
     this.#video = video;
@@ -189,9 +208,12 @@ export class Pieces {
       }
       // The browser plays only where both picture and sound are loaded, so copied sound that stops early would freeze the
       // picture at its end until the rest of the file was loaded (and a long file never is: the browser lets go of the
-      // start to make room). Such sound is decoded here and sent on as FLAC, with silence where there is none, as Dolby
-      // and DTS are. Rare: a commentary or a track cut short.
-      if (this.#at && sound && !this.#decode) {
+      // start to make room), and sound that starts late would never let play start. Gaps in copied sound are filled with
+      // silent packets of its own format (#fill). Where there are none for it, such sound is decoded here and sent on as
+      // FLAC with silence, as Dolby and DTS are; that needs the browser's own decoder, which Firefox for Android lacks.
+      // Rare: a commentary or a track cut short.
+      if (this.#at && sound && !this.#decode) this.#quiet = quiet(this.#acfg!);
+      if (this.#at && sound && !this.#decode && !this.#quiet) {
         const [vFrom, vTo, aFrom, aTo] = await Promise.all([v.getFirstTimestamp(), v.computeDuration(), this.#at.getFirstTimestamp(), this.#at.computeDuration()]);
         if ((aTo < vTo - UNEVEN || aFrom > vFrom + UNEVEN) && (await this.#at.canDecode()) && MediaSource.isTypeSupported(`video/mp4; codecs="${picture},flac"`)) {
           await flac();
@@ -266,7 +288,7 @@ export class Pieces {
             continue;
           }
           const t0 = performance.now();
-          const p = await this.#piece(this.#cursor, short ? FIRST : PIECE, run, mine);
+          const p = await this.#tries(this.#cursor, short ? FIRST : PIECE, run, mine);
           if (mine !== this.#gen) return;
           this.stats.buildMs = Math.round(performance.now() - t0);
           this.stats.maxBuildMs = Math.max(this.stats.maxBuildMs, this.stats.buildMs);
@@ -296,6 +318,30 @@ export class Pieces {
       if (mine !== this.#gen || this.#closed || e instanceof Stale) return;
       this.close();
       this.#fail(e instanceof PiecesFailure ? e : new PiecesFailure(offline(e) ? 'network_error' : 'decoder_error', String(e)));
+    }
+  }
+
+  /** `#piece`, again and again while the connection is lost and there is still something loaded to play: a short loss
+   * then costs nothing, rather than all that was loaded (the player's own retry starts from nothing). */
+  async #tries(from: number, span: number, run: Run, mine: number) {
+    for (;;) {
+      try { return await this.#piece(from, span, run, mine); }
+      catch (e) {
+        if (mine !== this.#gen || e instanceof Stale || e instanceof PiecesFailure || !offline(e) || this.#ahead() < LAST) throw e;
+        this.stats.lost++;
+        // A failed read may have ended the run's sound decoder part way: the next try starts it again at its piece.
+        run.hold?.close();
+        run.hold = null;
+        void run.samples?.return().catch(() => {});
+        run.samples = null;
+        run.done = false;
+        await new Promise<void>((r) => {
+          const go = () => { clearTimeout(timer); removeEventListener('online', go); r(); };
+          const timer = setTimeout(go, AGAIN);
+          addEventListener('online', go);
+        });
+        if (mine !== this.#gen) throw new Stale();
+      }
     }
   }
 
@@ -375,6 +421,11 @@ export class Pieces {
           const sent = heard && (p.sequenceNumber >= 0 && heard.seq >= 0 ? p.sequenceNumber <= heard.seq : p.timestamp < heard.end - 1e-4);
           if (!sent) sound.push(p);
         }
+        if (this.#quiet) {
+          const last = pictures.at(-1);
+          const end = next ?? (last ? last.timestamp + last.duration : key.timestamp);
+          sound.splice(0, Infinity, ...this.#fill(sound, heard ? heard.end : this.#soundFrom(key.timestamp, from), end));
+        }
       }
       stale();
       const first = !run.out;
@@ -411,6 +462,26 @@ export class Pieces {
     for (const b of run.bytes) { bytes.set(b, o); o += b.byteLength; }
     run.bytes = [];
     return { bytes, start: key.timestamp, next };
+  }
+
+  /** Copied sound with silent packets wherever it leaves a gap of a packet or more: from `from` (where the sound sent so
+   * far ends, or a run's start) up to the first packet, between packets, and after the last up to the piece's end `to`
+   * (sound that starts later, or has ended). */
+  #fill(sound: EncodedPacket[], from: number, to: number) {
+    const q = this.#quiet!, out: EncodedPacket[] = [];
+    let at = from;
+    const gap = (until: number) => {
+      // Whole packets, the last overlapping or short of `until` by under half of one; always starting before `until`.
+      const n = until - at >= q.length * 0.75 ? Math.max(1, Math.round((until - at) / q.length)) : 0;
+      for (let k = 0; k < n; k++) out.push(new this.#mb.EncodedPacket(q.data, 'key', at + k * q.length, q.length));
+    };
+    for (const p of sound) {
+      gap(p.timestamp);
+      out.push(p);
+      at = Math.max(at, p.timestamp + p.duration);
+    }
+    gap(to);
+    return out;
   }
 
   /** Where a run's sound starts: just before the place asked for rather than at the key frame before it, since play
