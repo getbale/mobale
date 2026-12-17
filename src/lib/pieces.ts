@@ -4,6 +4,7 @@
 // Firefox for Android needs it for Matroska, which it otherwise downloads whole, and for a sound track other than
 // the first. Pieces fed this way also never crackle as Silo's repackaged streams do there (silo-server issue 2441).
 // Sound the phone can't play (Dolby, DTS) is decoded here and turned into stereo FLAC; the picture is never converted.
+import { keptFetch } from './kept';
 import type {
   AudioSample, AudioSampleSink, AudioSampleSource, EncodedAudioPacketSource, EncodedPacket, EncodedPacketSink,
   EncodedVideoPacketSource, InputAudioTrack, InputVideoTrack, Output,
@@ -147,6 +148,7 @@ export class Pieces {
   #sb!: SourceBuffer;
   #mb!: typeof import('mediabunny');
   #input!: import('mediabunny').Input;
+  #net = keptFetch();
   #vt!: InputVideoTrack;
   #at: InputAudioTrack | null = null;
   #vs!: EncodedPacketSink;
@@ -184,7 +186,7 @@ export class Pieces {
       this.#mb = mb;
       if (!first.ok) throw new PiecesFailure('network_error', `The server answered ${first.status}.`);
       void first.body?.cancel();
-      this.#input = new mb.Input({ source: new mb.UrlSource(first.url || url, { requestInit: { credentials: 'omit' }, getRetryDelay: retry }), formats: mb.ALL_FORMATS });
+      this.#input = new mb.Input({ source: new mb.UrlSource(first.url || url, { requestInit: { credentials: 'omit' }, getRetryDelay: retry, fetchFn: this.#net.fetch }), formats: mb.ALL_FORMATS });
       const v = await this.#input.getPrimaryVideoTrack();
       if (!v) throw new PiecesFailure('unsupported', 'The file has no picture.');
       this.#vt = v;
@@ -254,6 +256,7 @@ export class Pieces {
     this.#video.removeEventListener('seeking', this.#seeking);
     this.#video.removeEventListener('timeupdate', this.#poke);
     this.#input?.dispose();
+    this.#net.close();
   }
 
   #poke = () => { this.#wake?.(); };
