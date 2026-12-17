@@ -162,3 +162,22 @@ export function subtitleShort(v: Version | null, pick?: number) {
   const x = subtitleList(v).find((s) => s.index === pick);
   return x ? subtitleTitle(x.track, x.k) : '';
 }
+
+// ---- What saving a choice sends (Silo's audioChoicePersistence.ts and subtitleChoicePersistence.ts); see trackPrefs.ts
+const trimmed = (s?: string) => s?.trim() || undefined;
+/** Codes that name no spoken language: saving one would invent a preference. */
+const spoken = (l?: string) => (l && !['und', 'mul', 'zxx', 'mis'].includes(l.trim().toLowerCase().split('-')[0]!) ? l.trim() : undefined);
+
+/** The body that saves sound track `k` (an ordinal in its file's list); the server knows the track again in other
+ * episodes by its signature, the catalog's own fields. */
+export function audioBody(k: number, t: AudioTrack) {
+  const sig = { language: trimmed(t.language), title: trimmed(t.title), embedded_title: trimmed(t.embedded_title), codec: trimmed(t.codec), layout: trimmed(t.layout), channels: t.channels || undefined };
+  return { audio_track_index: k, audio_language: spoken(t.language), track_signature: Object.values(sig).some((v) => v !== undefined) ? sig : undefined };
+}
+export interface SubtitleSig { source?: string; language?: string; codec?: string; label?: string; forced?: boolean; hearing_impaired?: boolean }
+/** The body that saves subtitles: track `index` (the server's combined index), or Off (`null`). Show forced subtitles is
+ * left out, so the series keeps following the profile's own setting. */
+export function subtitleBody(index: number | null, sig?: SubtitleSig) {
+  const language = index === null ? '' : (sig?.language ?? '');
+  return { subtitle_language: language, subtitle_track_index: index ?? -1, subtitle_mode: index === null ? 'off' : 'always', track_signature: index === null ? undefined : sig };
+}

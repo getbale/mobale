@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { audioIndex, audioNote, audioShort, audioTitle, choose, combined, compact, editionLabel, editions, subtitleList, subtitleNote, subtitleShort, subtitleTitle, versionLabel, versionNote } from '../src/lib/versions.ts';
+import { audioBody, audioIndex, audioNote, audioShort, audioTitle, choose, combined, compact, editionLabel, editions, subtitleList, subtitleNote, subtitleBody, subtitleShort, subtitleTitle, versionLabel, versionNote } from '../src/lib/versions.ts';
 import { details } from '../src/lib/text.ts';
 import type { Version } from '../src/lib/types.ts';
 
@@ -82,4 +82,14 @@ test('the details line names the chosen tracks', () => {
   const d = { content_id: 'm', type: 'movie', title: 'M', crew: [{ name: 'Ada', job: 'Director' }], versions: [tracks] };
   assert.equal(details(d, tracks, 1, 'Spanish'), 'Ada  ·  French 5.1  ·  Subtitles Spanish');
   assert.equal(details(d, tracks, 0, 'off'), 'Ada  ·  English 7.1  ·  Subtitles off');
+});
+
+test('saving a choice sends what Silo’s web app sends', () => {
+  assert.deepEqual(audioBody(2, { language: 'en', title: 'Surround 7.1', codec: 'eac3', layout: '7.1', channels: 8, default: true }),
+    { audio_track_index: 2, audio_language: 'en', track_signature: { language: 'en', title: 'Surround 7.1', embedded_title: undefined, codec: 'eac3', layout: '7.1', channels: 8 } });
+  assert.equal(audioBody(0, { language: 'und' }).audio_language, undefined); // no spoken language
+  assert.equal(audioBody(0, {}).track_signature, undefined);
+  assert.deepEqual(subtitleBody(null), { subtitle_language: '', subtitle_track_index: -1, subtitle_mode: 'off', track_signature: undefined });
+  const sig = { source: 'embedded', language: 'es', codec: 'hdmv_pgs_subtitle', label: '', forced: false, hearing_impaired: false };
+  assert.deepEqual(subtitleBody(3, sig), { subtitle_language: 'es', subtitle_track_index: 3, subtitle_mode: 'always', track_signature: sig });
 });

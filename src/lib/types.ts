@@ -22,7 +22,7 @@ export interface Version {
   effective_audio_track_index?: number;
   audio_tracks?: AudioTrack[]; subtitle_tracks?: SubtitleTrack[];
 }
-export interface AudioTrack { language?: string; layout?: string; channels?: number; codec?: string; title?: string; default?: boolean }
+export interface AudioTrack { language?: string; layout?: string; channels?: number; codec?: string; title?: string; embedded_title?: string; default?: boolean }
 export interface SubtitleTrack { language?: string; codec?: string; title?: string; forced?: boolean; default?: boolean; hearing_impaired?: boolean; external?: boolean }
 export interface Detail extends Item {
   cast?: Person[]; crew?: Person[]; versions?: Version[]; playback_variants?: Variant[]; play_season_number?: number;
@@ -60,7 +60,7 @@ export interface Watch {
 export interface Track { id: string; index?: number }
 export interface Subtitle {
   track_id: string; combined_index: number; label?: string; language?: string; forced: boolean; default: boolean;
-  hearing_impaired: boolean; delivery: string; url?: string; codec?: string; unplayable?: boolean;
+  hearing_impaired: boolean; delivery: string; url?: string; codec?: string; unplayable?: boolean; source?: string;
 }
 export interface Plan {
   plan_id: string; plan_attempt_key: string; delivery: string; effective_media_file_id: string;

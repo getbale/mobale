@@ -12,6 +12,7 @@
   import { clock, code, DOT, language } from '../lib/text.ts';
   import type { Episode, Marker, Season, Subtitle, Track, Trickplay, Watch, WatchVersion } from '../lib/types.ts';
   import { choose as whatPlays, type Pick } from '../lib/versions.ts';
+  import { prefsFor, saveAudio, savePlayerSubtitles } from '../lib/trackPrefs.ts';
   import { turnTo, ui, upright, type Play } from '../lib/ui.svelte.ts';
   import Icon from '../ui/Icon.svelte';
 
@@ -445,11 +446,16 @@
           const file = viewing!.plan.effective_media_file_id;
           await change('track_change', wanted ?? t, { ...viewing!.plan.selected_tracks, audio: { id: `file:${file}:audio:${k}`, index: k } });
           audioTick++;
+          // Saved for the series (or the movie), as Silo's player saves a pick from its menu.
+          if (what) void saveAudio(prefsFor(what), k, a);
         },
       })) },
       { title: 'Subtitles', rows: [
-        { label: 'Off', on: !subtitle, run: () => void useSubtitle(null) },
-        ...subtitles.map((s) => ({ label: named(s), on: s.track_id === subtitle?.track_id, run: () => void useSubtitle(s) })),
+        { label: 'Off', on: !subtitle, run: () => { void useSubtitle(null); if (what) void savePlayerSubtitles(prefsFor(what), null); } },
+        ...subtitles.map((s) => ({ label: named(s), on: s.track_id === subtitle?.track_id, run: () => {
+          void useSubtitle(s);
+          if (what) void savePlayerSubtitles(prefsFor(what), s.combined_index, { source: s.source, language: s.language, codec: s.codec, label: s.label, forced: s.forced, hearing_impaired: s.hearing_impaired });
+        } })),
       ] },
     ] };
   }

@@ -14,6 +14,7 @@
   import Pic from '../ui/Pic.svelte';
   import Problem from '../ui/Problem.svelte';
   import Row from '../ui/Row.svelte';
+  import { forgetAudio, forgetSubtitles, prefsFor, saveAudio, saveSubtitles } from '../lib/trackPrefs.ts';
   import { audioIndex, audioNote, audioShort, audioTitle, choose as whatPlays, compact, subtitleList, subtitleNote, subtitleShort, subtitleTitle, versionLabel, versionNote, type Pick } from '../lib/versions.ts';
 
   let { route, active }: { route: Route; active: boolean } = $props();
@@ -153,14 +154,19 @@
   const heard = $derived(audioIndex(chosen.version, pick.audio));
   const subs = $derived(subtitleShort(chosen.version, pick.subtitle));
   const pickAudio = () => ui.open({ title: 'Audio', rows: [
-    { label: 'Auto', note: 'Use your audio preference', on: pick.audio === undefined, run: () => { pick = { ...pick, audio: undefined }; } },
-    ...(chosen.version?.audio_tracks ?? []).map((t, k) => ({ label: audioTitle(t, k), note: audioNote(t, k, chosen.version!), on: pick.audio === k, run: () => { pick = { ...pick, audio: k }; } })),
+    { label: 'Auto', note: 'Use your audio preference', on: pick.audio === undefined, run: () => { pick = { ...pick, audio: undefined }; void forgetAudio(prefsFor(d!)); } },
+    ...(chosen.version?.audio_tracks ?? []).map((t, k) => ({ label: audioTitle(t, k), note: audioNote(t, k, chosen.version!), on: pick.audio === k,
+      run: () => { pick = { ...pick, audio: k }; void saveAudio(prefsFor(d!), k, t); } })),
   ] });
   const pickSubtitles = () => ui.open({ title: 'Subtitles', rows: [
-    { label: 'Auto', note: 'Use your subtitle preferences', on: pick.subtitle === undefined, run: () => { pick = { ...pick, subtitle: undefined }; } },
-    { label: 'Off', note: 'Start without subtitles', on: pick.subtitle === -1, run: () => { pick = { ...pick, subtitle: -1 }; } },
+    { label: 'Auto', note: 'Use your subtitle preferences', on: pick.subtitle === undefined, run: () => { pick = { ...pick, subtitle: undefined }; void forgetSubtitles(prefsFor(d!)); } },
+    { label: 'Off', note: 'Start without subtitles', on: pick.subtitle === -1, run: () => { pick = { ...pick, subtitle: -1 }; void saveSubtitles(prefsFor(d!), null); } },
     ...subtitleList(chosen.version, d?.effective_subtitle_language).map((x) => ({ label: subtitleTitle(x.track, x.k), note: subtitleNote(x.track), on: pick.subtitle === x.index,
-      run: () => { pick = { ...pick, subtitle: x.index }; } })),
+      run: () => {
+        pick = { ...pick, subtitle: x.index };
+        const t = x.track;
+        void saveSubtitles(prefsFor(d!), x.index, { source: t.external ? 'external' : 'embedded', language: t.language, codec: t.codec, label: t.title ?? '', forced: !!t.forced, hearing_impaired: !!t.hearing_impaired });
+      } })),
   ] });
   const pickVersion = () => ui.open({ title: 'Version', rows: [
     { label: 'Auto', note: 'Best match for this phone', on: !pick.file, run: () => { pick = { ...pick, file: undefined }; } },
