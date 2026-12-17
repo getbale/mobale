@@ -10,7 +10,7 @@
   import { cues, pick, shown, type Cue } from '../lib/subtitles.ts';
   import { follow, type Way } from '../lib/held.ts';
   import { clock, code, DOT, language } from '../lib/text.ts';
-  import type { Episode, Marker, Season, Subtitle, Track, Trickplay, Watch, WatchVersion } from '../lib/types.ts';
+  import type { Chapter, Episode, Marker, Season, Subtitle, Track, Trickplay, Watch, WatchVersion } from '../lib/types.ts';
   import { choose as whatPlays, type Pick } from '../lib/versions.ts';
   import { prefsFor, saveAudio, savePlayerSubtitles } from '../lib/trackPrefs.ts';
   import { turnTo, ui, upright, type Play } from '../lib/ui.svelte.ts';
@@ -55,6 +55,8 @@
   let marks: Marker[] = [];
   let pictures = $state.raw<Trickplay | null>(null);
   let next = $state.raw<Episode | null>(null);
+  let before = $state.raw<Episode | null>(null); // the episode before, for the previous episode button
+  let chapters = $state.raw<Chapter[]>([]);
   let quality = $state('auto');
   let speed = $state(1);
   let delay = $state(0);
@@ -75,7 +77,7 @@
     detach();
     id = content;
     loading = true; problem = ''; starting = at ? `Resuming at ${clock(at)}` : 'Starting';
-    subtitles = []; subtitle = null; lines = []; words = ''; marks = []; pictures = null; next = null; nextLeft = null; nextNo = false; skipping = null;
+    subtitles = []; subtitle = null; lines = []; words = ''; marks = []; pictures = null; next = null; before = null; chapters = []; nextLeft = null; nextNo = false; skipping = null;
     try {
       const got = await ask<Watch>(`/watch/${encodeURIComponent(content)}`);
       if (mine !== turn) return;
@@ -97,6 +99,7 @@
       sent = Date.now();
       version = files.find((x) => x.file_id === v.plan.effective_media_file_id) ?? version;
       marks = version.marker_segments ?? [];
+      chapters = [...(version.chapters ?? [])].sort((a, b) => a.start_seconds - b.start_seconds);
       await attach(from);
       firstSubtitle(got);
       void extras(mine, got, version);
@@ -115,13 +118,18 @@
       const series = `/catalog/series/${encodeURIComponent(got.series_id)}/seasons`;
       const read = async (n: number) => (await api<{ items: Episode[] }>(`${series}/${n}/episodes?still_width=640`)).items;
       const list = await read(got.season_number!);
-      let after = list[list.findIndex((e) => e.content_id === got.content_id) + 1];
-      if (!after && got.season_number) {
-        const all = (await api<{ items: Season[] }>(`${series}?include_artwork=false`)).items;
-        const n = all.map((x) => x.season_number).filter((x) => x > got.season_number!).sort((a, b) => a - b)[0];
-        if (n) after = (await read(n))[0];
+      const at = list.findIndex((e) => e.content_id === got.content_id);
+      let after = list[at + 1];
+      let earlier = at > 0 ? list[at - 1] : undefined;
+      // Across seasons, both ways; specials (season 0) are left out.
+      if ((!after || !earlier) && got.season_number) {
+        const all = (await api<{ items: Season[] }>(`${series}?include_artwork=false`)).items.map((x) => x.season_number).filter((x) => x > 0).sort((a, b) => a - b);
+        const n = all.find((x) => x > got.season_number!);
+        if (!after && n) after = (await read(n))[0];
+        const p = all.filter((x) => x < got.season_number!).pop();
+        if (!earlier && p) earlier = (await read(p)).at(-1);
       }
-      if (mine === turn && after) next = after;
+      if (mine === turn) { if (after) next = after; if (earlier) before = earlier; }
     } catch { /* no Up Next */ }
   }
 
@@ -318,6 +326,8 @@
     if (Date.now() - sent > 10_000) report();
   }
   function playNext() { if (next) { recovered = 0; void open(next.content_id, true); } }
+  /** The previous or next episode button: that episode, from where it was left, as Silo's web player opens it. */
+  function playEpisode(e: Episode) { recovered = 0; void open(e.content_id, false); }
 
   // ---- controls
   let up = $state(false);
@@ -423,7 +433,7 @@
   }
 
   // ---- panels
-  interface Option { label: string; on?: boolean; value?: string; run: () => void; stay?: boolean }
+  interface Option { label: string; on?: boolean; value?: string; run: () => void; stay?: boolean; chapter?: { at: string; now: boolean; n: number; pic?: string } }
   interface Group { title?: string; rows: Option[] }
   let panel = $state.raw<{ title: string; groups: Group[]; from?: () => void } | null>(null);
   /** Back: to the menu this one was opened from, or out. */
@@ -490,6 +500,21 @@
       { label: 'Sync readout', value: readout ? 'On' : 'Off', run: () => { readout = !readout; } },
     ] }] };
   }
+  // ---- chapters (Silo's web player: its ChaptersMenu and the cut seek bar)
+  const chapterAt = (v: number) => { let k = -1; chapters.forEach((c, i) => { if (v >= c.start_seconds) k = i; }); return k; };
+  const chapterName = (k: number) => chapters[k]?.title || `Chapter ${k + 1}`;
+  function chapterList() {
+    const now = chapterAt(t);
+    const pics = chapters.some((c) => c.thumbnail_url); // without any pictures the rows show their numbers
+    panel = { title: 'Chapters', from: more, groups: [{ rows: chapters.map((c, k) => ({
+      label: chapterName(k), run: () => seek(c.start_seconds),
+      chapter: { at: clock(c.start_seconds), now: k === now, n: k + 1, pic: pics ? (art(c.thumbnail_url) ?? '') : undefined },
+    })) }] };
+    void tick().then(() => {
+      const list = document.querySelector<HTMLElement>('.player .list'), row = list?.querySelector<HTMLElement>('[aria-current]');
+      if (list && row) list.scrollTop = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2;
+    });
+  }
   function more() {
     const pages = {
       speed: one('Speed', [0.75, 1, 1.25, 1.5, 2].map((x) => [x === 1 ? 'Normal' : `${x}×`, x === speed, () => { speed = video.playbackRate = x; }])),
@@ -498,7 +523,9 @@
       turning: one(turnName, ['On', 'Off'].map((x) => [x, x === turning, () => { turning = x; keep('turning', x); }])),
       intros: one('Skip intros', ['Ask', 'Always'].map((x) => [x, x === intros, () => { intros = x; keep('intros', x); }])),
     };
+    const k = Math.max(0, chapterAt(t));
     panel = { title: 'Playback', groups: [
+      ...(chapters.length ? [{ rows: [{ label: 'Chapters', value: `${k + 1}. ${chapterName(k)}`, run: chapterList, stay: true }] }] : []),
       { title: 'Picture', rows: [{ label: 'Picture size', value: fill ? 'Fill' : 'Fit', run: () => { fill = !fill; } }, { label: 'Speed', value: speed === 1 ? 'Normal' : `${speed}×`, run: pages.speed, stay: true },
         ...(coarse ? [{ label: turnName, value: turning, run: pages.turning, stay: true }] : [])] },
       { title: 'Subtitles', rows: [{ label: 'Size', value: size, run: pages.size, stay: true }, { label: 'Timing', value: `${delay.toFixed(1)} s`, run: timing, stay: true }] },
@@ -583,6 +610,21 @@
   });
   function barKey(e: KeyboardEvent) { if (e.key === 'ArrowLeft') skip(false); else if (e.key === 'ArrowRight') skip(true); }
   const shownAt = $derived(scrub ?? t);
+  // The chapter at the time shown, and the track cut at each chapter start, once there is more than one.
+  const shownChapter = $derived(chapters.length > 1 ? chapterAt(shownAt) : -1);
+  const cuts = $derived.by(() => {
+    if (chapters.length < 2 || !length) return null;
+    const half = 'var(--chapter-cut) / 2';
+    let stops = '', from = '0%';
+    for (const c of chapters.slice(1)) {
+      const p = (c.start_seconds / length) * 100;
+      if (p <= 0 || p >= 100) continue;
+      stops += `#000 ${from} calc(${p}% - ${half}), transparent calc(${p}% - ${half}) calc(${p}% + ${half}), `;
+      from = `calc(${p}% + ${half})`;
+    }
+    return `linear-gradient(to right, ${stops}#000 ${from} 100%)`;
+  });
+  const episodes = $derived(what?.type === 'episode' && !!(before || next));
   const share = $derived(length ? (shownAt / length) * 100 : 0);
   // A preview shows once its sheet has loaded; until then, or without one, there is only the time.
   let sheets = $state<Record<string, boolean>>({});
@@ -672,7 +714,7 @@
 <svelte:document onfullscreenchange={onfullscreen} onvisibilitychange={() => { if (document.hidden) report(); if (said === 'paused') tell(said); }} />
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<main onpointerupcapture={touched} class="player" class:tall class:up class:fill class:scrub={scrub !== null} aria-label={what?.title ?? first.title}>
+<main onpointerupcapture={touched} class="player" class:tall class:up class:fill class:scrub={scrub !== null} class:menu={!!panel} aria-label={what?.title ?? first.title}>
   <!-- svelte-ignore a11y_media_has_caption -->
   <video bind:this={video} playsinline preload="auto"
     onplaying={() => { slipped(); tell('playing'); on = true; waiting = false; wanted = null; if (loading) { loading = false; show(true); report(); } }}
@@ -691,18 +733,20 @@
       {#if document.pictureInPictureEnabled || ownPip}<button class="round" aria-label="Picture in picture" onclick={small}><Icon name="pip" /></button>{/if}
       {#if 'orientation' in screen}<button class="round" data-turn aria-label="Turn the screen" onclick={turnScreen}><Icon name="turn" /></button>{/if}
     </div>
-    <div class="mid">
+    <div class="mid" class:five={episodes}>
+      {#if episodes}{#if before}<button class="s" aria-label="Previous episode" onclick={() => playEpisode(before!)}><Icon name="skip-back" fill="currentColor" /></button>{:else}<span class="s gone"></span>{/if}{/if}
       <button class="s" aria-label="Back 10 seconds" onclick={() => skip(false)}><Icon name="restart" size={30} /><b>10</b></button>
       <button class="pp" aria-label={on ? 'Pause' : 'Play'} onclick={() => { toggle(); show(true); }}><Icon name={on ? 'pause' : 'play'} size={26} fill="currentColor" /></button>
       <button class="s" aria-label="Forward 30 seconds" onclick={() => skip(true)}><Icon name="forward" size={30} /><b>30</b></button>
+      {#if episodes}{#if next}<button class="s" aria-label="Next episode" onclick={() => playEpisode(next!)}><Icon name="skip-forward" fill="currentColor" /></button>{:else}<span class="s gone"></span>{/if}{/if}
     </div>
     <div class="bot">
-      <div class="times"><span>{clock(shownAt)}</span><span>-{clock(length - shownAt)}</span></div>
+      <div class="times"><span class="one">{clock(shownAt)}{#if shownChapter >= 0}<i>{DOT}{chapterName(shownChapter)}</i>{/if}</span><span>-{clock(length - shownAt)}</span></div>
       <div class="seek" bind:this={bar} role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuemax={Math.round(length)} aria-valuenow={Math.round(shownAt)} aria-valuetext={clock(shownAt)}
         onpointerdown={barDown} onpointermove={barMove} onpointerup={barUp} onpointercancel={barUp} onkeydown={barKey}>
-        <div class="tr"><i class="bf" style:width="{length ? Math.min(100, (buffered / length) * 100) : 0}%"></i><i class="pl" style:width="{share}%"></i></div>
+        <div class="tr" style:mask-image={cuts}><i class="bf" style:width="{length ? Math.min(100, (buffered / length) * 100) : 0}%"></i><i class="pl" style:width="{share}%"></i></div>
         <div class="kn" style:left="{share}%"></div>
-        {#if scrub !== null}<div class="bub" style:left="clamp(77px, {share}%, calc(100% - 77px))">{#if tile}<i style={tile}></i>{/if}{clock(scrub)}</div>{/if}
+        {#if scrub !== null}<div class="bub" style:left="clamp(77px, {share}%, calc(100% - 77px))">{#if tile}<i style={tile}></i>{/if}{clock(scrub)}{#if shownChapter >= 0}<small class="one">{chapterName(shownChapter)}</small>{/if}</div>{/if}
       </div>
       <div class="chips">
         <button class="chip" onclick={tracks}>Audio &amp; subtitles <span class="one">{tracksValue}</span></button>
@@ -759,7 +803,14 @@
         {#each panel.groups as g, n (n)}
           {#if g.title}<h3>{g.title}</h3>{/if}
           {#each g.rows as o, k (k)}
+            {#if o.chapter}
+              <button class="ch" aria-current={o.chapter.now ? 'true' : undefined} onclick={() => choose(o)}>
+                {#if o.chapter.pic === undefined}<span class="no">{o.chapter.n}</span>{:else if o.chapter.pic}<img src={o.chapter.pic} alt="" loading="lazy" />{:else}<span class="pic"></span>{/if}
+                <span class="two"><span class="one">{o.label}</span><small>{o.chapter.at}{#if o.chapter.now}{DOT}<span class="now">Now playing</span>{/if}</small></span>
+              </button>
+            {:else}
             <button onclick={() => choose(o)}>{#if o.on}<Icon name="check" />{:else if o.on === false}<em></em>{/if}<span class="one">{o.label}</span>{#if o.value}<b>{o.value}</b>{/if}</button>
+            {/if}
           {/each}
         {/each}
         </div>{/key}
@@ -779,6 +830,8 @@
   .sub.Small { font-size: var(--body); line-height: var(--body-line); }
   .sub.Large { font-size: var(--title); line-height: var(--title-line); }
   .tall .sub { bottom: calc(50% - 100px); }
+  /* A menu is open: only the picture stays beside it (spec/phone.yaml phone.player.panel). */
+  .menu .c, .menu .sub { opacity: 0; pointer-events: none; }
   .up:not(.tall) .sub { bottom: calc(var(--b) + 118px); }
   .tap { inset: 0; touch-action: none; }
   .c { inset: 0; pointer-events: none; transition: opacity 0.18s; background: linear-gradient(#0009, #0000 116px), linear-gradient(#0000 calc(100% - 200px), #000c), #0000001f; }
@@ -791,6 +844,9 @@
   .mid { inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--mid-gap); }
   .mid .s { position: relative; width: var(--touch); height: var(--touch); border-radius: 50%; background: #2a2c31b3; display: grid; place-items: center; }
   .mid .s:active { background: #5a5d66; }
+  .mid .gone { visibility: hidden; }
+  /* Five buttons for an episode: the gap that still fits across the room (spec/phone.yaml phone.player.episodes). */
+  .mid.five { gap: min(var(--mid-gap), (100vw - 2 * var(--x) - var(--play) - 4 * var(--touch)) / 4); }
   .mid .s b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 8px 'Inter Variable', sans-serif; padding-top: 1px; }
   .pp { width: var(--play); height: var(--play); border-radius: 50%; background: #fff; color: #111; display: grid; place-items: center; }
   .pp:active { background: #c9ccd2; }
@@ -798,13 +854,15 @@
   /* Text straight on the video (the spec's text on artwork shadow). */
   .topbar h2, .topbar .eb, .times, .start .in p { text-shadow: var(--art-shadow); }
   .times { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; color: var(--t2); }
-  .times span + span { color: var(--t4); }
+  .times span + span { flex: none; margin-left: var(--M); color: var(--t4); }
+  .times i { font-style: normal; color: var(--t3); }
   .seek { position: relative; height: var(--touch); margin: calc(-1 * var(--S)) 0 0; touch-action: none; cursor: pointer; }
   .tr { position: absolute; left: 0; right: 0; top: calc((var(--touch) - var(--track)) / 2); height: var(--track); border-radius: 2px; background: #fff3; overflow: hidden; }
   .tr i { position: absolute; inset: 0 auto 0 0; background: #ffffff4d; }
   .tr .pl { background: var(--acc); }
   .kn { position: absolute; top: calc((var(--touch) - var(--knob)) / 2); width: var(--knob); height: var(--knob); margin-left: calc(var(--knob) / -2); border-radius: 50%; background: #fff; }
   .bub { position: absolute; bottom: 40px; width: 154px; margin-left: -77px; text-align: center; font: 600 var(--body)/var(--body-line) 'Inter Variable', sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .bub small { display: block; font-weight: 400; color: var(--t3); }
   .bub i { display: block; border-radius: var(--r-card); margin-bottom: var(--S); box-shadow: 0 0 0 1px #fff3, 0 8px 26px #000a; }
   .chips { display: flex; gap: var(--S); margin-top: -1px; padding-bottom: var(--slop); }
   .chip { position: relative; height: var(--pill); border-radius: var(--pill-r); padding: 0 var(--pill-r); background: #ffffff26; display: flex; align-items: center; gap: var(--S); white-space: nowrap; }
@@ -845,21 +903,29 @@
   .start .name { font: 800 36px/40px 'Inter Tight Variable'; letter-spacing: -0.02em; margin-bottom: var(--M); }
   .start p { color: var(--t2); margin-bottom: var(--M); }
   .ln { position: relative; height: var(--track); border-radius: 2px; background: #fff3; overflow: hidden; }
-  .over { inset: 0; z-index: 3; background: #0006; display: flex; animation: in 0.12s; }
-  .side { display: flex; flex-direction: column; background: var(--panel); overflow: hidden; }
-  .list { flex: 1; min-height: 0; overflow: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; }
+  .over { inset: 0; z-index: 3; display: flex; animation: in 0.12s; }
+  .side { display: flex; flex-direction: column; overflow: hidden; }
+  .list { position: relative; flex: 1; min-height: 0; overflow: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; }
   /* Back stays clear of the round screen corners (spec/phone.yaml, phone.player.panel). */
   .foot { padding: var(--S) var(--M) var(--b); }
   .tall .foot { padding-inline: var(--x); }
   .foot .btn { width: 100%; }
   .tall .over { align-items: flex-end; }
-  .tall .side { width: 100%; max-height: 75%; border-radius: var(--r-panel) var(--r-panel) 0 0; }
+  /* The menus are a shade over the picture: clear on its side, reaching --shade over the fade. */
+  .tall .side { width: 100%; max-height: calc(75% + var(--fade-up)); padding-top: var(--fade-up); background: linear-gradient(#0000, var(--shade) var(--fade-up)); }
   .player:not(.tall) .over { justify-content: flex-end; }
-  .player:not(.tall) .side { width: min(340px, 60%); height: 100%; border-radius: var(--r-panel) 0 0 var(--r-panel); padding-right: var(--x); }
+  .player:not(.tall) .side { width: calc(min(340px, 60%) + var(--fade-side)); height: 100%; padding: 0 var(--x) 0 var(--fade-side); background: linear-gradient(to right, #0000, var(--shade) var(--fade-side)); }
   .side h2 { flex: none; padding: var(--M) var(--M) var(--S); }
   .side h3 { font: 400 var(--caption)/var(--body-line) 'Inter Variable', sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: var(--t4); padding: var(--M) var(--M) 0; }
   .list button { width: 100%; min-height: var(--touch); display: flex; align-items: center; gap: var(--M); padding: 0 var(--M); }
   .list button:active { background: #ffffff0f; }
   .side b { margin-left: auto; flex: none; font-weight: 400; color: var(--t4); }
   .side em { flex: none; width: var(--icon); }
+  .list .ch { min-height: calc(var(--chapter-pic) * 9 / 16 + 2 * var(--S)); }
+  .ch img, .ch .pic { flex: none; width: var(--chapter-pic); aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-card); background: #ffffff0f; box-shadow: inset 0 0 0 1px #ffffff14; }
+  .ch[aria-current] img, .ch[aria-current] .pic { box-shadow: 0 0 0 var(--focus-line) var(--acc); }
+  .ch .no { flex: none; width: var(--icon); text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--t4); }
+  .ch .two { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: start; }
+  .ch small { font-size: inherit; color: var(--t4); font-variant-numeric: tabular-nums; }
+  .ch[aria-current] .no, .ch .now { color: var(--acc); }
 </style>

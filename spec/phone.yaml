@@ -77,11 +77,16 @@ phone:
       back: "corner_radius - phone.player.corner.back_radius - hypot(corner_radius - phone.player.room.side - phone.player.corner.back_radius, corner_radius - phone.player.room.bottom - phone.player.corner.back_radius)"
     top_bar: {top: "phone.player.room.top", height: "touch", gap: "phone.touch_gap"}
     middle: {skip: "touch", play: "30u", gap: "2 * gap.L"}
+    # An episode adds previous and next episode buttons (touch-sized) outside the skips; a missing one keeps its place,
+    # so Play stays centred. Five buttons take middle.gap while it fits across the room, else the even gap that does:
+    # min(middle.gap, (W - 2 * room.side - play - 4 * skip) / 4), worked out in CSS as the window changes.
+    episodes: {button: "touch"}
     seek:
       height: "touch"
       track: "2u"
       knob: "6u"
       overlap: "gap.S"        # the seek bar's touch area reaches up over the times above it
+      chapter_cut: "1u"       # the track is cut at each chapter start (owner 2026-12-17, mockup docs/mockups/chapters.png)
     chips: {height: "pill_height", radius: "pill_radius", pad: "pill_radius", gap: "gap.S", slop: "phone.control_slop"}
     subtitles_bottom: "phone.player.room.bottom + gap.L"
     panel:
@@ -97,3 +102,10 @@ phone:
       foot: {side: "phone.player.room.side", bottom: "phone.player.room.bottom"}
       upright_max_height: "0.75 * H"
       sideways_width: "min(340, 0.6 * W)"
+      # The menus are a shade over the picture, not a card (owner 2026-12-17, mockup docs/mockups/player-menu-options.png,
+      # option 2): clear on the picture's side, reaching shade_alpha black (the TV player's Options shelf) over fade,
+      # which sits outside the sizes above. The picture is not dimmed; the controls and subtitles hide meanwhile.
+      shade_alpha: "0.82"
+      fade_sideways: "touch + 2 * gap.L"
+      fade_upright: "touch + gap.L"
+      chapter_picture: "40u"  # a chapter row's 16:9 picture; without pictures the row shows its number

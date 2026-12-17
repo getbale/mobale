@@ -33,6 +33,8 @@ export const ICONS = {
   'pause': '<rect x="14" y="4" width="4" height="16" rx="1"/> <rect x="6" y="4" width="4" height="16" rx="1"/>',
   'pip': '<path d="M2 10h6V4"/> <path d="m2 4 6 6"/> <path d="M21 10V7a2 2 0 0 0-2-2h-7"/> <path d="M3 14v2a2 2 0 0 0 2 2h3"/> <rect x="12" y="14" width="10" height="7" rx="1"/>',
   'turn': '<path d="M12 5H6a2 2 0 0 0-2 2v3"/> <path d="m9 8 3-3-3-3"/> <path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>',
+  'skip-back': '<polygon points="19 20 9 12 19 4 19 20" /> <line x1="5" x2="5" y1="19" y2="5" />',
+  'skip-forward': '<polygon points="5 4 15 12 5 20 5 4" /> <line x1="19" x2="19" y1="5" y2="19" />',
   'x': '<path d="M18 6 6 18"/> <path d="m6 6 12 12"/>',
 } as const;
 export type IconName = keyof typeof ICONS;

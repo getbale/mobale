@@ -66,6 +66,16 @@ export const T = {
   track: 4,
   /** phone.player.seek.knob */
   knob: 13,
+  /** phone.player.seek.chapter_cut: the gap in the track at each chapter start */
+  chapterCut: 2,
+  /** phone.player.panel.chapter_picture */
+  chapterPic: 88,
+  /** phone.player.panel.fade_sideways: the menu's shade fading in */
+  fadeSide: 96,
+  /** phone.player.panel.fade_upright */
+  fadeUp: 70,
+  /** phone.player.panel.shade_alpha: the menus' shade */
+  shade: "rgba(0,0,0,0.82)",
   /** card_progress_height: a card's progress bar */
   progress: 3,
   /** u: the progress bar's corners (as the spec's renders) */

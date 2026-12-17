@@ -49,7 +49,9 @@ export interface Profile { id: string; name: string; avatar?: string; avatar_url
 
 // ---- playback
 export interface Marker { kind: 'intro' | 'credits' | 'recap' | 'preview'; start_seconds: number; end_seconds: number }
-export interface WatchVersion extends Version { file_id: string; trickplay_available?: boolean; marker_segments?: Marker[]; duration_seconds?: number }
+/** A chapter of a file (Silo's /watch), in the file's own seconds. */
+export interface Chapter { index: number; title: string; start_seconds: number; end_seconds: number; thumbnail_url?: string }
+export interface WatchVersion extends Version { file_id: string; trickplay_available?: boolean; marker_segments?: Marker[]; duration_seconds?: number; chapters?: Chapter[] }
 export interface Watch {
   content_id: string; type: string; title: string; series_id?: string; series_title?: string;
   season_number?: number; episode_number?: number; backdrop_url?: string; versions?: WatchVersion[];

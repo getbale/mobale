@@ -33,6 +33,11 @@
   --mid-gap: 52px; /* phone.player.middle.gap */
   --track: 4px; /* phone.player.seek.track */
   --knob: 13px; /* phone.player.seek.knob */
+  --chapter-cut: 2px; /* phone.player.seek.chapter_cut: the gap in the track at each chapter start */
+  --chapter-pic: 88px; /* phone.player.panel.chapter_picture */
+  --fade-side: 96px; /* phone.player.panel.fade_sideways: the menu's shade fading in */
+  --fade-up: 70px; /* phone.player.panel.fade_upright */
+  --shade: rgba(0,0,0,0.82); /* phone.player.panel.shade_alpha: the menus' shade */
   --progress: 3px; /* card_progress_height: a card's progress bar */
   --progress-r: 2.2px; /* u: the progress bar's corners (as the spec's renders) */
   --art-shadow: 0 1px 3px rgba(0,0,0,0.45); /* artwork_text_shadow: text and icons drawn straight on artwork or video */
