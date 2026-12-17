@@ -13,6 +13,7 @@
   import Profiles from './pages/Profiles.svelte';
   import History from './pages/History.svelte';
   import Section from './pages/Section.svelte';
+  import Collection from './pages/Collection.svelte';
   import Settings from './pages/Settings.svelte';
   import Search from './pages/Search.svelte';
   import SignIn from './pages/SignIn.svelte';
@@ -58,6 +59,7 @@
         {:else if page.route.name === 'title'}<Title route={page.route} {active} />
         {:else if page.route.name === 'person'}<Person route={page.route} />
         {:else if page.route.name === 'section'}<Section route={page.route} />
+        {:else if page.route.name === 'collection'}<Collection route={page.route} />
         {:else if page.route.name === 'history'}<History />
         {:else if page.route.name === 'search'}<Search />
         {:else if page.route.name === 'settings' || page.route.name === 'licences' || page.route.name === 'privacy'}<Settings route={page.route} />{/if}

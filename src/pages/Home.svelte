@@ -5,7 +5,9 @@
   import { VIDEO } from '../lib/text.ts';
   import type { Section } from '../lib/types.ts';
   import { ui } from '../lib/ui.svelte.ts';
+  import { usable } from '../lib/collections.ts';
   import Card from '../ui/Card.svelte';
+  import CollectionCard from '../ui/CollectionCard.svelte';
   import Hero from '../ui/Hero.svelte';
   import Problem from '../ui/Problem.svelte';
   import Row from '../ui/Row.svelte';
@@ -41,8 +43,8 @@
       const s = screen.at;
       const r = await api<{ sections: Section[] }>(`/home/sections?${query({ poster_width: px(s.poster), backdrop_width: px(Math.min(1280, Math.max(s.w, (s.home.wide.art * 16) / 9))), logo_width: px(320) })}`);
       const fresh = r.sections
-        .map((x) => ({ ...x, items: x.items.filter((i) => VIDEO.includes(i.type)) }))
-        .filter((x) => x.items.length);
+        .map((x) => ({ ...x, items: (x.items ?? []).filter((i) => VIDEO.includes(i.type)), collections: usable(x.collections) }))
+        .filter((x) => x.items.length || x.collections.length);
       const text = JSON.stringify(fresh);
       if (!sections || JSON.stringify(sections) !== text) sections = fresh;
       loaded = Date.now();
@@ -72,10 +74,11 @@
     <div class="fadein" style:padding-top={hero ? '0' : 'var(--content-top)'} style="padding-bottom:var(--tabs)">
       {#if hero}<Hero {home} items={hero.items.slice(0, 10)} idle={!active || y > screen.at.h * 0.4} />{/if}
       {#each rows as s (s.id)}
-        <Row title={s.title} onall={wide(s) ? undefined : () => ui.go(`#/section/${encodeURIComponent(s.id)}?t=${encodeURIComponent(s.title)}`)}>
+        <Row title={s.title} onall={wide(s) || !s.items.length ? undefined : () => ui.go(`#/section/${encodeURIComponent(s.id)}?t=${encodeURIComponent(s.title)}`)}>
           {#each s.items as item (item.content_id)}
             <Card {item} wide={wide(s)} width={wide(s) ? screen.at.wide : screen.at.poster} />
           {/each}
+          {#if !s.items.length}{#each s.collections ?? [] as card (`${card.source}:${card.id}`)}<CollectionCard {card} width={screen.at.poster} />{/each}{/if}
         </Row>
       {/each}
       {#if !sections.length}<div class="message">Nothing here yet.</div>{/if}

@@ -40,10 +40,28 @@ export interface Episode {
   user_data?: { position_seconds?: number; duration_seconds?: number; is_in_progress?: boolean; played?: boolean };
 }
 export interface Section {
-  id: string; section_type: string; title: string; featured: boolean; items: Item[]; collections?: unknown[];
+  id: string; section_type: string; title: string; featured: boolean; items: Item[]; collections?: CollectionCard[];
   total_count?: number; has_more?: boolean;
 }
 export interface Library { id: string; name: string; type: string }
+
+// ---- collections
+/** A collection's card, as Home's collections rows, a library's Collections and a title's collections give it. `source`
+ * "user" is a profile's own collection; a server one ("library") opens in `library_id`. */
+export interface CollectionCard {
+  id: string; title: string; source?: 'library' | 'user'; library_id?: string; item_count?: number;
+  poster_url?: string; poster_thumbhash?: string; creator_profile_id?: string;
+}
+/** A server collection in full, from a library's Collections. */
+export interface CuratedCollection extends CollectionCard { description?: string; backdrop_url?: string; backdrop_thumbhash?: string; group_id?: string | null }
+/** GET /library/{id}/collections. */
+export interface CollectionTab {
+  library_id: string; collections: CuratedCollection[];
+  groups: { id: string; name: string; kind: string; sort_order: number; collections: CollectionCard[] }[];
+  ungrouped?: { sort_order: number; collections: CollectionCard[] };
+}
+/** GET /catalog/items/{id}/collections: the collections holding a title, and some of the titles of the first. */
+export interface ItemCollections { items: CollectionCard[]; preview_items: Item[] }
 /** `avatar` is Silo's reference to the picture (`preset:dicebear:…`); `avatar_url` is where to load it from. */
 export interface Profile { id: string; name: string; avatar?: string; avatar_url?: string; has_pin: boolean }
 

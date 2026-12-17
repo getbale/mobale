@@ -1,11 +1,13 @@
 <script lang="ts">
   import { api, explain } from '../lib/api.svelte.ts';
-  import type { Library } from '../lib/types.ts';
+  import { shelves as shelvesOf, type Shelf } from '../lib/collections.ts';
+  import type { CollectionTab, Library } from '../lib/types.ts';
   import { ui } from '../lib/ui.svelte.ts';
   import Grid from '../ui/Grid.svelte';
   import Icon from '../ui/Icon.svelte';
   import Letters from '../ui/Letters.svelte';
   import Problem from '../ui/Problem.svelte';
+  import Shelves from '../ui/Shelves.svelte';
   import TopBar from '../ui/TopBar.svelte';
 
   let { active }: { active: boolean } = $props();
@@ -24,6 +26,23 @@
   let letters = $state.raw<{ letter: string; position: number }[] | null>(null);
 
   const library = $derived(libraries?.find((l) => l.id === chosen) ?? libraries?.[0]);
+  // Browse or Collections (spec: the library menu; Silo's Android app keeps the choice). Collections is offered only
+  // while the library has some.
+  let mode = $state(localStorage.getItem('mobale.libview') === 'collections' ? 'collections' : 'browse');
+  let shelves = $state.raw<Shelf[] | null>(null);
+  let shelvesFor = '';
+  $effect(() => {
+    const id = library?.id;
+    if (!id || id === shelvesFor) return;
+    shelvesFor = id;
+    shelves = null;
+    api<CollectionTab>(`/library/${encodeURIComponent(id)}/collections`)
+      .then((t) => { if (library?.id === id) shelves = shelvesOf(t); })
+      .catch(() => { if (library?.id === id) shelves = []; });
+  });
+  const showing = $derived(mode === 'collections' && shelves?.length ? 'collections' : mode === 'collections' && !shelves ? 'wait' : 'browse');
+  const collections = $derived(shelves?.reduce((n, x) => n + x.cards.length, 0) ?? 0);
+  function choose(m: string) { mode = m; localStorage.setItem('mobale.libview', m); }
   const type = $derived(library?.type === 'movies' ? 'movie' : library?.type === 'series' ? 'series' : 'video');
   const groups = $derived.by(() => {
     const g: unknown[] = [];
@@ -45,10 +64,13 @@
   load();
 
   const row = (on: boolean, label: string, run: () => void) => ({ icon: on ? ('check' as const) : undefined, label, run });
-  const pickLibrary = () => ui.open({ title: 'Libraries', rows: libraries!.map((l) => row(l === library, l.name, () => {
+  const pickLibrary = () => ui.open({ title: library!.name, rows: [], body: menu });
+  function pick(l: Library) {
+    ui.close();
     chosen = l.id; status = ''; genre = '';
     localStorage.setItem('mobale.library', l.id);
-  })) });
+  }
+  const kinds = { movies: 'film', series: 'tv' } as Record<string, 'film' | 'tv'>;
   const pickSort = () => ui.open({ title: 'Sort', rows: SORTS.map(([v, label]) => row(v === sort, label, () => (sort = v))) });
   let opening = false;
   async function pickFilter() {
@@ -76,7 +98,33 @@
   $effect(() => { if (ui.toTop && active) view?.scrollTo({ top: 0, behavior: 'smooth' }); });
 </script>
 
+{#snippet menu()}
+  <h2 class="title">{library!.name}</h2>
+  {#if shelves?.length}
+    {#each [['browse', 'grid', 'Browse'], ['collections', 'library', 'Collections']] as const as [m, icon, label] (m)}
+      <button class="mrow" class:on={showing === m} role="radio" aria-checked={showing === m} onclick={() => { ui.close(); choose(m); }}>
+        <Icon name={icon} /><span class="one">{label}</span>{#if showing === m}<Icon name="check" />{/if}
+      </button>
+    {/each}
+    <h3>Libraries</h3>
+  {/if}
+  {#each libraries! as l (l.id)}
+    <button class="mrow" class:on={l === library} role="radio" aria-checked={l === library} onclick={() => pick(l)}>
+      <Icon name={kinds[l.type] ?? 'layers'} /><span class="one">{l.name}</span>{#if l === library}<Icon name="check" />{/if}
+    </button>
+  {/each}
+{/snippet}
+
 {#if failed}<Problem error={failed} retry={load} />
+{:else if library && showing === 'collections'}
+  <Shelves shelves={shelves!} top={head + 17} bind:view />
+  <div class="lib" bind:clientHeight={head}>
+    <div class="head name">
+      <button onclick={pickLibrary}><h1 class="one">{library.name}</h1><Icon name="down" /></button>
+      <span class="q one">{collections.toLocaleString()} {collections === 1 ? 'collection' : 'collections'}</span>
+    </div>
+  </div>
+{:else if library && showing === 'wait'}<div class="sweep"></div>
 {:else if library}
   <Grid bind:this={grid} bind:view bind:total {query} top={head + 17}>
     {#snippet empty()}
@@ -104,4 +152,11 @@
   .lib { position: absolute; z-index: 4; inset: 0 0 auto; padding-top: var(--content-top); }
   .name button { display: flex; align-items: center; gap: var(--S); min-height: var(--pill); }
   .name span { flex: none; }
+  .title { padding: var(--M) var(--M) var(--S); }
+  h3 { font-size: var(--caption); line-height: var(--body-line); font-weight: 400; letter-spacing: 0.26em; text-transform: uppercase; color: var(--t4);
+    padding: var(--M) var(--M) var(--S); margin-top: var(--S); border-top: 1px solid var(--hairline); }
+  .mrow { width: 100%; height: var(--touch); display: flex; align-items: center; gap: var(--M); padding: 0 var(--M); text-align: start; }
+  .mrow span { flex: 1; }
+  .mrow:active { background: var(--rest); }
+  .mrow.on { color: var(--acc-text); }
 </style>

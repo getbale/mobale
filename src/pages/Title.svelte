@@ -1,3 +1,10 @@
+<script lang="ts" module>
+  import { api as ask_ } from '../lib/api.svelte.ts';
+  /** Whether the server answers a title's collections (its search capabilities say item_collections), asked once. */
+  let can: Promise<boolean> | null = null;
+  const canList = () => (can ??= ask_<{ item_collections?: boolean }>('/catalog/search/capabilities').then((c) => !!c.item_collections, () => { can = null; return false; }));
+</script>
+
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import { ask, detailPath, episodesPath, seasonsPath } from '../lib/ahead.ts';
@@ -5,9 +12,11 @@
   import { GAP } from '../lib/layout.ts';
   import { px, screen } from '../lib/screen.svelte.ts';
   import { code, details, fileLine, minutes, progress } from '../lib/text.ts';
-  import type { Detail, Episode, Item, Season } from '../lib/types.ts';
+  import type { Detail, Episode, Item, ItemCollections, Season } from '../lib/types.ts';
   import { hold, marks, openPerson, play, ui, watchlistRow, type Mark, type Route, type Row as MenuRow } from '../lib/ui.svelte.ts';
+  import { collectionPath, titleRow, type TitleRow } from '../lib/collections.ts';
   import Card from '../ui/Card.svelte';
+  import CollectionCard from '../ui/CollectionCard.svelte';
   import Facts from '../ui/Facts.svelte';
   import Icon from '../ui/Icon.svelte';
   import Logo from '../ui/Logo.svelte';
@@ -21,6 +30,7 @@
   let d = $state.raw<Detail | null>(null);
   let failed = $state.raw<unknown>(null);
   let similar = $state.raw<Item[]>([]);
+  let inCollections = $state.raw<TitleRow | null>(null);
   let seasons = $state.raw<Season[]>([]);
   let episodes = $state.raw<Record<number, Episode[]>>({});
   let season = $state(0);
@@ -57,10 +67,21 @@
       }
     } catch (e) { if (!d) failed = e; }
     if (again) return;
+    void collections();
     similar = (await api<{ items: Item[] }>(`/recommendations/similar/${id}?limit=12&poster_width=${px(s.poster)}`).catch(() => ({ items: [] }))).items;
   }
   load();
   $effect(() => { if (ui.played) untrack(() => load(true)); });
+
+  // The collections holding a movie or series (spec: ui-pages B.1, Collections row on Detail): one read after the hero;
+  // a failed read shows no row. Only a server that says it can answer is asked.
+  async function collections() {
+    if (d?.type !== 'movie' && d?.type !== 'series') return;
+    try {
+      if (!(await canList())) return;
+      inCollections = titleRow(await api<ItemCollections>(`/catalog/items/${id}/collections?poster_width=${px(s.poster)}`), route.id);
+    } catch { /* no row */ }
+  }
 
   // ---- episodes: one row across all seasons. Seasons not read yet hold their places.
   async function read(n: number) {
@@ -246,6 +267,12 @@
           </button>
         {/each}
       </Row>
+    {/if}
+    {#if inCollections?.kind === 'preview'}
+      {@const c = inCollections.collection}
+      <Row title={c.title} onall={() => ui.go(collectionPath(c))}>{#each inCollections.items as item (item.content_id)}<Card {item} width={s.poster} />{/each}</Row>
+    {:else if inCollections}
+      <Row title="Also in">{#each inCollections.cards as card (`${card.source}:${card.id}`)}<CollectionCard {card} width={s.poster} />{/each}</Row>
     {/if}
     {#if similar.length}
       <Row title="More Like This">{#each similar as item (item.content_id)}<Card {item} width={s.poster} />{/each}</Row>
