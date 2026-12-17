@@ -920,6 +920,15 @@ def episodes_hold():
     return f
 
 
+def home_hold(listed):
+    """Home: press and hold the episode in Continue Watching."""
+    f = home()
+    rows = [("play", "Resume"), ("rotate-ccw", "Play from the start"), ("info", "Go to series")]
+    rows += [("plus", "Add to watchlist")] if listed else []
+    sheet(f, "Juniper Station", menu_rows(f, rows + [("eye", "Mark as watched")]))
+    return f
+
+
 SHEETS = {
     "settings": lambda: [profile_menu().out("1 Profile menu: Settings"), settings().out("2 A: a note under each row"), settings("group").out("2 B: a note under each group"),
                          accent_sheet().out("3 Accent colour"), custom_sheet().out("4 Custom accent")],
@@ -937,6 +946,8 @@ SHEETS = {
     "episode-tap": lambda: [episodes_open().out("1 Opens on the next episode", 180), episodes_picked().out("2 Tap episode 5: chosen; tap again to play", 180),
                             episodes_more().out("3 More: from the start", 180), episodes_hold().out("4 Press and hold an episode", 180)],
     "episodes": lambda: [series_scrolled().out("A: side to side (recommended)"), series_scrolled(listed=True).out("B: list")],
+    "episode-menu": lambda: [home_hold(False).out("1 Today: hold the episode on Home"), home_hold(True).out("2 Proposed: with Add to watchlist"),
+                             episodes_hold().out("3 The series page today", 180)],
     "states": lambda: [states().out("Touch"), menu().out("Press and hold a card")],
     "loading": lambda: [home(loading=True).out("Home"), library(loading=True).out("Library"), movie(loading=True).out("Detail")],
     "languages": lambda: [series("bg", lines=1).out("Bulgarian (longest button)"), movie("el", lines=2).out("Greek (longest caption)"), home(lang="ar").out("Arabic (mirrored)")],
