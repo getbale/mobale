@@ -1,7 +1,7 @@
 // Sound and subtitle choices saved on the server for a whole series (or a movie, by its own id), as Silo's web app saves
 // them: the title page's picks (usePrePlayTrackSelection.ts) and the player menu's (useTrackChoicePersistence.ts). The
 // next episode and the next visit then start the same way, in every app. Writes for one series go out one after another.
-import { api, explain } from './api.svelte.ts';
+import { api, ApiError, explain } from './api.svelte.ts';
 import type { AudioTrack } from './types.ts';
 import { ui } from './ui.svelte.ts';
 import { audioBody, subtitleBody, type SubtitleSig } from './versions.ts';
@@ -9,11 +9,15 @@ import { audioBody, subtitleBody, type SubtitleSig } from './versions.ts';
 /** Where a title's choices are kept: its series, else itself. */
 export const prefsFor = (i: { content_id: string; series_id?: string }) => i.series_id || i.content_id;
 
+/** A demo account may not save choices (Silo's fixed refusal, internal/apiv2/gates.go); that's expected, not news. */
+export const demoRefusal = (e: unknown) => e instanceof ApiError && e.status === 403 && /\bdemo mode\b/i.test(e.message);
+
 const queue = new Map<string, Promise<unknown>>();
-/** Runs `write` after the earlier writes of its kind for `id`; a failure is said, and the choice stays for this play. */
+/** Runs `write` after the earlier writes of its kind for `id`; a failure is said (but not a demo's refusal), and the
+ * choice stays for this play. */
 function inTurn(kind: string, id: string, write: () => Promise<unknown>) {
   const k = `${kind} ${id}`;
-  const next = (queue.get(k) ?? Promise.resolve()).then(write).catch((e) => ui.say(`Not saved: ${explain(e)}`));
+  const next = (queue.get(k) ?? Promise.resolve()).then(write).catch((e) => { if (!demoRefusal(e)) ui.say(`Not saved: ${explain(e)}`); });
   queue.set(k, next);
   return next;
 }
