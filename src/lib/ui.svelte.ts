@@ -3,6 +3,7 @@ import { aheadTitle, titleOf } from './ahead.ts';
 import { api, explain } from './api.svelte.ts';
 import { screen } from './screen.svelte.ts';
 import type { Item, UserState } from './types.ts';
+import type { Pick } from './versions.ts';
 
 // ---- pages. Landing pages and the pages under the current one stay in place, hidden, so Back finds them as they were.
 export const LANDINGS = ['home', 'library', 'foryou', 'calendar'] as const;
@@ -20,11 +21,12 @@ function parse(): Route {
   return { name: (LANDINGS as readonly string[]).includes(name) ? (name as Landing) : 'home', id: '' };
 }
 
-export interface Row { icon?: IconName; label: string; run: () => void }
+/** `value`: the current choice, shown at the end with ›. `on`: a choice in a list of them (two lines with `note`; ✓ when on). */
+export interface Row { icon?: IconName; label: string; run: () => void; value?: string; note?: string; on?: boolean }
 export interface Sheet { title: string; text?: string; rows: Row[]; /** Drawn instead of the title. */ body?: import('svelte').Snippet }
 
 /** What the player opens with; it asks the server for the rest. */
-export interface Play { id: string; title: string; logo?: string; backdrop?: string; fromStart?: boolean }
+export interface Play { id: string; title: string; logo?: string; backdrop?: string; fromStart?: boolean; /** Edition and version chosen on the page. */ pick?: Pick }
 
 class Ui {
   pages = $state.raw<Page[]>([]);
@@ -165,9 +167,9 @@ export const openTitle = (i: Item) => {
 };
 export const openPerson = (id: string) => ui.go(`#/person/${encodeURIComponent(id)}`);
 /** Plays a title: a series plays where it was left, unless one episode is named. */
-export const play = (i: Item, episode?: string, fromStart = false) => ui.play({
+export const play = (i: Item, episode?: string, fromStart = false, pick?: Pick) => ui.play({
   id: episode ?? i.play_content_id ?? i.content_id, title: i.series_title ?? i.title, logo: i.logo_url,
-  backdrop: i.backdrop_url ?? i.series_backdrop_url ?? i.poster_url, fromStart,
+  backdrop: i.backdrop_url ?? i.series_backdrop_url ?? i.poster_url, fromStart, pick,
 });
 
 // ---- favorite, watchlist, watched: what was changed here wins over what a page loaded earlier

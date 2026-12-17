@@ -19,9 +19,17 @@
       {@render ui.sheet.body?.()}
       {#if ui.sheet.text}<p>{ui.sheet.text}</p>{/if}
       {#each ui.sheet.rows as row (row.label)}
-        <button class="row" onclick={() => ui.close().then(row.run)}>
-          {#if row.icon}<Icon name={row.icon} />{:else}<span class="gap"></span>{/if}<span class="one">{row.label}</span>
-        </button>
+        {#if row.on !== undefined}
+          <button class="row choice" role="radio" aria-checked={row.on} onclick={() => ui.close().then(row.run)}>
+            <span class="line"><span class="label" class:on={row.on}>{row.label}</span>{#if row.on}<span class="on"><Icon name="check" /></span>{/if}</span>
+            {#if row.note}<span class="note">{row.note}</span>{/if}
+          </button>
+        {:else}
+          <button class="row" onclick={() => ui.close().then(row.run)}>
+            {#if row.icon}<Icon name={row.icon} />{:else}<span class="gap"></span>{/if}<span class="one label">{row.label}</span>
+            {#if row.value !== undefined}<span class="value one">{row.value}</span><span class="more"><Icon name="right" /></span>{/if}
+          </button>
+        {/if}
       {/each}
     </div>
   </div>
@@ -36,4 +44,14 @@
   .row { width: 100%; height: var(--touch); display: flex; align-items: center; gap: var(--M); padding: 0 var(--M); }
   .row:active { background: var(--rest); }
   .gap { width: var(--icon); }
+  .label { flex: 1; min-width: 0; text-align: start; }
+  .value { color: var(--t3); max-width: 50%; }
+  .more { color: var(--t4); display: flex; margin-inline-start: calc(-1 * var(--M) + 4px); }
+  /* A list to choose from, as Settings' (two lines, a hairline between): the choice, its details below, ✓ when chosen. */
+  .choice { display: block; height: auto; text-align: start; }
+  .choice + .choice { position: relative; }
+  .choice + .choice::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--hairline); transform: scaleY(var(--hairline-scale, 1)); transform-origin: top; }
+  .line { display: flex; align-items: center; gap: var(--S); min-height: var(--touch); }
+  .on { color: var(--acc-text); display: flex; }
+  .note { display: block; font-size: var(--caption); line-height: var(--body-line); color: var(--t4); margin: calc(-1 * var(--S)) 0 var(--M); }
 </style>

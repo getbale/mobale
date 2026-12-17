@@ -11,6 +11,7 @@
   import { follow, type Way } from '../lib/held.ts';
   import { clock, code, DOT, language } from '../lib/text.ts';
   import type { Episode, Marker, Season, Subtitle, Track, Trickplay, Watch, WatchVersion } from '../lib/types.ts';
+  import { choose as whatPlays } from '../lib/versions.ts';
   import { turnTo, ui, upright, type Play } from '../lib/ui.svelte.ts';
   import Icon from '../ui/Icon.svelte';
 
@@ -79,8 +80,8 @@
       what = got;
       const u = got.user_data;
       const files = got.versions ?? [];
-      const usual = got.playback_variants?.[0]?.default_file_id;
-      version = files.find((v) => v.file_id === u?.last_file_id) ?? files.find((v) => v.file_id === usual) ?? files[0] ?? null;
+      // The edition and version chosen on the title page, else Auto (spec ui-pages B.1 item 2).
+      version = whatPlays(files, got.playback_variants, content === first.id ? first.pick : undefined, u?.last_file_id).version as WatchVersion | null;
       if (!version) throw new ApiError(404, 'There’s no video for this yet.');
       length = version.duration_seconds ?? 0;
       const from = at ?? (!fromStart && u?.position_seconds && (u.is_in_progress || !u.played) && u.position_seconds < (length || Infinity) - 5 ? u.position_seconds : 0);

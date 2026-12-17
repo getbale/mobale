@@ -14,6 +14,7 @@
   import Pic from '../ui/Pic.svelte';
   import Problem from '../ui/Problem.svelte';
   import Row from '../ui/Row.svelte';
+  import { choose as whatPlays, compact, versionLabel, versionNote, type Pick } from '../lib/versions.ts';
 
   let { route, active }: { route: Route; active: boolean } = $props();
   let d = $state.raw<Detail | null>(null);
@@ -139,9 +140,25 @@
 
   const trailer = $derived(d?.videos?.map((v) => (v.site?.toLowerCase() === 'youtube' && v.site_key ? `https://www.youtube.com/watch?v=${encodeURIComponent(v.site_key)}` : '')).find(Boolean));
   const file = $derived(d?.versions?.map(fileLine).join('\n') ?? '');
+  // Edition and Version, chosen before playing (spec ui-pages B.1 item 2; mockup docs/mockups/versions.png). A series'
+  // files belong to its episodes, so only a movie's (or an episode's) own page offers them.
+  let pick = $state<Pick>({});
+  const own = $derived(d?.type !== 'series');
+  const autoIn = (edition?: string) => whatPlays(d?.versions, d?.playback_variants, { edition }, d?.user_data?.last_file_id).version;
+  const chosen = $derived(whatPlays(d?.versions, d?.playback_variants, pick, d?.user_data?.last_file_id));
+  const go = (fromStart = false) => play(d!, next?.content_id, fromStart, own ? $state.snapshot(pick) : undefined);
+  const pickEdition = () => ui.open({ title: 'Edition', rows: chosen.editions.map((e) => (
+    { label: e.label, note: (v => (v ? versionLabel(v) : ''))(autoIn(e.id)), on: e.id === chosen.edition?.id, run: () => { pick = { edition: e.id }; } })) });
+  const pickVersion = () => ui.open({ title: 'Version', rows: [
+    { label: 'Auto', note: 'Best match for this phone', on: !pick.file, run: () => { pick = { edition: pick.edition }; } },
+    ...chosen.versions.map((v) => ({ label: versionLabel(v), note: versionNote(v), on: String(v.file_id) === pick.file,
+      run: () => { pick = { edition: chosen.edition?.id, file: String(v.file_id) }; } })),
+  ] });
   const more = () => ui.open({ title: d!.title, rows: [
-    ...(p ? [{ icon: 'restart' as const, label: 'Play from the start', run: () => play(d!, next?.content_id, true) }] : []),
+    ...(p ? [{ icon: 'restart' as const, label: 'Play from the start', run: () => go(true) }] : []),
     ...(trailer ? [{ icon: 'film' as const, label: 'Trailer', run: () => { window.open(trailer, '_blank', 'noopener'); } }] : []),
+    ...(own && chosen.edition ? [{ icon: 'layers' as const, label: 'Edition', value: chosen.edition.label, run: pickEdition }] : []),
+    ...(own && chosen.versions.length > 1 ? [{ icon: 'tv' as const, label: 'Version', value: compact(chosen.version), run: pickVersion }] : []),
     ...(file ? [{ icon: 'info' as const, label: 'File details', run: () => ui.open({ title: 'File details', text: file, rows: [] }) }] : []),
   ] });
   const ACTS: [Mark, 'heart' | 'plus' | 'eye', string][] = [['is_favorite', 'heart', 'Favorite'], ['in_watchlist', 'plus', 'Watchlist'], ['played', 'eye', 'Watched']];
@@ -156,7 +173,7 @@
       <Logo item={d} />
       <Facts item={d} />
       <div class="do">
-      <button class="btn primary" onclick={() => play(d!, next?.content_id)} style:background="linear-gradient(to right,#c9ccd2 {p?.percent ?? 0}%,#fff {p?.percent ?? 0}%)">
+      <button class="btn primary" onclick={() => go()} style:background="linear-gradient(to right,#c9ccd2 {p?.percent ?? 0}%,#fff {p?.percent ?? 0}%)">
         <Icon name="play" size={13} fill="currentColor" /> {playLabel}{#if p}<small>{p.left}</small>{/if}
       </button>
       <div class="acts">
@@ -168,7 +185,7 @@
       </div>
       </div>
       <div class="syn two" role="button" tabindex="0" onclick={reader} onkeydown={(e) => e.key === 'Enter' && reader()}>{#if next}<b>{heading(next)}</b>{'  '}{/if}{synopsis}</div>
-      <div class="q one">{details(d) || ' '}</div>
+      <div class="q one">{details(d, own ? (chosen.version ?? undefined) : undefined) || ' '}</div>
     </div>
     {#if seasons.length}
       <div class="pills" style="margin-bottom:var(--S)">

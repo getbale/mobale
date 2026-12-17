@@ -72,8 +72,8 @@ function audio(v?: Version) {
   if (!t) return '';
   return [t.language && t.language !== 'und' ? language(t.language) : '', t.layout ?? ''].filter(Boolean).join(' ').replace(/\bstereo\b/i, 'Stereo');
 }
-export function details(d: Detail) {
-  const v = d.versions?.[0];
+/** `v`: the file that will play, when the page knows it. */
+export function details(d: Detail, v = d.versions?.[0]) {
   const credit = d.crew?.find((c) => c.job === 'Director')?.name ?? d.cast?.[0]?.name ?? '';
   return [credit, audio(v), quality(v?.resolution)].filter(Boolean).join(DOT);
 }

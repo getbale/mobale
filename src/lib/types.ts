@@ -1,4 +1,5 @@
 // The parts of Silo's /api/v2 answers that Mobale uses.
+import type { Variant } from './versions.ts';
 export interface UserState { played?: boolean; is_favorite?: boolean; in_watchlist?: boolean }
 export interface Rating { source: string; name?: string; display: string }
 export interface Item {
@@ -16,14 +17,15 @@ export interface Item {
 export interface Person { id?: string; person_id?: string; name: string; bio?: string; birth_date?: string; death_date?: string; birthplace?: string; character?: string; job?: string; photo_url?: string; photo_thumbhash?: string }
 export interface Version {
   file_id?: string;
-  resolution?: string; codec_video?: string; hdr?: boolean; container?: string; file_size?: number;
+  resolution?: string; codec_video?: string; codec_audio?: string; hdr?: boolean; container?: string; file_size?: number;
+  edition_key?: string | null; edition_raw?: string | null; video_tracks?: { video_range?: string; video_range_type?: string }[];
   effective_audio_track_index?: number;
   audio_tracks?: { language?: string; layout?: string; channels?: number; codec?: string }[];
 }
 export interface Detail extends Item {
-  cast?: Person[]; crew?: Person[]; versions?: Version[]; play_season_number?: number;
+  cast?: Person[]; crew?: Person[]; versions?: Version[]; playback_variants?: Variant[]; play_season_number?: number;
   videos?: { site?: string; site_key?: string }[];
-  user_data?: { position_seconds?: number; duration_seconds?: number };
+  user_data?: { position_seconds?: number; duration_seconds?: number; last_file_id?: string };
 }
 export interface Season {
   content_id: string; season_number: number; title: string; episode_count?: number;
@@ -48,7 +50,7 @@ export interface WatchVersion extends Version { file_id: string; trickplay_avail
 export interface Watch {
   content_id: string; type: string; title: string; series_id?: string; series_title?: string;
   season_number?: number; episode_number?: number; backdrop_url?: string; versions?: WatchVersion[];
-  playback_variants?: { default_file_id?: string }[];
+  playback_variants?: Variant[];
   effective_subtitle_language?: string; effective_subtitle_mode?: string; effective_show_forced_subtitles?: boolean;
   user_data?: { position_seconds?: number; duration_seconds?: number; played?: boolean; is_in_progress?: boolean; last_file_id?: string };
 }
