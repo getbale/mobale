@@ -31,15 +31,16 @@ h2{font-size:17px;line-height:22px;font-weight:600}
 .r{position:relative;flex:none;width:30px;height:30px;border-radius:50%;background:#2a2c31b3;display:grid;place-items:center}.r::after{content:"";position:absolute;inset:-7px}.r:active{background:#5a5d66}.r.on{background:#fff;color:#111}
 #mid{inset:0;display:flex;align-items:center;justify-content:center;gap:52px}
 #mid .s{position:relative;width:44px;height:44px;border-radius:50%;background:#2a2c31b3;display:grid;place-items:center}#mid .s:active{background:#5a5d66}#mid .s b{position:absolute;inset:0;display:grid;place-items:center;font:700 8px Inter,sans-serif;padding-top:1px}
+#p.tall #mid{gap:26px}
 #pp{width:66px;height:66px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center}#pp:active{background:#c9ccd2}
 #bot{left:var(--x);right:var(--x);bottom:var(--b)}
-.times{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;color:var(--t2)}.times span+span{color:var(--t4)}
+.times{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;color:var(--t2)}.times span+span{color:var(--t4)}.times i{font-style:normal;color:var(--t3)}
 #bar{position:relative;height:44px;margin:-8px 0 0;touch-action:none;cursor:pointer}
 #bar .tr{position:absolute;left:0;right:0;top:20px;height:4px;border-radius:2px;background:#fff3;overflow:hidden}
 #bar .bf,#bar .pl{position:absolute;inset:0 auto 0 0;background:#ffffff4d}#bar .pl{background:var(--acc)}
 #bar .in{position:absolute;top:0;bottom:0;background:#ffffff59}
 #bar .kn{position:absolute;top:15.5px;width:13px;height:13px;margin-left:-6.5px;border-radius:50%;background:#fff;transition:scale .12s}
-#bub{position:absolute;bottom:40px;width:154px;margin-left:-77px;text-align:center;font:600 13px/17px Inter,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none}#bub svg{display:block;width:100%;border-radius:13px;margin-bottom:8px;box-shadow:0 0 0 1px #fff3,0 8px 26px #000a}
+#bub{position:absolute;bottom:40px;width:154px;margin-left:-77px;text-align:center;font:600 13px/17px Inter,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none}#bub small{display:block;font-weight:400;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#bub svg{display:block;width:100%;border-radius:13px;margin-bottom:8px;box-shadow:0 0 0 1px #fff3,0 8px 26px #000a}
 .pills{display:flex;gap:8px;margin-top:-1px;padding-bottom:7px}.pill{position:relative;height:30px;border-radius:15px;padding:0 15px;background:#ffffff26;display:flex;align-items:center;gap:8px;white-space:nowrap;color:#fff}.pill::after{content:"";position:absolute;inset:-7px 0}.pill:active{background:#ffffff40}.pill span{color:var(--t3);overflow:hidden;text-overflow:ellipsis}.pill.w30{padding:0;width:30px;justify-content:center;margin-left:auto}
 .scrub #top,.scrub #mid,.scrub .pills{opacity:.12}#top,#mid,.pills{transition:opacity .18s}
 /* floating */
@@ -58,6 +59,7 @@ h2{font-size:17px;line-height:22px;font-weight:600}
 #p:not(.tall) #ov{justify-content:flex-end}#p:not(.tall) #sh{width:min(340px,60%);height:100%;border-radius:17px 0 0 17px;padding:17px max(0px,env(safe-area-inset-right)) 17px 0}
 #sh h2{padding:0 17px 8px}#sh h3{font:400 11px/17px Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--t4);padding:17px 17px 0}
 #sh button{width:100%;height:44px;display:flex;align-items:center;gap:17px;padding:0 17px;text-align:start}#sh button:active{background:#ffffff0f}#sh button span{margin-left:auto;color:var(--t4)}#sh button svg,#sh button em{flex:none;width:17px}
+#sh button.cp{height:64px;gap:13px}#sh .cp>svg{width:88px;height:49.5px;border-radius:6px;box-shadow:inset 0 0 0 1px #ffffff14}#sh .cp.on>svg{box-shadow:0 0 0 2px var(--acc)}#sh .cp>div{flex:1}#sh .cp .tm{color:var(--t4);font-variant-numeric:tabular-nums}#sh .cp b{font-weight:400;color:var(--acc)}
 /* page before */
 #pre{inset:0;z-index:10;background:#0c0d10;display:flex;flex-direction:column;justify-content:flex-end;padding:26px var(--x) calc(var(--b) + 44px)}#pre>svg{position:absolute;inset:0 0 40%;width:100%;height:60%;-webkit-mask:linear-gradient(#000 60%,#0000);mask:linear-gradient(#000 60%,#0000)}#pre>*{position:relative}#pre>svg{position:absolute}#pre .lg{font:800 36px/40px Inter,sans-serif;margin-bottom:17px}#pre .btn{flex:none;margin:17px 0;background:linear-gradient(to right,#c9ccd2 60%,#fff 60%);color:#111}#pre p{color:var(--t2)}
 #p:not(.tall) #pre{align-items:flex-start}#p:not(.tall) #pre .btn{width:300px}
@@ -65,7 +67,7 @@ h2{font-size:17px;line-height:22px;font-weight:600}
 </style></head><body><main id="p"><div id="pic"></div><div id="sub"></div><div id="tap"></div>
 <div id="flash" class="fade hid"></div><div id="c" class="fade">
 <div id="top"><button class="r" data-a="leave" aria-label="Back"></button><div><div class="eb one">Juniper Station · S02E04</div><h2 class="one">All Hands</h2></div><button class="r" data-a="pip" aria-label="Picture in picture"></button><button class="r" data-a="turn" aria-label="Turn the screen"></button></div>
-<div id="mid"><button class="s" data-a="back" aria-label="Back 10 seconds"></button><button id="pp" data-a="pp" aria-label="Pause"></button><button class="s" data-a="fwd" aria-label="Forward 30 seconds"></button></div>
+<div id="mid"><button class="s" data-a="prevep" aria-label="Previous episode"></button><button class="s" data-a="back" aria-label="Back 10 seconds"></button><button id="pp" data-a="pp" aria-label="Pause"></button><button class="s" data-a="fwd" aria-label="Forward 30 seconds"></button><button class="s" data-a="nextep" aria-label="Next episode"></button></div>
 <div id="bot"><div class="times"><span id="el"></span><span id="rm"></span></div><div id="bar"><div class="tr"><div class="bf"></div><div class="pl"></div></div><div class="kn"></div><div id="bub" hidden></div></div>
 <div class="pills"><button class="pill" data-a="tracks">Audio &amp; subtitles <span id="tv"></span></button><button class="pill" data-a="quality">Quality <span id="qv"></span></button><button class="pill w30" data-a="more" aria-label="More"></button></div></div></div>
 <div id="buf" hidden><i></i></div><button id="skip" hidden><i></i><span>Skip intro</span></button><div id="next" hidden></div><div id="hint" class="fade hid"></div><div id="st" hidden></div><div id="ov" hidden><div id="sh"></div></div><div id="pre"></div></main>
