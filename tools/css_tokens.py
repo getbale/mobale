@@ -62,7 +62,7 @@ def values():
         "progress": (t["card_progress_height"], "card_progress_height: a card's progress bar"),
         "progress-r": (t["u"], "u: the progress bar's corners (as the spec's renders)"),
         "art-shadow": (shadow(t), "artwork_text_shadow: text and icons drawn straight on artwork or video"),
-        "hairline": (hairline(t), "colors.hairline: between rows that share one surface; one device pixel wide (--hairline-w)"),
+        "hairline": (hairline(t), "colors.hairline: between rows that share one surface; one device pixel wide (--hairline-scale)"),
     }
 
 

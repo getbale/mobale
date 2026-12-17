@@ -13,7 +13,7 @@ import { store } from './lib/api.svelte.ts';
 apply(store.session ? chosen() ?? known(store.session.base) : null);
 
 // The spec's hairline is one device pixel at every scale.
-document.documentElement.style.setProperty('--hairline-w', `${1 / (devicePixelRatio || 1)}px`);
+document.documentElement.style.setProperty('--hairline-scale', `${1 / (devicePixelRatio || 1)}`);
 
 // Installed from Firefox, a page can't hold the screen upright itself; its manifest can.
 if (/firefox/i.test(navigator.userAgent) && /android/i.test(navigator.userAgent) && Math.min(screen.width, screen.height) < 600)

@@ -174,7 +174,9 @@
   h3 { font-size: var(--caption); line-height: var(--body-line); font-weight: 600; text-transform: uppercase; color: var(--t3); margin-bottom: var(--S); }
   .group { background: var(--panel); border-radius: var(--r-card); overflow: hidden; margin-bottom: var(--L); }
   .row { display: block; width: 100%; padding: 0 var(--M); text-align: start; }
-  .row + .row { border-top: var(--hairline-w, 1px) solid var(--hairline); }
+  /* One device pixel: a 1 px line scaled down (browsers draw a thinner border, or box, a whole CSS pixel or not at all). */
+  .row + .row { position: relative; }
+  .row + .row::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--hairline); transform: scaleY(var(--hairline-scale, 1)); transform-origin: top; }
   button.row:active { background: var(--rest); }
   .line { display: flex; align-items: center; gap: var(--S); min-height: var(--touch); }
   .label { flex: 1; min-width: 0; }

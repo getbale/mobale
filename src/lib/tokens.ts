@@ -72,7 +72,7 @@ export const T = {
   progressR: 2.2,
   /** artwork_text_shadow: text and icons drawn straight on artwork or video */
   artShadow: "0 1px 3px rgba(0,0,0,0.45)",
-  /** colors.hairline: between rows that share one surface; one device pixel wide (--hairline-w) */
+  /** colors.hairline: between rows that share one surface; one device pixel wide (--hairline-scale) */
   hairline: "rgba(255,255,255,0.12)",
 } as const;
 /** The spec's accent rules (ui-tokens.md "Accent"); src/lib/accent.ts derives the colours from them. */
