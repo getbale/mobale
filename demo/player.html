@@ -60,6 +60,11 @@ h2{font-size:17px;line-height:22px;font-weight:600}
 #sh h2{padding:0 17px 8px}#sh h3{font:400 11px/17px Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--t4);padding:17px 17px 0}
 #sh button{width:100%;height:44px;display:flex;align-items:center;gap:17px;padding:0 17px;text-align:start}#sh button:active{background:#ffffff0f}#sh button span{margin-left:auto;color:var(--t4)}#sh button svg,#sh button em{flex:none;width:17px}
 #sh button.cp{height:64px;gap:13px}#sh .cp>svg{width:88px;height:49.5px;border-radius:6px;box-shadow:inset 0 0 0 1px #ffffff14}#sh .cp.on>svg{box-shadow:0 0 0 2px var(--acc)}#sh .cp>div{flex:1}#sh .cp .tm{color:var(--t4);font-variant-numeric:tabular-nums}#sh .cp b{font-weight:400;color:var(--acc)}
+/* look=fade: the menu as a shade over the picture, clear to 82 % black like the TV player's Options shelf, no dimming */
+#p.fade #ov{background:none}#p.fade #sh{border-radius:0;background:none}
+#p.fade:not(.tall) #sh{width:min(420px,66%);padding-left:96px;background:linear-gradient(to right,#0000,#000000d1 96px)}
+#p.fade.tall #sh{max-height:80%;padding-top:70px;background:linear-gradient(#0000,#000000d1 70px)}
+#p.fade:has(#ov:not([hidden])) :is(#c,#sub){opacity:0;pointer-events:none}#p.fade #sh h3{color:var(--t3)}#p.fade #sh button:active{background:#ffffff1a}
 /* page before */
 #pre{inset:0;z-index:10;background:#0c0d10;display:flex;flex-direction:column;justify-content:flex-end;padding:26px var(--x) calc(var(--b) + 44px)}#pre>svg{position:absolute;inset:0 0 40%;width:100%;height:60%;-webkit-mask:linear-gradient(#000 60%,#0000);mask:linear-gradient(#000 60%,#0000)}#pre>*{position:relative}#pre>svg{position:absolute}#pre .lg{font:800 36px/40px Inter,sans-serif;margin-bottom:17px}#pre .btn{flex:none;margin:17px 0;background:linear-gradient(to right,#c9ccd2 60%,#fff 60%);color:#111}#pre p{color:var(--t2)}
 #p:not(.tall) #pre{align-items:flex-start}#p:not(.tall) #pre .btn{width:300px}
