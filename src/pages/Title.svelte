@@ -6,7 +6,7 @@
   import { px, screen } from '../lib/screen.svelte.ts';
   import { code, details, fileLine, minutes, progress } from '../lib/text.ts';
   import type { Detail, Episode, Item, Season } from '../lib/types.ts';
-  import { hold, marks, openPerson, play, ui, type Mark, type Route, type Row as MenuRow } from '../lib/ui.svelte.ts';
+  import { hold, marks, openPerson, play, ui, watchlistRow, type Mark, type Route, type Row as MenuRow } from '../lib/ui.svelte.ts';
   import Card from '../ui/Card.svelte';
   import Facts from '../ui/Facts.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -131,7 +131,7 @@
     const rows: MenuRow[] = [
       { icon: 'play', label: at ? 'Resume' : 'Play', run: () => play(d!, e.content_id) },
       ...(at ? [{ icon: 'restart' as const, label: 'Play from the start', run: () => play(d!, e.content_id, true) }] : []),
-      { icon: listed ? 'check' : 'plus', label: listed ? 'Remove from watchlist' : 'Add to watchlist', run: () => marks.toggle(e, 'in_watchlist') },
+      ...(listed ? [watchlistRow(true, () => marks.toggle(e, 'in_watchlist'))] : []),
       { icon: 'eye', label: seen ? 'Mark as unwatched' : 'Mark as watched', run: () => marks.toggle(seenState(e), 'played') },
     ];
     ui.open({ title: heading(e), rows });

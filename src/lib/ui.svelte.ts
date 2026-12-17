@@ -227,6 +227,11 @@ export function hold(node: HTMLElement, run: (() => void) | undefined) {
     },
   };
 }
+/** The watchlist row. The watchlist is kept at the title level, as on Silo's web app: an episode offers no Add, only
+ *  Remove when another app already put it on the list (owner 2026-12-16; web MediaItemMenu canAddToPersonalLists). */
+export function watchlistRow(listed: boolean, run: () => void): Row {
+  return { icon: listed ? 'check' : 'plus', label: listed ? 'Remove from watchlist' : 'Add to watchlist', run };
+}
 export function cardMenu(i: Item) {
   const rows: Row[] = [
     { icon: 'play', label: i.position_seconds ? 'Resume' : 'Play', run: () => ((i.type === 'series' || i.type === 'season') && !i.play_content_id ? openTitle(i) : play(i)) },
@@ -234,11 +239,11 @@ export function cardMenu(i: Item) {
     { icon: 'info', label: i.type === 'movie' ? 'Go to movie' : 'Go to series', run: () => openTitle(i) },
   ];
   const listed = marks.get(i, 'in_watchlist');
-  rows.push({ icon: listed ? 'check' : 'plus', label: listed ? 'Remove from watchlist' : 'Add to watchlist', run: () => marks.toggle(i, 'in_watchlist') });
+  if (listed || i.type !== 'episode') rows.push(watchlistRow(listed, () => marks.toggle(i, 'in_watchlist')));
   const seen = marks.get(i, 'played');
   rows.push({ icon: 'eye', label: seen ? 'Mark as unwatched' : 'Mark as watched', run: () => marks.toggle(i, 'played') });
   // An episode's menu is headed by the episode, as on its series page, so its rows plainly act on the episode (owner
-  // 2026-12-16, docs/mockups/episode-menu.png).
+  // 2026-12-16).
   const episode = i.type === 'episode' ? (i.episode_number != null ? `${i.episode_number}. ${i.title}` : i.title) : null;
   ui.open({ title: episode ?? i.series_title ?? i.title, rows });
 }
