@@ -18,7 +18,7 @@ export interface Person { id?: string; person_id?: string; name: string; bio?: s
 export interface Version {
   file_id?: string;
   resolution?: string; codec_video?: string; codec_audio?: string; hdr?: boolean; container?: string; file_size?: number;
-  edition_key?: string | null; edition_raw?: string | null; video_tracks?: { video_range?: string; video_range_type?: string }[];
+  edition_key?: string | null; edition_raw?: string | null; video_tracks?: { video_range?: string; video_range_type?: string; bit_depth?: number }[];
   effective_audio_track_index?: number;
   audio_tracks?: AudioTrack[]; subtitle_tracks?: SubtitleTrack[];
 }

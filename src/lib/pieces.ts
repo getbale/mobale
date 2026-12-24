@@ -142,6 +142,9 @@ export const canFeed = () => typeof MediaSource !== 'undefined';
 export class Pieces {
   /** The file's first timestamp: its time 0 on the timeline. */
   first = 0;
+  /** For Playback info: the picture's codec string, and whether Mobale decodes the sound itself. */
+  picture = '';
+  decodesSound = false;
   #video: HTMLVideoElement;
   #fail: (e: PiecesFailure) => void;
   #ms = new MediaSource();
@@ -201,10 +204,12 @@ export class Pieces {
       this.#acfg = this.#at && (await this.#at.getDecoderConfig());
       if (this.#at && !this.#acfg) throw new PiecesFailure('unsupported', 'The sound’s format isn’t known.');
       const picture = await v.getCodecParameterString();
+      this.picture = picture ?? '';
       let sound = this.#at && (await this.#at.getCodecParameterString());
       if (this.#at && sound && !MediaSource.isTypeSupported(`video/mp4; codecs="${picture},${sound}"`) && DECODERS[this.#at.codec!]) {
         await Promise.all([once(this.#at.codec!, DECODERS[this.#at.codec!]!), flac()]);
         this.#decode = new mb.AudioSampleSink(this.#at);
+        this.decodesSound = true;
         this.#hz = await this.#at.getSampleRate();
         sound = 'flac';
       }

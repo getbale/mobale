@@ -6,11 +6,12 @@
   import { api, ApiError, art, explain, media, offline, query, words as file } from '../lib/api.svelte.ts';
   import { piecesFor, Viewing, whole, type Change } from '../lib/playback.ts';
   import { Pieces, PiecesFailure, warm } from '../lib/pieces.ts';
+  import { pictureDecoder, picturePart, typicalCodec } from '../lib/decoder.ts';
   import SyncReadout from '../ui/SyncReadout.svelte';
   import { cues, pick, shown, type Cue } from '../lib/subtitles.ts';
   import { follow, type Way } from '../lib/held.ts';
   import { clock, code, DOT, language } from '../lib/text.ts';
-  import type { Chapter, Episode, Marker, Season, Subtitle, Track, Trickplay, Watch, WatchVersion } from '../lib/types.ts';
+  import type { Chapter, Episode, Marker, Plan, Season, Subtitle, Track, Trickplay, Watch, WatchVersion } from '../lib/types.ts';
   import { choose as whatPlays, type Pick } from '../lib/versions.ts';
   import { prefsFor, saveAudio, savePlayerSubtitles } from '../lib/trackPrefs.ts';
   import { turnTo, ui, upright, type Play } from '../lib/ui.svelte.ts';
@@ -29,6 +30,7 @@
   // ---- what is playing
   let viewing: Viewing | null = null;
   let hls: HlsType | null = null;
+  let hlsPicture = ''; // the codec string of the picture hls.js feeds, for Playback info
   let fed: Pieces | null = null; // an original file Mobale feeds to the player itself
   let turn = 0; // rises with everything newly opened, so answers to earlier questions are dropped
   let what = $state.raw<Watch | null>(null);
@@ -146,6 +148,7 @@
   function detach() {
     hls?.destroy();
     hls = null;
+    hlsPicture = '';
     fed?.close();
     fed = null;
     if (video) { video.removeAttribute('src'); video.load(); }
@@ -174,6 +177,7 @@
           if (e.type === Hls.ErrorTypes.MEDIA_ERROR && !nudged) { nudged = true; hls?.recoverMediaError(); }
           else void failed(e.type === Hls.ErrorTypes.MEDIA_ERROR ? 'decoder_error' : 'network_error');
         });
+        hls.on(Hls.Events.BUFFER_CODECS, (_, d) => { hlsPicture = picturePart((d.video ?? d.audiovideo)?.codec) || hlsPicture; });
         hls.loadSource(url);
         hls.attachMedia(video);
         return go();
@@ -487,15 +491,28 @@
   const HOW: Record<string, string> = { original_http: 'Original file, played on this phone', server_remux_progressive: 'Original picture, repackaged by the server', server_remux_hls: 'Original picture, repackaged by the server', server_transcode_hls: 'Converted by the server' };
   let readout = $state(false); // Playback info → Sync readout, for finding drift
   let delivery = $state(''); // how the video playing now is played, for the readout's heading
+  /** The stream playing now, as pictureDecoder asks about it: exact where Mobale or hls.js feeds it. */
+  function picture(p: Plan) {
+    const r = p.effective_recipe, height = video.videoHeight || r.height || 0;
+    const codec = fed ? fed.picture : hls ? hlsPicture : typicalCodec(r.video_codec, version?.video_tracks?.[0]?.bit_depth, height);
+    return { type: (fed || hls ? 'media-source' : 'file') as MediaDecodingType, codec, width: video.videoWidth, height };
+  }
   function info() {
     const p = viewing?.plan;
     if (!p) return;
+    showInfo(p, '…');
+    const shown = panel; // still open when the browser has answered (Firefox takes up to a quarter of a second)
+    void pictureDecoder(picture(p)).then((d) => { if (panel === shown && viewing?.plan === p) showInfo(p, d); });
+  }
+  function showInfo(p: Plan, decoder: string | null) {
     const r = p.effective_recipe;
     const nothing = () => {};
     panel = { title: 'Playback info', from: more, groups: [{ rows: [
       { label: HOW[p.delivery] ?? p.delivery, run: nothing, stay: true },
       { label: 'Picture', value: [r.height ? `${r.height}p` : '', r.video_codec?.toUpperCase(), r.dynamic_range && r.dynamic_range !== 'sdr' ? r.dynamic_range.toUpperCase() : ''].filter(Boolean).join(' '), run: nothing, stay: true },
+      ...(decoder ? [{ label: 'Picture decoder', value: decoder, run: nothing, stay: true }] : []),
       { label: 'Sound', value: [r.audio_codec?.toUpperCase(), r.audio_layout].filter(Boolean).join(' '), run: nothing, stay: true },
+      ...(r.audio_codec ? [{ label: 'Sound decoder', value: fed?.decodesSound ? 'Mobale' : 'Browser', run: nothing, stay: true }] : []),
       ...(r.bitrate_kbps ? [{ label: 'Speed', value: `${(r.bitrate_kbps / 1000).toFixed(1)} Mbps`, run: nothing, stay: true }] : []),
       { label: 'Sync readout', value: readout ? 'On' : 'Off', run: () => { readout = !readout; } },
     ] }] };
