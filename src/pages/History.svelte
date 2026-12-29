@@ -28,7 +28,7 @@
   </div>
 {/snippet}
 
-<Grid bind:this={grid} query={{ source: 'history', sort }} top={head + 17} foot="var(--bottom)" bind:total lead={total === 0 ? undefined : lead}>
+<Grid bind:this={grid} query={{ source: 'history', sort }} name="History" top={head + 17} foot="var(--bottom)" bind:total lead={total === 0 ? undefined : lead}>
   {#snippet empty()}
     <div class="none"><h2>Nothing watched yet</h2><div class="q">Movies and series you watch will be here.</div></div>
   {/snippet}

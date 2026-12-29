@@ -15,5 +15,6 @@
   {#if blur}<img src={blur} alt="" />{/if}
   <img class="fadein" src={url} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" draggable="false" onerror={() => (failed = url)} />
 {:else if fallback}
-  <span class="noart">{fallback}</span>
+  <!-- The card says its title itself. -->
+  <span class="noart" aria-hidden="true">{fallback}</span>
 {/if}

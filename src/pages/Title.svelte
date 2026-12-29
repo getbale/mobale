@@ -182,10 +182,10 @@
   }
   /** Puts the episodes of a run in its card's place, the first of them exactly there. */
   async function showAll(run: Gap[], card: HTMLElement) {
-    const at = [...card.parentElement!.children].indexOf(card);
+    const at = [...rail!.children].indexOf(card.parentElement!);
     for (const g of run) loose.add(g.content_id);
     await tick();
-    (rail?.children[at] as HTMLElement | undefined)?.focus({ preventScroll: true });
+    (rail?.children[at]?.firstElementChild as HTMLElement | null | undefined)?.focus({ preventScroll: true });
   }
   const share = (x: Season) => {
     const seen = x.user_data?.watched_count ?? 0;
@@ -324,10 +324,11 @@
             style:background-image={share(x) ? `linear-gradient(to right,transparent ${share(x)}%,#00000073 ${share(x)}%)` : undefined}>{x.title}</button>
         {/each}
       </div>
-      <div class="rail eps stop" role="group" aria-label="Episodes" bind:this={rail} onscroll={onrail} onpointerdown={() => { moving = false; touched = true; }}>
+      <div class="rail eps stop" role="list" aria-label={seasons.find((x) => x.season_number === season)?.title ?? 'Episodes'} bind:this={rail} onscroll={onrail} onpointerdown={() => { moving = false; touched = true; }}>
         {#each seasons as x (x.season_number)}
           {#each { length: count(x.season_number) } as _, k (k)}
             {@const c = cards[x.season_number]?.[k]}
+            <div role="listitem" aria-posinset={k + 1} aria-setsize={count(x.season_number)}>
             {#if c?.gaps}
               {@const w = gapWords(c.gaps, day)}
               {#if c.gaps.length > 1}<button class="card wide gone" style:width="{s.wide}px" aria-label={w.spoken} onclick={(e) => showAll(c.gaps, e.currentTarget)}>{@render away(c.gaps[0]!, w)}</button>
@@ -350,29 +351,30 @@
                 <span class="su one">{e ? (ep?.left ?? minutes(e.runtime)) || ' ' : ' '}</span>
               </button>
             {/if}
+            </div>
           {:else}<div class="card wide none" style:width="{s.wide}px"><span class="pic">No episodes available</span><span class="ti one">&nbsp;</span><span class="su one">&nbsp;</span></div>
           {/each}
         {/each}
       </div>
     {/if}
     {#if d.cast?.length}
-      <Row title="Cast &amp; Crew" count={d.cast.length > s.grid.count ? d.cast.length : undefined}>
-        {#each d.cast.slice(0, 40) as c, k (k)}
+      <Row title="Cast &amp; Crew" count={d.cast.length > s.grid.count ? d.cast.length : undefined} items={d.cast.slice(0, 40)} key={(_, k) => k}>
+        {#snippet card(c)}
           <button class="card person" style:width="{s.cast}px" onclick={() => (c.person_id ? openPerson(c.person_id) : ui.say('This couldn’t open'))}>
             <span class="pic"><Pic src={c.photo_url} hash={c.photo_thumbhash} fallback={c.name.slice(0, 1)} /></span>
             <span class="ti one">{c.name}</span><span class="su one">{c.character ?? ' '}</span>
           </button>
-        {/each}
+        {/snippet}
       </Row>
     {/if}
     {#if inCollections?.kind === 'preview'}
       {@const c = inCollections.collection}
-      <Row title={c.title} onall={() => ui.go(collectionPath(c))}>{#each inCollections.items as item (item.content_id)}<Card {item} width={s.poster} library={c.source === 'user' ? undefined : c.library_id} />{/each}</Row>
+      <Row title={c.title} onall={() => ui.go(collectionPath(c))} items={inCollections.items} key={(x) => x.content_id}>{#snippet card(item)}<Card {item} width={s.poster} library={c.source === 'user' ? undefined : c.library_id} />{/snippet}</Row>
     {:else if inCollections}
-      <Row title="Also in">{#each inCollections.cards as card (`${card.source}:${card.id}`)}<CollectionCard {card} width={s.poster} />{/each}</Row>
+      <Row title="Also in" items={inCollections.cards} key={(x) => `${x.source}:${x.id}`}>{#snippet card(x)}<CollectionCard card={x} width={s.poster} />{/snippet}</Row>
     {/if}
     {#if similar.length}
-      <Row title="More Like This">{#each similar as item (item.content_id)}<Card {item} width={s.poster} similar />{/each}</Row>
+      <Row title="More Like This" items={similar} key={(x) => x.content_id}>{#snippet card(item)}<Card {item} width={s.poster} similar />{/snippet}</Row>
     {/if}
     <div style="height:var(--bottom)"></div>
   {:else if failed}<Problem error={failed} retry={() => load()} />

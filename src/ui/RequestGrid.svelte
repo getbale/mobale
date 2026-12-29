@@ -31,11 +31,11 @@
   {:else}
     <div class="all" style:padding-top="{top}px">
       <div class="head"><h2 class="one">Available to request</h2>{#if some}<small>{count(some)}{found.more ? '+' : ''}</small>{/if}</div>
-      <div class="cards" style:grid-template-columns="repeat({grid.count}, {grid.width}px)">
-        {#each found.cards as card (card.key)}<RequestCard {card} width={grid.width} />{/each}
+      <div class="cards" role="list" aria-label="Available to request" style:grid-template-columns="repeat({grid.count}, {grid.width}px)">
+        {#each found.cards as card, k (card.key)}<div role="listitem" aria-posinset={k + 1} aria-setsize={some}><RequestCard {card} width={grid.width} /></div>{/each}
         {#if found.reading || found.more}
           {#each { length: some ? 2 * grid.count - (some % grid.count) : 12 } as _, k (k)}
-            <div><div class="sk" style="aspect-ratio:2/3;border-radius:var(--r-poster)"></div><div class="sk" style="width:70%;height:13px;margin-top:10px"></div></div>
+            <div aria-hidden="true"><div class="sk" style="aspect-ratio:2/3;border-radius:var(--r-poster)"></div><div class="sk" style="width:70%;height:13px;margin-top:10px"></div></div>
           {/each}
         {/if}
       </div>

@@ -68,7 +68,7 @@
 
 {#if list}
   {#key list}
-    <Grid bind:this={grid} bind:view bind:total query={{ source: list, sort }} {top} lead={total === 0 ? undefined : lead}>
+    <Grid bind:this={grid} bind:view bind:total query={{ source: list, sort }} name={LISTS.find(([v]) => v === list)![1]} {top} lead={total === 0 ? undefined : lead}>
       {#snippet empty()}
         <div class="none"><h2>{list === 'watchlist' ? 'Your watchlist is empty' : 'You have no favorites yet'}</h2><div class="q">Titles you add {list === 'watchlist' ? 'to it ' : ''}will be here.</div></div>
       {/snippet}
@@ -79,7 +79,7 @@
     {#if rows?.length}
       <div class="fadein" style="padding-bottom:var(--tabs)" style:padding-top="{top}px">
         {#each rows as r, k (`${r.kind} ${r.key} ${k}`)}
-          <Row title={r.title}>{#each r.items as item (item.content_id)}<Card {item} width={screen.at.poster} />{/each}</Row>
+          <Row title={r.title} items={r.items} key={(x) => x.content_id}>{#snippet card(item)}<Card {item} width={screen.at.poster} />{/snippet}</Row>
         {/each}
       </div>
     {:else if rows}<div class="message"><div class="none"><h2>Nothing to suggest yet</h2><div class="q">Suggestions come as you watch.</div></div></div>

@@ -82,7 +82,7 @@
       {#if refused}<div class="q refused"><div class="two">{page.facts ? page.facts + DOT : ''}<span role="alert">{refused}</span></div></div>
       {:else}<div class="q line"><span class="one">{page.credit || (page.facts ? '' : ' ')}</span><span class="one facts-part">{page.credit && page.facts ? BOX_DOT : ''}{page.facts}</span></div>{/if}
     </div>
-    {#if cards.length}<Row title="More like this">{#each cards as card (card.key)}<RequestCard {card} width={s.poster} />{/each}</Row>{/if}
+    {#if cards.length}<Row title="More like this" items={cards} key={(x) => x.key}>{#snippet card(x)}<RequestCard card={x} width={s.poster} />{/snippet}</Row>{/if}
     <div style="height:var(--bottom)"></div>
   {:else if failed}<Problem error={failed} retry={load} />
   {:else}

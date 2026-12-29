@@ -147,22 +147,23 @@
   {#if days && busy}
     <div class="fadein" style:padding-top="{top}px" style="padding-bottom:var(--tabs)">
       {#each week(start) as d (d)}
+        {@const rows = rowsOf(days[d] ?? [])}
         <section class="day" data-day={d}>
           <div class="head"><h2>{name(d)}</h2><small>{say(d, { month: 'long', day: 'numeric' })}</small></div>
-          {#each rowsOf(days[d] ?? []) as row, r (r)}
+          {#if rows.length}<div role="list" aria-label={name(d)}>{#each rows as row, r (r)}
             <div class="row">
               {#each row as a, k (k)}
-                <button class="card poster" style:width="{grid.width}px" onclick={() => open(a)}>
+                <div role="listitem"><button class="card poster" style:width="{grid.width}px" onclick={() => open(a)}>
                   <span class="pic">
                     <Pic src={a.poster_url} hash={a.poster_thumbhash} fallback={a.title} />
                     {#if badge(a)}<span class="badge">{badge(a)}</span>{/if}
                     {#if a.watched}<span class="seen"><Icon name="check" size={13} /></span>{/if}
                   </span>
                   <span class="ti one">{a.title}</span><span class="su one">{line(a) || ' '}</span>
-                </button>
+                </button></div>
               {/each}
             </div>
-          {:else}<div class="none q">Nothing scheduled</div>{/each}
+          {/each}</div>{:else}<div class="none q">Nothing scheduled</div>{/if}
         </section>
       {/each}
     </div>

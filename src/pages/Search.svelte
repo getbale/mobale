@@ -84,20 +84,20 @@
 
 {#snippet lead()}
   {#if people?.length}
-    <Row title="People" count={people.length > screen.at.grid.count ? people.length : undefined}>
-      {#each people as p (p.id)}
+    <Row title="People" count={people.length > screen.at.grid.count ? people.length : undefined} items={people} key={(x) => x.id}>
+      {#snippet card(p)}
         <button class="card person" style:width="{screen.at.grid.width}px" onclick={() => openPerson(p.id!)}>
           <span class="pic"><Pic src={p.photo_url} hash={p.photo_thumbhash} fallback={p.name.slice(0, 1)} /></span>
           <span class="ti one">{p.name}</span>
         </button>
-      {/each}
+      {/snippet}
     </Row>
   {/if}
   {#if total !== 0}<div class="head"><h2>Titles</h2>{#if total}<small>{count(total)}</small>{/if}</div>
   {:else if !people?.length}<div class="none">{@render nothing('You can request a title below.')}</div>{/if}
 {/snippet}
 {#snippet tail()}
-  <Row title="Available to request">{#each wanted.cards as card (card.key)}<RequestCard {card} width={screen.at.poster} />{/each}</Row>
+  <Row title="Available to request" items={wanted.cards} key={(x) => x.key}>{#snippet card(x)}<RequestCard card={x} width={screen.at.poster} />{/snippet}</Row>
 {/snippet}
 {#snippet nothing(hint: string)}<h2>No matches for “{q}”</h2><div class="q">{hint}</div>{/snippet}
 
@@ -110,7 +110,7 @@
       </RequestGrid>
     {/key}
   {:else if q && type !== 'request'}
-    <Grid bind:view bind:total query={{ q, type }} {top} foot="var(--bottom)" lead={people?.length || total !== 0 || row ? lead : undefined} tail={row ? tail : undefined}>
+    <Grid bind:view bind:total query={{ q, type }} name="Titles" {top} foot="var(--bottom)" lead={people?.length || total !== 0 || row ? lead : undefined} tail={row ? tail : undefined}>
       {#snippet empty()}
         {#if !waiting}<div class="mid" style:height="{room}px">{@render nothing('Try a shorter title or name.')}</div>{/if}
       {/snippet}

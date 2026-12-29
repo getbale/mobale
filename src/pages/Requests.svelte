@@ -55,7 +55,7 @@
   {#if rows?.length}
     <div class="fadein" style="padding-bottom:var(--bottom)" style:padding-top="{top}px">
       {#each rows as r (r.key)}
-        <Row title={r.title}>{#each r.cards as card (card.key)}<RequestCard {card} width={screen.at.poster} menu={card.own && (() => menu(card.own!))} />{/each}</Row>
+        <Row title={r.title} items={r.cards} key={(x) => x.key}>{#snippet card(x)}<RequestCard card={x} width={screen.at.poster} menu={x.own && (() => menu(x.own!))} />{/snippet}</Row>
       {/each}
     </div>
   {:else if rows}<div class="message"><div class="none"><Icon name="inbox" size={34} /><h2>Nothing here yet</h2><div>Use Search to find a movie or series to request</div></div></div>

@@ -8,8 +8,8 @@
   import Card from './Card.svelte';
   import Problem from './Problem.svelte';
 
-  let { query, library, top, empty, lead, tail, total = $bindable(null), view = $bindable(), y = $bindable(0), foot = 'var(--tabs)' }: {
-    query: Record<string, string | undefined>; /** The one its titles open in. */ library?: string; top: number; empty: import('svelte').Snippet; /** What scrolls above the cards. */ lead?: import('svelte').Snippet; /** What comes after the last. */ tail?: import('svelte').Snippet; total?: number | null;
+  let { query, name, library, top, empty, lead, tail, total = $bindable(null), view = $bindable(), y = $bindable(0), foot = 'var(--tabs)' }: {
+    query: Record<string, string | undefined>; /** What a screen reader calls it (spec behavior-spec SR-2). */ name: string; /** The one its titles open in. */ library?: string; top: number; empty: import('svelte').Snippet; /** What scrolls above the cards. */ lead?: import('svelte').Snippet; /** What comes after the last. */ tail?: import('svelte').Snippet; total?: number | null;
     view?: HTMLDivElement; y?: number; foot?: string;
   } = $props();
   const PAGE = 60;
@@ -113,11 +113,11 @@
     <div style:height="calc({end + (tail ? tailed : 0)}px + {foot})" style="position:relative">
       {#if lead}<div class="lead" style:top="{top}px" bind:clientHeight={led}>{@render lead()}</div>{/if}
       {#each { length: rows } as _, r (r)}<i class="mark" style:top="{from + (r + 1) * pitch - GAP.M - 1}px"></i>{/each}
-      {#each shown as k (k)}
-        <div class="cell" style:width="{w}px" style:transform="translate({SIDE + (k % col) * (w + GAP.M)}px,{from + Math.floor(k / col) * pitch}px)">
+      <div role="list" aria-label={name}>{#each shown as k (k)}
+        <div class="cell" role="listitem" aria-posinset={k + 1} aria-setsize={total ?? -1} style:width="{w}px" style:transform="translate({SIDE + (k % col) * (w + GAP.M)}px,{from + Math.floor(k / col) * pitch}px)">
           {#if items[k]}<Card item={items[k]} {library} />{:else}<div class="sk" style="aspect-ratio:2/3;border-radius:var(--r-poster)"></div><div class="sk" style="width:70%;height:13px;margin-top:10px"></div>{/if}
         </div>
-      {/each}
+      {/each}</div>
       {#if tail && total !== null}<div class="tail fadein" style:top="{end}px" bind:clientHeight={tailed}>{@render tail()}</div>{/if}
     </div>
   {/if}

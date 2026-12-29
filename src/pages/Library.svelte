@@ -118,7 +118,7 @@
 
 {#if failed}<Problem error={failed} retry={load} />
 {:else if library && showing === 'collections'}
-  <Shelves shelves={shelves!} top={head + 17} bind:view />
+  <Shelves shelves={shelves!} name={library.name} top={head + 17} bind:view />
   <div class="lib" bind:clientHeight={head}>
     <div class="head name">
       <button onclick={pickLibrary}><h1 class="one">{library.name}</h1><Icon name="down" /></button>
@@ -127,7 +127,7 @@
   </div>
 {:else if library && showing === 'wait'}<div class="sweep"></div>
 {:else if library}
-  <Grid bind:this={grid} bind:view bind:total {query} library={library?.id} top={head + 17}>
+  <Grid bind:this={grid} bind:view bind:total {query} name={library.name} library={library?.id} top={head + 17}>
     {#snippet empty()}
       <div>{filter ? 'No titles match the current filters.' : 'This library is empty.'}</div>
       {#if filter}<button class="btn" onclick={() => { status = ''; genre = ''; }}>Clear filters</button>{/if}

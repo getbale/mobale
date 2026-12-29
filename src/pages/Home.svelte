@@ -99,13 +99,16 @@
     <div class="fadein" style:padding-top={hero ? '0' : 'var(--content-top)'} style="padding-bottom:var(--tabs)">
       {#if hero}<Hero {home} library={hero.library_id} items={hero.items.slice(0, 10)} idle={!active || y > screen.at.h * 0.4} />{/if}
       {#each rows as s (s.id)}
-        <Row title={s.title} onall={wide(s) || !s.items.length ? undefined : () => ui.go(`#/section/${encodeURIComponent(s.id)}?${query({ t: s.title, l: s.library_id })}`)}>
-          {#each s.items as item (item.content_id)}
-            <Card {item} wide={wide(s)} width={wide(s) ? screen.at.wide : screen.at.poster} library={s.library_id}
-              remove={PROGRESS.includes(s.section_type) ? removeRow(item, () => leave(item)) : undefined} />
-          {/each}
-          {#if !s.items.length}{#each s.collections ?? [] as card (`${card.source}:${card.id}`)}<CollectionCard {card} width={screen.at.poster} />{/each}{/if}
-        </Row>
+        {#if s.items.length}
+          <Row title={s.title} onall={wide(s) ? undefined : () => ui.go(`#/section/${encodeURIComponent(s.id)}?${query({ t: s.title, l: s.library_id })}`)} items={s.items} key={(x) => x.content_id}>
+            {#snippet card(item)}
+              <Card {item} wide={wide(s)} width={wide(s) ? screen.at.wide : screen.at.poster} library={s.library_id}
+                remove={PROGRESS.includes(s.section_type) ? removeRow(item, () => leave(item)) : undefined} />
+            {/snippet}
+          </Row>
+        {:else}
+          <Row title={s.title} items={s.collections ?? []} key={(x) => `${x.source}:${x.id}`}>{#snippet card(x)}<CollectionCard card={x} width={screen.at.poster} />{/snippet}</Row>
+        {/if}
       {/each}
       {#if !sections.length}<div class="message">Nothing here yet.</div>{/if}
     </div>

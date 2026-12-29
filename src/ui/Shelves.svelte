@@ -6,7 +6,7 @@
   import { screen } from '../lib/screen.svelte.ts';
   import CollectionCard from './CollectionCard.svelte';
 
-  let { shelves, top, view = $bindable() }: { shelves: Shelf[]; top: number; view?: HTMLDivElement } = $props();
+  let { shelves, name, top, view = $bindable() }: { shelves: Shelf[]; /** The library's. */ name: string; top: number; view?: HTMLDivElement } = $props();
   const named = $derived(shelves.some((x) => x.name));
 </script>
 
@@ -14,8 +14,8 @@
   <div class="fadein" style:padding-top="{top}px" style="padding-bottom:calc(var(--tabs) + var(--L))">
     {#each shelves as shelf, k (k)}
       {#if named}<div class="head"><h2 class="one">{shelf.name || 'More collections'}</h2></div>{/if}
-      <div class="cards" style:grid-template-columns="repeat({screen.at.grid.count}, {screen.at.grid.width}px)">
-        {#each shelf.cards as card (`${card.source}:${card.id}`)}<CollectionCard {card} />{/each}
+      <div class="cards" role="list" aria-label={named ? shelf.name || 'More collections' : name} style:grid-template-columns="repeat({screen.at.grid.count}, {screen.at.grid.width}px)">
+        {#each shelf.cards as card (`${card.source}:${card.id}`)}<div role="listitem"><CollectionCard {card} /></div>{/each}
       </div>
     {/each}
   </div>

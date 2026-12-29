@@ -77,7 +77,7 @@
 
 {#if failed}<Problem error={failed} retry={load} />
 {:else}
-  <Grid bind:y query={{ ...works, type }} top={screen.at.contentTop} foot="var(--bottom)" {lead}>
+  <Grid bind:y query={{ ...works, type }} name="In Your Library" top={screen.at.contentTop} foot="var(--bottom)" {lead}>
     {#snippet empty()}{/snippet}
   </Grid>
 {/if}

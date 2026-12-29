@@ -46,7 +46,7 @@
   <div class="count q">{total === null ? ' ' : total ? `${count(total)} ${total === 1 ? 'title' : 'titles'}` : 'Nothing in this collection yet.'}</div>
 {/snippet}
 
-<Grid {query} library={query.library_id} top={0} foot="var(--bottom)" bind:total bind:y {lead}>
+<Grid {query} {name} library={query.library_id} top={0} foot="var(--bottom)" bind:total bind:y {lead}>
   {#snippet empty()}<div>Nothing in this collection yet.</div>{/snippet}
 </Grid>
 <header class="top" class:clear={y < under}>
