@@ -10,6 +10,7 @@
   import { languages, type NextMode, type PlaySettings, type Setting } from '../lib/playRules.ts';
   import { playSettings } from '../lib/playSettings.svelte.ts';
   import type { IntroMode } from '../lib/skips.ts';
+  import { parts } from '../lib/reach.svelte.ts';
   import { BOX_DOT, language } from '../lib/text.ts';
   import { ui, type Route } from '../lib/ui.svelte.ts';
   import Icon from '../ui/Icon.svelte';
@@ -48,7 +49,9 @@
 
   // ---- Audio language and Episodes: this phone's choices, which the server keeps, or the profile's (mockup
   // docs/mockups/settings-episodes.png).
-  if (untrack(() => route.name) === 'settings') playSettings.look().catch(() => { /* a tap on a row asks again */ });
+  const lacks = parts();
+  const readChoices = () => playSettings.look().catch((e) => lacks('choices', readChoices, e)); // a tap on a row asks again too
+  if (untrack(() => route.name) === 'settings') void readChoices();
   type Choice<T> = { value: T; label: string; note?: string };
   const NEXT: Choice<NextMode>[] = [
     { value: 'auto', label: 'Auto-play', note: 'The next episode starts after a countdown.' },

@@ -2,7 +2,7 @@
   import { api as ask_ } from '../lib/api.svelte.ts';
   /** Whether the server answers a title's collections (its search capabilities say item_collections), asked once. */
   let can: Promise<boolean> | null = null;
-  const canList = () => (can ??= ask_<{ item_collections?: boolean }>('/catalog/search/capabilities').then((c) => !!c.item_collections, () => { can = null; return false; }));
+  const canList = () => (can ??= ask_<{ item_collections?: boolean }>('/catalog/search/capabilities').then((c) => !!c.item_collections, (e) => { can = null; throw e; }));
 </script>
 
 <script lang="ts">
@@ -13,6 +13,7 @@
   import { today } from '../lib/days.ts';
   import { gapsFrom, gapWords, isUpcoming, openingEpisode, railCards, type Gap } from '../lib/episodes.ts';
   import { GAP } from '../lib/layout.ts';
+  import { parts } from '../lib/reach.svelte.ts';
   import { px, screen } from '../lib/screen.svelte.ts';
   import { code, details, fileLine, minutes, progress } from '../lib/text.ts';
   import type { Detail, Episode, Item, ItemCollections, Season } from '../lib/types.ts';
@@ -37,6 +38,7 @@
   let refused = $state('');
   const tell = (text: string) => { refused = text; };
   const place = $derived({ library: route.library });
+  const lacks = parts();
   let similar = $state.raw<Item[]>([]);
   let inCollections = $state.raw<TitleRow | null>(null);
   /** The profile's subtitle settings, for what Auto does on a title without its own saved choice (Bale's
@@ -48,7 +50,7 @@
       const r = await api<{ items: { key: string; value: unknown }[] }>(`/settings/values/effective?${keys.map((k) => `keys=${k}`).join('&')}`);
       const v = (k: string) => r.items.find((x) => x.key === k)?.value;
       profileSubs = { language: v(keys[0]!) as string | null, mode: v(keys[1]!) as string | null, forced: v(keys[2]!) as boolean | null };
-    } catch { /* Auto stays unnamed */ }
+    } catch (e) { lacks('subtitles', readProfileSubs, e); /* Auto stays unnamed until then */ }
   }
   let seasons = $state.raw<Season[]>([]);
   let episodes = $state.raw<Record<number, Episode[]>>({});
@@ -70,6 +72,7 @@
   const asked = new Map<number, Promise<boolean>>();
   async function load(again = false) {
     failed = null;
+    let stays = false; // the row, where the viewer went meanwhile
     try {
       if (again) asked.clear();
       const got = await ask<Detail>(detailPath(route.id, route.library));
@@ -78,27 +81,39 @@
         // Specials come after the numbered seasons.
         seasons = all.sort((a, b) => (a.season_number || 1e6) - (b.season_number || 1e6));
         const want = (again ? undefined : route.season) ?? got.play_season_number;
-        season = seasons.some((x) => x.season_number === want) ? want! : ((seasons.find((x) => x.episode_count !== 0) ?? seasons[0])?.season_number ?? 0);
+        stays = again && moved;
+        if (!stays) season = seasons.some((x) => x.season_number === want) ? want! : ((seasons.find((x) => x.episode_count !== 0) ?? seasons[0])?.season_number ?? 0);
         await read(season);
       }
       d = got;
       await tick();
-      if (rail) {
-        const list = cards[season] ?? [];
-        // Opened on a season or an episode, the page chooses one of that season; after a playback it follows the next one again.
-        picked = (!again && route.season === season ? openingEpisode(episodes[season] ?? [], route.episode)?.content_id : undefined) ?? null;
-        const k = list.findIndex((c) => c.episode?.content_id === (picked ?? got.play_content_id));
-        toSlot(start(season) + Math.max(0, k), 'instant');
-        around();
-      }
-    } catch (e) { if (!d) failed = e; }
+      if (stays) around(); else land(again);
+    } catch (e) {
+      if (!d) { failed = e; return; }
+      lacks('page', () => load(true), e); // it stays as it was until then
+    }
     if (again) return;
     void collections();
     void readProfileSubs();
-    similar = (await api<{ items: Item[] }>(`/recommendations/similar/${id}?limit=12&poster_width=${px(s.poster)}`).catch(() => ({ items: [] }))).items;
+    void readSimilar();
+  }
+  async function readSimilar() {
+    try {
+      similar = (await api<{ items: Item[] }>(`/recommendations/similar/${id}?limit=12&poster_width=${px(s.poster)}`)).items;
+    } catch (e) { lacks('similar', readSimilar, e); /* no row until then */ }
+  }
+  /** Puts the row at the episode to watch. */
+  function land(again: boolean) {
+    if (!rail) return;
+    const list = cards[season] ?? [];
+    // Opened on a season or an episode, the page chooses one of that season; after a playback it follows the next one again.
+    picked = (!again && route.season === season ? openingEpisode(episodes[season] ?? [], route.episode)?.content_id : undefined) ?? null;
+    const k = list.findIndex((c) => c.episode?.content_id === (picked ?? d?.play_content_id));
+    toSlot(start(season) + Math.max(0, k), 'instant');
+    around();
   }
   load();
-  $effect(() => { if (ui.played) untrack(() => load(true)); });
+  $effect(() => { if (ui.played) untrack(() => { moved = false; void load(true); }); });
 
   // The collections holding a movie or series (spec: ui-pages B.1, Collections row on Detail): one read after the hero;
   // a failed read shows no row. Only a server that says it can answer is asked.
@@ -107,7 +122,7 @@
     try {
       if (!(await canList())) return;
       inCollections = titleRow(await api<ItemCollections>(`/catalog/items/${id}/collections?poster_width=${px(s.poster)}`), route.id);
-    } catch { /* no row */ }
+    } catch (e) { lacks('collections', collections, e); /* no row until then */ }
   }
 
   // ---- episodes: one row across all seasons. Seasons not read yet hold their places.
@@ -120,19 +135,30 @@
     try {
       const its = seasons.find((x) => x.season_number === n)?.content_id;
       // Both at once, so a season arrives whole; without the second it is as it was.
+      let short: unknown;
       const [items, away] = await Promise.all([
         ask<{ items: Episode[] }>(episodesPath(route.id, n, route.library)).then((r) => r.items),
-        its ? ask<{ items: Partial<Gap>[] }>(gapsPath(its, route.library)).then((r) => gapsFrom(r.items), () => []) : [],
+        its ? ask<{ items: Partial<Gap>[] }>(gapsPath(its, route.library)).then((r) => gapsFrom(r.items), (e) => { short = e; return []; }) : [],
       ]);
-      const before = start(n) < slot() ? slots(n) : 0;
+      if (short) lacks(`gaps ${n}`, () => { asked.delete(n); return read(n); }, short);
+      const at = slot() - start(n), before = slots(n), held = cards[n]?.[at]?.id;
       const from = rail?.scrollLeft ?? 0;
       gaps = { ...gaps, [n]: away };
       episodes = { ...episodes, [n]: items };
-      // A season ahead of the one in view that turns out longer or shorter must not move it.
-      const now = slots(n);
-      if (before && now !== before && rail) { await tick(); rail.scrollTo({ left: from + (now - before) * pitch, behavior: 'instant' }); }
+      // What comes in ahead of the card in view must not move it: in its own season, or one before that.
+      const now = held ? cards[n]!.findIndex((c) => c.id === held) : -1;
+      const by = held ? (now < 0 ? 0 : now - at) : at >= before ? slots(n) - before : 0;
+      if (by && rail) { await tick(); rail.scrollTo({ left: from + by * pitch, behavior: 'instant' }); }
       return true;
-    } catch { asked.delete(n); return false; }
+    } catch (e) { asked.delete(n); lacks('episodes', episodesBack, e); return false; }
+  }
+  /** The seasons in view, once the server is back; a row that opened empty then goes to the episode to watch. */
+  async function episodesBack() {
+    const empty = !episodes[season];
+    around();
+    if (!empty || !(await read(season)) || touched) return;
+    await tick();
+    land(false);
   }
   const pitch = $derived(s.wide + GAP.M);
   const count = (n: number) => cards[n]?.length ?? seasons.find((x) => x.season_number === n)?.episode_count ?? 0;
@@ -146,6 +172,7 @@
   const slot = () => (rail ? Math.round(rail.scrollLeft / pitch) : 0);
   let moving = false;
   let touched = false; // the rail, since a season was chosen
+  let moved = false; // the rail or the season, since the last playback
   let settle = 0;
   function toSlot(k: number, behavior: ScrollBehavior = 'smooth') {
     if (!rail) return;
@@ -171,6 +198,7 @@
     const how = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
     season = n;
     touched = false;
+    moved = true;
     toSlot(start(n), how);
     moving = true;
     const came = await read(n);
@@ -324,7 +352,7 @@
             style:background-image={share(x) ? `linear-gradient(to right,transparent ${share(x)}%,#00000073 ${share(x)}%)` : undefined}>{x.title}</button>
         {/each}
       </div>
-      <div class="rail eps stop" role="list" aria-label={seasons.find((x) => x.season_number === season)?.title ?? 'Episodes'} bind:this={rail} onscroll={onrail} onpointerdown={() => { moving = false; touched = true; }}>
+      <div class="rail eps stop" role="list" aria-label={seasons.find((x) => x.season_number === season)?.title ?? 'Episodes'} bind:this={rail} onscroll={onrail} onpointerdown={() => { moving = false; touched = moved = true; }}>
         {#each seasons as x (x.season_number)}
           {#each { length: count(x.season_number) } as _, k (k)}
             {@const c = cards[x.season_number]?.[k]}

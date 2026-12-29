@@ -63,7 +63,7 @@
   const signedIn = $derived(store.session ? `${store.session.base} ${store.session.user}` : '');
   $effect(() => { if (signedIn) return untrack(() => reach.start()); });
   // Whether the profile menu has Requests.
-  $effect(() => { if (who) void requests.look(); });
+  $effect(() => { void reach.back; if (who) void requests.look(); });
 </script>
 
 {#if !store.session}

@@ -3,6 +3,7 @@
   import { airs, weekOf, type Airing, type Days } from '../lib/calendar.svelte.ts';
   import { monday, plus, rests, say, today, week } from '../lib/days.ts';
   import { GAP } from '../lib/layout.ts';
+  import { parts } from '../lib/reach.svelte.ts';
   import { screen } from '../lib/screen.svelte.ts';
   import { code, DOT } from '../lib/text.ts';
   import { ui } from '../lib/ui.svelte.ts';
@@ -33,6 +34,7 @@
 
   // ---- a week stays as it was read, and is read again when it is come back to
   const asked = new Set<string>();
+  const lacks = parts();
   async function read(first: string) {
     const [of, k] = [filter, `${filter} ${first}`];
     if (asked.has(k)) return;
@@ -41,7 +43,9 @@
     try {
       const got = await weekOf(first, of);
       weeks = { ...weeks, [k]: got };
-    } catch (e) { if (k === `${filter} ${start}` && !weeks[k]) failed = e; }
+    } catch (e) {
+      if (k === `${filter} ${start}`) { if (!weeks[k]) failed = e; else lacks('week', () => read(start), e); }
+    }
     asked.delete(k);
   }
   let loaded = 0;

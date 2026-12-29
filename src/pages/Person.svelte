@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { api, query as encode } from '../lib/api.svelte.ts';
+  import { parts } from '../lib/reach.svelte.ts';
   import { screen } from '../lib/screen.svelte.ts';
   import { initials, lived } from '../lib/text.ts';
   import type { Person } from '../lib/types.ts';
@@ -26,10 +27,16 @@
   const life = $derived(person ? lived(person) : '');
   const named = $derived(y > w / 2);
 
+  const lacks = parts();
+  async function tally(t: string) {
+    try {
+      counts[t] = (await api<{ total: number }>(`/catalog?${encode({ ...works, type: t, limit: 1 })}`)).total;
+    } catch (e) { lacks(`count ${t}`, () => tally(t), e); /* its pill stays away until then */ }
+  }
   async function load() {
     failed = null;
-    for (const [, t] of TYPES)
-      api<{ total: number }>(`/catalog?${encode({ ...works, type: t, limit: 1 })}`).then((r) => (counts[t] = r.total), () => { /* its pill stays away */ });
+    lacks.clear();
+    for (const [, t] of TYPES) void tally(t);
     try {
       person = await api<Person>(`/catalog/people/${id}`);
     } catch (e) { failed = e; return; }
@@ -45,7 +52,7 @@
         await new Promise((done) => setTimeout(done, 3000));
         if (!gone) person = await api<Person>(`/catalog/people/${id}`);
       }
-    } catch { /* it stays as it is */ }
+    } catch (e) { lacks('more', complete, e); /* it stays as it is until then */ }
   }
   load();
   const reader = () => ui.open({ title: person!.name, text: person!.bio, rows: [] });

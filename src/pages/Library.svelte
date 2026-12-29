@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, explain } from '../lib/api.svelte.ts';
   import { shelves as shelvesOf, type Shelf } from '../lib/collections.ts';
+  import { parts } from '../lib/reach.svelte.ts';
   import { count } from '../lib/text.ts';
   import type { CollectionTab, Library } from '../lib/types.ts';
   import { ui } from '../lib/ui.svelte.ts';
@@ -32,15 +33,25 @@
   let mode = $state(localStorage.getItem('mobale.libview') === 'collections' ? 'collections' : 'browse');
   let shelves = $state.raw<Shelf[] | null>(null);
   let shelvesFor = '';
+  const lacks = parts();
   $effect(() => {
     const id = library?.id;
     if (!id || id === shelvesFor) return;
     shelvesFor = id;
     shelves = null;
-    api<CollectionTab>(`/library/${encodeURIComponent(id)}/collections`)
-      .then((t) => { if (library?.id === id) shelves = shelvesOf(t); })
-      .catch(() => { if (library?.id === id) shelves = []; });
+    void readShelves(id);
   });
+  async function readShelves(id: string) {
+    const mine = () => library?.id === id;
+    try {
+      const t = await api<CollectionTab>(`/library/${encodeURIComponent(id)}/collections`);
+      if (mine()) shelves = shelvesOf(t);
+    } catch (e) {
+      if (!mine()) return;
+      shelves = [];
+      lacks('shelves', () => mine() && readShelves(id), e);
+    }
+  }
   const showing = $derived(mode === 'collections' && shelves?.length ? 'collections' : mode === 'collections' && !shelves ? 'wait' : 'browse');
   const collections = $derived(shelves?.reduce((n, x) => n + x.cards.length, 0) ?? 0);
   function choose(m: string) { mode = m; localStorage.setItem('mobale.libview', m); }

@@ -4,6 +4,7 @@
   import { untrack } from 'svelte';
   import { requests, type End } from '../lib/requestCalls.svelte.ts';
   import { askedPage, titleCards, type Action } from '../lib/requests.ts';
+  import { parts } from '../lib/reach.svelte.ts';
   import { screen } from '../lib/screen.svelte.ts';
   import { BOX_DOT, DOT } from '../lib/text.ts';
   import type { Item, RequestDetail } from '../lib/types.ts';
@@ -28,16 +29,18 @@
   let view: HTMLDivElement;
   const s = $derived(screen.at);
 
+  const lacks = parts();
   let turn = 0;
   async function load() {
     const mine = ++turn;
     failed = null;
     void requests.look();
     // The page is of use without the list of one's own requests.
-    const [title] = await Promise.allSettled([requests.title(route.id), requests.readOwn()]);
+    const [title, ownList] = await Promise.allSettled([requests.title(route.id), requests.readOwn()]);
     if (mine !== turn) return;
     if (title.status === 'fulfilled') d = title.value;
-    else if (!d) failed = title.reason;
+    else if (!d) { failed = title.reason; return; }
+    for (const part of [title, ownList]) if (part.status === 'rejected') lacks('page', load, part.reason);
   }
   // Read again on each return, behind what is shown.
   $effect(() => { if (active) untrack(load); });

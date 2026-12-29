@@ -5,6 +5,7 @@
   import { GAP } from '../lib/layout.ts';
   import { requests, type End } from '../lib/requestCalls.svelte.ts';
   import { menuLine, removable, requestProgress, requestRows } from '../lib/requests.ts';
+  import { parts } from '../lib/reach.svelte.ts';
   import { screen } from '../lib/screen.svelte.ts';
   import type { Discovery, MediaRequest } from '../lib/types.ts';
   import { ui } from '../lib/ui.svelte.ts';
@@ -21,6 +22,7 @@
   const top = $derived(head + GAP.M);
   const rows = $derived(found && requestRows(requests.own, found));
 
+  const lacks = parts();
   let loading = false;
   let at = 0;
   // Both before anything shows: a row that came later would push the others down. On each return your requests are read
@@ -33,7 +35,7 @@
     try {
       const [fresh] = await Promise.all([found && Date.now() - at < 300_000 ? found : requests.discover(), requests.readOwn()]);
       if (fresh !== found) { found = fresh; at = Date.now(); }
-    } catch (e) { if (!found) failed = e; }
+    } catch (e) { if (!found) failed = e; else lacks('rows', load, e); }
     loading = false;
   }
   $effect(() => { if (active) untrack(load); });

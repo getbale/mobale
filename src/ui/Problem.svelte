@@ -3,16 +3,11 @@
   // server is back, as if Try again were pressed; the server is asked at once whether it is there.
   import { untrack } from 'svelte';
   import { explain, passing } from '../lib/api.svelte.ts';
-  import { reach } from '../lib/reach.svelte.ts';
+  import { reach, whenBack } from '../lib/reach.svelte.ts';
   let { error, retry }: { error: unknown; retry: () => void } = $props();
 
-  let seen = reach.back;
-  $effect(() => {
-    if (reach.back === seen) return;
-    seen = reach.back;
-    untrack(() => { if (passing(error)) retry(); });
-  });
-  $effect(() => untrack(() => { if (passing(error)) void reach.look(); }));
+  whenBack(() => { if (passing(error)) retry(); });
+  $effect(() => untrack(() => void reach.missed(error)));
 </script>
 
 <div class="message">

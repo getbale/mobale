@@ -6,6 +6,7 @@
   import { GAP } from '../lib/layout.ts';
   import { requests } from '../lib/requestCalls.svelte.ts';
   import { RequestSearch } from '../lib/requestSearch.svelte.ts';
+  import { parts } from '../lib/reach.svelte.ts';
   import { screen } from '../lib/screen.svelte.ts';
   import { count } from '../lib/text.ts';
   import type { Person } from '../lib/types.ts';
@@ -58,15 +59,18 @@
 
   // A server that doesn't limit people to what this viewer may see is not asked for any.
   let scoped: Promise<boolean> | undefined;
-  const safe = () => (scoped ??= api<{ people_media_scope?: boolean }>('/catalog/search/capabilities').then((c) => !!c.people_media_scope, () => { scoped = undefined; return false; }));
+  const safe = () => (scoped ??= api<{ people_media_scope?: boolean }>('/catalog/search/capabilities').then((c) => !!c.people_media_scope, (e) => { scoped = undefined; throw e; }));
+  const lacks = parts();
+  let turn = $state(0);
   $effect(() => {
+    void turn;
     const ask = { q, media_scope: type, limit: 20 };
     people = null;
     if (!ask.q || type === 'request') return;
     const stop = new AbortController();
     (async () => {
       let found: Person[] = [];
-      try { if (await safe()) found = (await api<{ items: Person[] }>(`/catalog/people?${encode(ask)}`, { signal: stop.signal })).items; } catch { /* the titles are the answer */ }
+      try { if (await safe()) found = (await api<{ items: Person[] }>(`/catalog/people?${encode(ask)}`, { signal: stop.signal })).items; } catch (e) { if (!stop.signal.aborted) lacks('people', () => { if (!stop.signal.aborted) turn++; }, e); /* the titles are the answer */ }
       if (!stop.signal.aborted) people = found;
     })();
     return () => stop.abort();

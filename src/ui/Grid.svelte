@@ -1,9 +1,9 @@
 <script lang="ts">
   // A grid of any length: only the cards on and near the screen exist, and the list is read a page at a time.
   import { untrack } from 'svelte';
-  import { api, passing, query as encode } from '../lib/api.svelte.ts';
+  import { api, query as encode } from '../lib/api.svelte.ts';
   import { GAP, SIDE } from '../lib/layout.ts';
-  import { reach } from '../lib/reach.svelte.ts';
+  import { parts, reach } from '../lib/reach.svelte.ts';
   import { px, screen } from '../lib/screen.svelte.ts';
   import type { Item } from '../lib/types.ts';
   import Card from './Card.svelte';
@@ -19,6 +19,7 @@
   let turn = 0;
   let cursor: string | undefined;
   let asked = new Set<number>();
+  const lacks = parts();
   let stop = new AbortController();
 
   const col = $derived(screen.at.grid.count);
@@ -51,11 +52,12 @@
       if (mine !== turn) return;
       asked.delete(page);
       if (!page) failed = e;
-      else if (passing(e)) void reach.look(); // is the server away?
+      else void reach.missed(e);
     }
   }
   function restart() {
     turn++;
+    lacks.clear();
     stop.abort();
     stop = new AbortController();
     asked = new Set();
@@ -91,7 +93,7 @@
       items = fresh;
       total = head.total;
       near().forEach(read);
-    } catch { /* the cards stay as they are */ }
+    } catch (e) { if (mine === turn) lacks('list', refresh, e); /* the cards stay as they are until then */ }
   }
   const key = $derived(JSON.stringify(query));
   $effect(() => { key; untrack(() => { if (view) view.scrollTop = 0; y = 0; restart(); }); });

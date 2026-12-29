@@ -1,6 +1,6 @@
 // What the server's request search finds for a text: movies and series the library may not have, a page at a time (spec
 // behavior-spec PM-Search-3).
-import { api, passing, query } from './api.svelte.ts';
+import { api, query } from './api.svelte.ts';
 import { reach } from './reach.svelte.ts';
 import { requests } from './requestCalls.svelte.ts';
 import { searchCards } from './requests.ts';
@@ -50,7 +50,7 @@ export class RequestSearch {
     } catch (e) {
       if (stop !== this.#stop) return;
       if (page === 1) this.failed = e;
-      else if (passing(e)) void reach.look(); // is the server away?
+      else void reach.missed(e);
     }
     if (stop === this.#stop) this.#busy = this.reading = false;
   }

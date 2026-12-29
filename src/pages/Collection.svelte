@@ -3,6 +3,7 @@
   // then its titles (spec: ui-pages B.2 item 2, touch screens). A server collection's description and backdrop come from
   // its library's Collections, as the web app reads them (useCollectionPageHeader); a profile's own has neither here.
   import { api } from '../lib/api.svelte.ts';
+  import { parts } from '../lib/reach.svelte.ts';
   import { screen } from '../lib/screen.svelte.ts';
   import { count } from '../lib/text.ts';
   import type { CollectionTab, CuratedCollection } from '../lib/types.ts';
@@ -20,12 +21,13 @@
   const pictured = $derived(!!about?.backdrop_url);
   const query = $derived({ source: route.user ? 'user_collection' : 'library_collection', collection_id: route.id, library_id: route.user ? undefined : route.library });
 
+  const lacks = parts();
   async function read() {
     if (route.user || !route.library) return;
     try {
       const t = await api<CollectionTab>(`/library/${encodeURIComponent(route.library)}/collections`);
       about = t.collections?.find((c) => c.id === route.id) ?? null;
-    } catch { /* the plain header */ }
+    } catch (e) { lacks('about', read, e); /* the plain header until then */ }
   }
   read();
 

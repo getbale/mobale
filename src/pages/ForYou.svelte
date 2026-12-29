@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import { api, query } from '../lib/api.svelte.ts';
   import { GAP } from '../lib/layout.ts';
+  import { parts } from '../lib/reach.svelte.ts';
   import { px, screen } from '../lib/screen.svelte.ts';
   import { count, VIDEO } from '../lib/text.ts';
   import type { Item } from '../lib/types.ts';
@@ -29,6 +30,7 @@
   let grid = $state<ReturnType<typeof Grid>>();
   const top = $derived(head + GAP.M);
 
+  const lacks = parts();
   let loading = false;
   let loaded = 0;
   async function load() {
@@ -44,7 +46,7 @@
         .sort((a, b) => Number(b.kind === 'for-you-main') - Number(a.kind === 'for-you-main'));
       if (JSON.stringify(rows) !== JSON.stringify(fresh)) rows = fresh;
       loaded = Date.now();
-    } catch (e) { if (!rows) failed = e; }
+    } catch (e) { if (!rows) failed = e; else lacks('rows', load, e); }
     loading = false;
   }
   // The rows are read again on each return, behind the cards shown (spec RT-4).
