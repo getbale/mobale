@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { leaveServer, useServer } from './lib/branding.ts';
   import { freshen, store } from './lib/api.svelte.ts';
   import { playSettings } from './lib/playSettings.svelte.ts';
+  import { reach } from './lib/reach.svelte.ts';
   import { requests } from './lib/requestCalls.svelte.ts';
   import { screen } from './lib/screen.svelte.ts';
   import { swipes } from './lib/swipe.ts';
@@ -57,6 +59,8 @@
     playSettings.clear();
     ui.reset();
   });
+  // Whether the server answers.
+  $effect(() => { if (who) return untrack(() => reach.start()); });
   // Whether the profile menu has Requests.
   $effect(() => { if (who) void requests.look(); });
 </script>

@@ -4,6 +4,7 @@
   import { requests } from '../lib/requestCalls.svelte.ts';
   import { ui } from '../lib/ui.svelte.ts';
   import Icon from './Icon.svelte';
+  import OfflinePill from './OfflinePill.svelte';
 
   let { clear = false }: { clear?: boolean } = $props();
   const name = $derived(store.session?.profile?.name ?? '');
@@ -23,6 +24,7 @@
 <!-- Opened within the tap, so the search field may raise the keyboard (an iPhone insists). -->
 <header class="top" class:clear>
   <div class="word">MOBALE</div>
+  <OfflinePill />
   <button class="round" aria-label="Search" onclick={() => flushSync(() => ui.go('#/search'))}><Icon name="search" /></button>
   <button class="round me" aria-label="Profile" onclick={menu}>{name.slice(0, 1).toUpperCase()}{#if picture}<img src={picture} alt="" onerror={(e) => e.currentTarget.remove()} />{/if}</button>
 </header>

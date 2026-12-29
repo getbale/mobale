@@ -173,6 +173,13 @@ async function signed<T>(run: (s: Session, headers: Record<string, string>) => P
   }
 }
 /** Artwork links are signed; the server's own start with "/". */
+/** Whether the signed-in server answers as a Silo server does. Silo's apps ask the same, and wait as long. */
+export async function answers() {
+  try {
+    const r = await fetch(`${store.session?.base ?? ''}/api/v2/system/info`, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(6000) });
+    return r.ok && typeof (await r.json()).api_major === 'number';
+  } catch { return false; }
+}
 /** Brings the chosen profile's name and picture up to date, once per start (they may change on another device). */
 export async function freshen() {
   const s = store.session, me = s?.profile;
