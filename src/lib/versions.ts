@@ -64,6 +64,17 @@ export function choose(versions: Version[] = [], variants: Variant[] = [], pick:
   return { editions: all, edition: all.length > 1 ? edition : undefined, versions: pool, version };
 }
 
+/** Whether `version` starts from its beginning although a point is saved: the point belongs to the edition, and the part of
+ * a multi-part title, it was saved in (spec ui-pages B.1; Silo's DetailResume.kt). Another file of the same one resumes. */
+export function startsOver(versions: Version[] = [], variants: Variant[] = [], version: Version | null, last?: { last_file_id?: string | number; last_edition_key?: string | null }) {
+  if (!version) return false;
+  const lastId = id(last?.last_file_id);
+  const played = versions.find((v) => id(v.file_id) === lastId);
+  if (!played) return last?.last_edition_key != null && key(last.last_edition_key) !== key(version.edition_key);
+  const part = (v: Version) => variants.flatMap((x) => x.parts ?? []).find((p) => p.versions?.some((f) => id(f.file_id) === id(v.file_id)))?.part_index;
+  return key(played.edition_key) !== key(version.edition_key) || part(played) !== part(version);
+}
+
 function resolution(r?: string) {
   const s = r?.toLowerCase() ?? '';
   return !s ? '' : /4320|8k/.test(s) ? '8K' : /2160|uhd/.test(s) || s === '4k' ? '4K' : r!;

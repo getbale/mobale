@@ -7,6 +7,7 @@ export interface Item {
   genres?: string[]; content_rating?: string; overview?: string; rating_imdb?: number; rating_tmdb?: number;
   ratings?: Rating[]; season_count?: number; season_number?: number; episode_number?: number;
   series_id?: string; series_title?: string; position_seconds?: number; duration_seconds?: number;
+  /** On a progress row's card: when it was last played. */ progress_updated_at?: string;
   poster_url?: string; poster_thumbhash?: string; backdrop_url?: string; backdrop_thumbhash?: string; logo_url?: string;
   season_poster_url?: string; season_poster_thumbhash?: string; poster_is_episode_still?: boolean;
   backdrop_is_episode_still?: boolean;
@@ -27,7 +28,7 @@ export interface SubtitleTrack { language?: string; codec?: string; title?: stri
 export interface Detail extends Item {
   cast?: Person[]; crew?: Person[]; versions?: Version[]; playback_variants?: Variant[]; play_season_number?: number;
   videos?: { site?: string; site_key?: string }[];
-  user_data?: { position_seconds?: number; duration_seconds?: number; last_file_id?: string };
+  user_data?: { position_seconds?: number; duration_seconds?: number; last_file_id?: string; last_edition_key?: string | null };
   effective_subtitle_language?: string; effective_subtitle_mode?: string; effective_show_forced_subtitles?: boolean;
   effective_subtitle_track_signature?: { source?: string; language?: string; codec?: string; label?: string; forced?: boolean; hearing_impaired?: boolean };
 }
@@ -42,7 +43,7 @@ export interface Episode {
 }
 export interface Section {
   id: string; section_type: string; title: string; featured: boolean; items: Item[]; collections?: CollectionCard[];
-  total_count?: number; has_more?: boolean;
+  total_count?: number; has_more?: boolean; /** The one library the row is about, when it is about one. */ library_id?: string;
 }
 export interface Library { id: string; name: string; type: string }
 
@@ -76,7 +77,7 @@ export interface Watch {
   season_number?: number; episode_number?: number; backdrop_url?: string; versions?: WatchVersion[];
   playback_variants?: Variant[];
   effective_subtitle_language?: string; effective_subtitle_mode?: string; effective_show_forced_subtitles?: boolean;
-  user_data?: { position_seconds?: number; duration_seconds?: number; played?: boolean; is_in_progress?: boolean; last_file_id?: string };
+  user_data?: { position_seconds?: number; duration_seconds?: number; played?: boolean; is_in_progress?: boolean; last_file_id?: string; last_edition_key?: string | null };
 }
 export interface Track { id: string; index?: number }
 export interface Subtitle {

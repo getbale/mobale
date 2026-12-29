@@ -1,7 +1,8 @@
 <script lang="ts">
   import { screen } from '../lib/screen.svelte.ts';
-  let { kind, hero = false }: { kind: 'wide' | 'poster'; hero?: boolean } = $props();
-  const w = $derived(kind === 'wide' ? screen.at.wide : screen.at.poster);
+  let { kind, hero = false, pill = false }: { kind: 'wide' | 'poster' | 'cast'; hero?: boolean; /** A season's pill in the heading's place. */ pill?: boolean } = $props();
+  const w = $derived(kind === 'wide' ? screen.at.wide : kind === 'cast' ? screen.at.cast : screen.at.poster);
+  const shape = $derived({ wide: 'aspect-ratio:16/9;border-radius:var(--r-card)', cast: 'aspect-ratio:1;border-radius:50%', poster: 'aspect-ratio:2/3;border-radius:var(--r-poster)' }[kind]);
 </script>
 
 {#if hero}
@@ -14,12 +15,13 @@
   </div>
 {/if}
 <div class="sec wait" style="padding-left:var(--G);overflow:hidden">
-  <div class="sk" style="width:40%;height:var(--body-line);margin-bottom:22px"></div>
+  {#if pill}<div class="sk" style="width:84px;height:var(--pill);border-radius:var(--pill-r);margin-bottom:var(--S)"></div>
+  {:else}<div class="sk" style="width:40%;height:var(--body-line);margin-bottom:22px"></div>{/if}
   <div style="display:flex;gap:var(--M)">
     {#each { length: 4 } as _, k (k)}
       <div style="flex:none;width:{w}px">
-        <div class="sk" style="aspect-ratio:{kind === 'wide' ? '16/9' : '2/3'};border-radius:{kind === 'wide' ? 13 : 6}px"></div>
-        <div class="sk" style="width:70%;height:13px;margin:10px 0 {kind === 'wide' ? 19 : 2}px"></div>
+        <div class="sk" style={shape}></div>
+        <div class="sk" style="width:70%;height:13px;margin:10px 0 {kind === 'poster' ? 2 : 19}px"></div>
       </div>
     {/each}
   </div>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { audioBody, audioIndex, audioNote, audioShort, audioTitle, choose, combined, compact, editionLabel, editions, subtitleList, subtitleNote, subtitleBody, subtitleShort, subtitleTitle, versionLabel, versionNote } from '../src/lib/versions.ts';
+import { audioBody, audioIndex, audioNote, audioShort, audioTitle, choose, combined, compact, editionLabel, editions, startsOver, subtitleList, subtitleNote, subtitleBody, subtitleShort, subtitleTitle, versionLabel, versionNote } from '../src/lib/versions.ts';
 import { details } from '../src/lib/text.ts';
 import type { Version } from '../src/lib/types.ts';
 
@@ -45,6 +45,16 @@ test('chooses what plays', () => {
   assert.deepEqual(cut.versions.map((v) => v.file_id), ['3']); // Version lists the chosen edition's files
   assert.equal(choose([uhd, hd, ext], [], {}, '3').edition?.id, 'extended'); // the edition of the file played last
   assert.equal(choose([uhd, hd]).edition, undefined); // one edition: no Edition row
+});
+
+test('a saved point belongs to its edition and its part', () => {
+  assert.equal(startsOver([uhd, hd, ext], [], hd, { last_file_id: '1' }), false); // another file of the same cut
+  assert.equal(startsOver([uhd, hd, ext], [], ext, { last_file_id: '1' }), true);
+  assert.equal(startsOver([uhd, ext], [], uhd, { last_file_id: '9', last_edition_key: 'extended' }), true); // that file is gone
+  assert.equal(startsOver([uhd, ext], [], ext, { last_file_id: '9', last_edition_key: 'extended' }), false);
+  assert.equal(startsOver([uhd, ext], [], ext, {}), false); // nothing known
+  const parts = [{ parts: [{ part_index: 0, versions: [{ file_id: '1' }] }, { part_index: 1, versions: [{ file_id: '2' }] }] }];
+  assert.equal(startsOver([uhd, hd], parts, uhd, { last_file_id: '2' }), true);
 });
 
 const tracks: Version = {

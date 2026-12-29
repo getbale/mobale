@@ -67,7 +67,10 @@ def values():
         "progress": (t["card_progress_height"], "card_progress_height: a card's progress bar"),
         "progress-r": (t["u"], "u: the progress bar's corners (as the spec's renders)"),
         "art-shadow": (shadow(t), "artwork_text_shadow: text and icons drawn straight on artwork or video"),
-        "hairline": (hairline(t), "colors.hairline: between rows that share one surface; one device pixel wide (--hairline-scale)"),
+        "title-rest": (rgba(t, "card_title_rest"), "colors.card_title_rest: a card's title, and a count beside a heading"),
+        "progress-track": (rgba(t, "card_progress_track"), "colors.card_progress_track: the part of a card's progress bar not yet watched"),
+        "watch-mark": (t["watch_badge_size"], "watch_badge_size: the green mark on a watched card"),
+        "hairline": (rgba(t, "hairline"), "colors.hairline: between rows that share one surface; one device pixel wide (--hairline-scale)"),
     }
 
 
@@ -77,8 +80,8 @@ def shadow(t):
     return f"0 {num(s['offset_y'])}px {num(s['blur'])}px rgba({r},{g},{b},{num(c['alpha'])})"
 
 
-def hairline(t):
-    c = t["colors"]["hairline"]
+def rgba(t, name):
+    c = t["colors"][name]
     r, g, b = (int(c["color"][i:i + 2], 16) for i in (1, 3, 5))
     return f"rgba({r},{g},{b},{num(c['alpha'])})"
 

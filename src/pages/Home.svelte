@@ -3,8 +3,9 @@
   import { api, HOME, query, store } from '../lib/api.svelte.ts';
   import { px, screen } from '../lib/screen.svelte.ts';
   import { VIDEO } from '../lib/text.ts';
-  import type { Section } from '../lib/types.ts';
-  import { ui } from '../lib/ui.svelte.ts';
+  import type { Item, Section } from '../lib/types.ts';
+  import { titleOf } from '../lib/ahead.ts';
+  import { marks, removeRow, ui } from '../lib/ui.svelte.ts';
   import { usable } from '../lib/collections.ts';
   import Card from '../ui/Card.svelte';
   import CollectionCard from '../ui/CollectionCard.svelte';
@@ -21,6 +22,7 @@
   let view: HTMLDivElement;
   let loaded = 0;
   let loading = false;
+  let stale = false; // something changed while the rows were being read
   // The last visit tells whether a hero is coming, so its place is right while it loads.
   let expectHero = $state(false);
   try { expectHero = localStorage.getItem('mobale.hero') === '1'; } catch { /* not remembered */ }
@@ -36,8 +38,9 @@
   } catch { /* nothing kept */ }
 
   async function load() {
-    if (loading) return;
+    if (loading) { stale = true; return; }
     loading = true;
+    stale = false;
     failed = null;
     try {
       const s = screen.at;
@@ -53,9 +56,20 @@
       try { localStorage.setItem('mobale.hero', sections.some(isHero) ? '1' : '0'); } catch { /* as above */ }
     } catch (e) { if (!sections) failed = e; }
     loading = false;
+    if (stale) void load();
   }
   load();
   $effect(() => { if (ui.played) untrack(load); });
+  // Read again after a change that moves cards, and on each return from a title's page or the player (spec PM-Home-4).
+  $effect(() => { if (marks.changed) untrack(() => { if (active) load(); }); });
+  let seen = ui.opened;
+  $effect(() => { if (active) untrack(() => { if (ui.opened !== seen) { seen = ui.opened; load(); } }); });
+  const PROGRESS = ['continue_watching', 'in_progress', 'next_up'];
+  /** A title taken out of one progress row leaves them all, a show whole. */
+  const leave = (i: Item) => {
+    sections = sections?.map((s) => (PROGRESS.includes(s.section_type) ? { ...s, items: s.items.filter((x) => titleOf(x) !== titleOf(i)) } : s))
+      .filter((s) => s.items.length || s.collections?.length) ?? null;
+  };
 
   const isHero = (s: Section) => s.featured && !s.collections?.length;
   const hero = $derived(sections?.find(isHero));
@@ -72,11 +86,12 @@
 <div class="view" class:solid={lit} class:plain={!lit} bind:this={view} onscroll={() => (y = view.scrollTop)}>
   {#if sections}
     <div class="fadein" style:padding-top={hero ? '0' : 'var(--content-top)'} style="padding-bottom:var(--tabs)">
-      {#if hero}<Hero {home} items={hero.items.slice(0, 10)} idle={!active || y > screen.at.h * 0.4} />{/if}
+      {#if hero}<Hero {home} library={hero.library_id} items={hero.items.slice(0, 10)} idle={!active || y > screen.at.h * 0.4} />{/if}
       {#each rows as s (s.id)}
-        <Row title={s.title} onall={wide(s) || !s.items.length ? undefined : () => ui.go(`#/section/${encodeURIComponent(s.id)}?t=${encodeURIComponent(s.title)}`)}>
+        <Row title={s.title} onall={wide(s) || !s.items.length ? undefined : () => ui.go(`#/section/${encodeURIComponent(s.id)}?${query({ t: s.title, l: s.library_id })}`)}>
           {#each s.items as item (item.content_id)}
-            <Card {item} wide={wide(s)} width={wide(s) ? screen.at.wide : screen.at.poster} />
+            <Card {item} wide={wide(s)} width={wide(s) ? screen.at.wide : screen.at.poster} library={s.library_id}
+              remove={PROGRESS.includes(s.section_type) ? removeRow(item, () => leave(item)) : undefined} />
           {/each}
           {#if !s.items.length}{#each s.collections ?? [] as card (`${card.source}:${card.id}`)}<CollectionCard {card} width={screen.at.poster} />{/each}{/if}
         </Row>

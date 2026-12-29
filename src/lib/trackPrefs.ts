@@ -13,24 +13,26 @@ export const prefsFor = (i: { content_id: string; series_id?: string }) => i.ser
 export const demoRefusal = (e: unknown) => e instanceof ApiError && e.status === 403 && /\bdemo mode\b/i.test(e.message);
 
 const queue = new Map<string, Promise<unknown>>();
-/** Runs `write` after the earlier writes of its kind for `id`; a failure is said (but not a demo's refusal), and the
+type Tell = (text: string) => void;
+const toast: Tell = (text) => ui.say(text);
+/** Runs `write` after the earlier writes of its kind for `id`; a failure is told (but not a demo's refusal), and the
  * choice stays for this play. */
-function inTurn(kind: string, id: string, write: () => Promise<unknown>) {
+function inTurn(kind: string, id: string, tell: Tell, write: () => Promise<unknown>) {
   const k = `${kind} ${id}`;
-  const next = (queue.get(k) ?? Promise.resolve()).then(write).catch((e) => { if (!demoRefusal(e)) ui.say(`Not saved: ${explain(e)}`); });
+  const next = (queue.get(k) ?? Promise.resolve()).then(write).catch((e) => { if (!demoRefusal(e)) tell(`Not saved: ${explain(e)}`); });
   queue.set(k, next);
   return next;
 }
 const path = (kind: 'audio' | 'subtitle', id: string) => `/${kind}-prefs/${encodeURIComponent(id)}`;
 const put = (p: string, body: unknown) => api(p, { method: 'PUT', body });
-export const saveAudio = (id: string, k: number, t: AudioTrack) => inTurn('audio', id, () => put(path('audio', id), audioBody(k, t)));
+export const saveAudio = (id: string, k: number, t: AudioTrack, tell = toast) => inTurn('audio', id, tell, () => put(path('audio', id), audioBody(k, t)));
 /** Auto: forgets the saved track, so the profile's own rule applies again. */
-export const forgetAudio = (id: string) => inTurn('audio', id, () => api(path('audio', id), { method: 'DELETE' }));
+export const forgetAudio = (id: string, tell = toast) => inTurn('audio', id, tell, () => api(path('audio', id), { method: 'DELETE' }));
 
 /** From the title page: the track preference only (Silo's web app does the same). */
-export const saveSubtitles = (id: string, index: number | null, sig?: SubtitleSig) => inTurn('subtitle', id, () => put(path('subtitle', id), subtitleBody(index, sig)));
+export const saveSubtitles = (id: string, index: number | null, sig?: SubtitleSig, tell = toast) => inTurn('subtitle', id, tell, () => put(path('subtitle', id), subtitleBody(index, sig)));
 /** From the player: the series' language and on/off settings too, each on its own, as Silo's web player writes them. */
-export const savePlayerSubtitles = (id: string, index: number | null, sig?: SubtitleSig) => inTurn('subtitle', id, async () => {
+export const savePlayerSubtitles = (id: string, index: number | null, sig?: SubtitleSig) => inTurn('subtitle', id, toast, async () => {
   const at = (key: string) => `/settings/values/${key}?scope=profile_series&series_id=${encodeURIComponent(id)}`;
   const writes = await Promise.allSettled([
     put(at('playback.subtitle_language'), { value: (index === null ? '' : sig?.language) || null }),
@@ -40,4 +42,4 @@ export const savePlayerSubtitles = (id: string, index: number | null, sig?: Subt
   const failed = writes.find((w): w is PromiseRejectedResult => w.status === 'rejected');
   if (failed) throw failed.reason;
 });
-export const forgetSubtitles = (id: string) => inTurn('subtitle', id, () => api(path('subtitle', id), { method: 'DELETE' }));
+export const forgetSubtitles = (id: string, tell = toast) => inTurn('subtitle', id, tell, () => api(path('subtitle', id), { method: 'DELETE' }));

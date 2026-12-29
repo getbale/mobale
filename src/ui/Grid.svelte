@@ -8,8 +8,8 @@
   import Card from './Card.svelte';
   import Problem from './Problem.svelte';
 
-  let { query, top, empty, lead, total = $bindable(null), view = $bindable(), y = $bindable(0), foot = 'var(--tabs)' }: {
-    query: Record<string, string | undefined>; top: number; empty: import('svelte').Snippet; /** What scrolls above the cards. */ lead?: import('svelte').Snippet; total?: number | null;
+  let { query, library, top, empty, lead, total = $bindable(null), view = $bindable(), y = $bindable(0), foot = 'var(--tabs)' }: {
+    query: Record<string, string | undefined>; /** The one its titles open in. */ library?: string; top: number; empty: import('svelte').Snippet; /** What scrolls above the cards. */ lead?: import('svelte').Snippet; total?: number | null;
     view?: HTMLDivElement; y?: number; foot?: string;
   } = $props();
   const PAGE = 60;
@@ -30,16 +30,18 @@
   const last = $derived(Math.min(rows, Math.ceil((y - from + 2 * screen.at.h) / pitch)));
   const shown = $derived(Array.from({ length: Math.max(0, Math.min((last - first) * col, (total ?? 12) - first * col)) }, (_, k) => first * col + k));
 
+  const fetchPage = (page: number, cursor?: string) => api<{ items: Item[]; total: number; window_cursor?: string }>(
+    `/catalog?${encode({ ...query, limit: PAGE, poster_width: px(w), ...(page ? { seek: page * PAGE, cursor } : {}) })}`, { signal: stop.signal });
+  const placed = (page: number, list: Item[]) => Object.fromEntries(list.map((i, k) => [page * PAGE + k, i]));
   async function read(page: number) {
     if (asked.has(page)) return;
     asked.add(page);
     const mine = turn;
     try {
-      const r = await api<{ items: Item[]; total: number; window_cursor?: string }>(
-        `/catalog?${encode({ ...query, limit: PAGE, poster_width: px(w), ...(page ? { seek: page * PAGE, cursor: cursor } : {}) })}`, { signal: stop.signal });
+      const r = await fetchPage(page, cursor);
       if (mine !== turn) return;
       cursor ??= r.window_cursor;
-      items = { ...items, ...Object.fromEntries(r.items.map((i, k) => [page * PAGE + k, i])) };
+      items = { ...items, ...placed(page, r.items) };
       if (!page || total === null) total = r.total;
     } catch (e) {
       if (mine !== turn) return;
@@ -58,12 +60,40 @@
     failed = null;
     read(0);
   }
+  /** The pages of the cards on and near the screen. */
+  const near = () => {
+    const [a, b] = shown.length ? [Math.floor(shown[0]! / PAGE), Math.floor(shown.at(-1)! / PAGE)] : [0, 0];
+    return Array.from({ length: b - a + 1 }, (_, k) => a + k);
+  };
+  /** Reads the list again behind the cards shown, which change only where the list has. */
+  export async function refresh() {
+    if (failed) return restart();
+    if (total === null) return;
+    const mine = turn;
+    try {
+      const head = await fetchPage(0);
+      const pages = near().filter((p) => p && p * PAGE < head.total);
+      const rest = await Promise.all(pages.map((p) => fetchPage(p, head.window_cursor)));
+      if (mine !== turn) return;
+      const fresh = Object.assign(placed(0, head.items), ...rest.map((r, k) => placed(pages[k]!, r.items))) as Record<number, Item>;
+      if (head.total === total && Object.entries(fresh).every(([k, i]) => JSON.stringify(i) === JSON.stringify(items[Number(k)]))) return;
+      // What was being read for the old list is dropped.
+      turn++;
+      stop.abort();
+      stop = new AbortController();
+      asked = new Set([0, ...pages]);
+      cursor = head.window_cursor;
+      items = fresh;
+      total = head.total;
+      near().forEach(read);
+    } catch { /* the cards stay as they are */ }
+  }
   const key = $derived(JSON.stringify(query));
   $effect(() => { key; untrack(() => { if (view) view.scrollTop = 0; y = 0; restart(); }); });
   $effect(() => {
     if (total === null || !shown.length) return;
-    const [a, b] = [Math.floor(shown[0]! / PAGE), Math.floor(shown.at(-1)! / PAGE)];
-    untrack(() => { for (let p = a; p <= b; p++) read(p); });
+    const pages = near();
+    untrack(() => pages.forEach(read));
   });
   export function reveal(position: number) {
     if (!view) return;
@@ -82,7 +112,7 @@
       {#each { length: rows } as _, r (r)}<i class="mark" style:top="{from + (r + 1) * pitch - GAP.M - 1}px"></i>{/each}
       {#each shown as k (k)}
         <div class="cell" style:width="{w}px" style:transform="translate({SIDE + (k % col) * (w + GAP.M)}px,{from + Math.floor(k / col) * pitch}px)">
-          {#if items[k]}<Card item={items[k]} />{:else}<div class="sk" style="aspect-ratio:2/3;border-radius:var(--r-poster)"></div><div class="sk" style="width:70%;height:13px;margin-top:10px"></div>{/if}
+          {#if items[k]}<Card item={items[k]} {library} />{:else}<div class="sk" style="aspect-ratio:2/3;border-radius:var(--r-poster)"></div><div class="sk" style="width:70%;height:13px;margin-top:10px"></div>{/if}
         </div>
       {/each}
     </div>

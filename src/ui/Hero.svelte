@@ -10,7 +10,7 @@
   import Logo from './Logo.svelte';
   import Pic from './Pic.svelte';
 
-  let { items, idle, home }: { items: Item[]; idle: boolean; home: { line: number; art: number } } = $props();
+  let { items, idle, home, library }: { items: Item[]; idle: boolean; /** The one the row is about. */ library?: string; home: { line: number; art: number } } = $props();
   const STEP = 8000;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const n = $derived(items.length);
@@ -79,7 +79,7 @@
   {#each loop as item, k (k)}
     {@const copy = n > 1 && (k === 0 || k === n + 1)}
     <div class="hero" role="link" tabindex={copy ? -1 : 0} aria-hidden={copy} style:min-height="{home.line + 17}px"
-      onclick={() => openTitle(item)} onkeydown={(e) => e.key === 'Enter' && openTitle(item)}>
+      onclick={() => openTitle(item, { library })} onkeydown={(e) => e.key === 'Enter' && openTitle(item, { library })}>
       <div class="art" style:height="{home.art}px"><Pic src={item.backdrop_url ?? item.poster_url} hash={item.backdrop_url ? item.backdrop_thumbhash : item.poster_thumbhash} eager={k < 2} /></div>
       <Logo {item} />
       <Facts {item} />

@@ -26,6 +26,7 @@
   let failed = $state.raw<unknown>(null);
   let head = $state(0);
   let view = $state<HTMLDivElement>();
+  let grid = $state<ReturnType<typeof Grid>>();
   const top = $derived(head + GAP.M);
 
   let loading = false;
@@ -48,6 +49,8 @@
   // Each visit to an empty page asks again: watching something may have given the server an idea.
   $effect(() => { if (active) untrack(() => { if (!rows?.length) load(); }); });
   $effect(() => { if (ui.played) untrack(load); });
+  // Watchlist and Favorites are read again on each return, and after a change, behind the cards shown.
+  $effect(() => { marks.changed; ui.played; if (active) untrack(() => { void grid?.refresh(); }); });
   $effect(() => { if (ui.toTop && active) view?.scrollTo({ top: 0, behavior: 'smooth' }); });
 
   const pickSort = () => ui.open({ title: 'Sort', rows: SORTS.map(([v, label]) => ({ icon: v === sort ? ('check' as const) : undefined, label, run: () => { sort = v; } })) });
@@ -63,8 +66,8 @@
 {/snippet}
 
 {#if list}
-  {#key `${list} ${marks.saved}`}
-    <Grid bind:view bind:total query={{ source: list, sort }} {top} lead={total === 0 ? undefined : lead}>
+  {#key list}
+    <Grid bind:this={grid} bind:view bind:total query={{ source: list, sort }} {top} lead={total === 0 ? undefined : lead}>
       {#snippet empty()}
         <div class="none"><h2>{list === 'watchlist' ? 'Your watchlist is empty' : 'You have no favorites yet'}</h2><div class="q">Titles you add {list === 'watchlist' ? 'to it ' : ''}will be here.</div></div>
       {/snippet}
@@ -94,7 +97,7 @@
 
 <style>
   .lib { position: absolute; z-index: 4; inset: 0 0 auto; padding-top: var(--content-top); }
-  .count { display: flex; justify-content: space-between; align-items: center; height: 22px; margin: 0 var(--G) var(--M); color: var(--t3); }
+  .count { display: flex; justify-content: space-between; align-items: center; height: 22px; margin: 0 var(--G) var(--M); color: var(--title-rest); }
   .count button { position: relative; display: flex; align-items: center; gap: 4px; color: #fff; }
   .count button::after { content: ''; position: absolute; inset: calc(-1 * var(--touch-gap)); }
   .none { display: grid; gap: var(--S); }

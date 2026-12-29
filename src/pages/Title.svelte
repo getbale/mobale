@@ -7,7 +7,7 @@
 
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { ask, detailPath, episodesPath, seasonsPath } from '../lib/ahead.ts';
+  import { ask, detailPath, episodesPath, kindOf, seasonsPath } from '../lib/ahead.ts';
   import { api } from '../lib/api.svelte.ts';
   import { GAP } from '../lib/layout.ts';
   import { px, screen } from '../lib/screen.svelte.ts';
@@ -23,12 +23,17 @@
   import Pic from '../ui/Pic.svelte';
   import Problem from '../ui/Problem.svelte';
   import Row from '../ui/Row.svelte';
+  import Skeleton from '../ui/Skeleton.svelte';
   import { forgetAudio, forgetSubtitles, prefsFor, saveAudio, saveSubtitles } from '../lib/trackPrefs.ts';
-  import { audioIndex, audioNote, audioShort, audioTitle, choose as whatPlays, compact, subtitleList, subtitleNote, subtitleShort, subtitleTitle, versionLabel, versionNote, type AutoSubtitles, type Pick } from '../lib/versions.ts';
+  import { audioIndex, audioNote, audioShort, audioTitle, choose as whatPlays, compact, startsOver, subtitleList, subtitleNote, subtitleShort, subtitleTitle, versionLabel, versionNote, type AutoSubtitles, type Pick } from '../lib/versions.ts';
 
   let { route, active }: { route: Route; active: boolean } = $props();
   let d = $state.raw<Detail | null>(null);
   let failed = $state.raw<unknown>(null);
+  /** What a refused action said, in the details line's place until the next one (spec ui-pages B.2 item 4). */
+  let refused = $state('');
+  const tell = (text: string) => { refused = text; };
+  const place = $derived({ library: route.library });
   let similar = $state.raw<Item[]>([]);
   let inCollections = $state.raw<TitleRow | null>(null);
   /** The profile's subtitle settings, for what Auto does on a title without its own saved choice (Bale's
@@ -52,18 +57,19 @@
   const id = $derived(encodeURIComponent(route.id));
   const s = $derived(screen.at);
 
-  const asked = new Set<number>();
+  /** The seasons asked for: whether each one's episodes came. */
+  const asked = new Map<number, Promise<boolean>>();
   async function load(again = false) {
     failed = null;
     try {
       if (again) asked.clear();
-      const got = await ask<Detail>(detailPath(route.id));
+      const got = await ask<Detail>(detailPath(route.id, route.library));
       if (got.type === 'series') {
-        const all = (await ask<{ items: Season[] }>(seasonsPath(route.id))).items;
+        const all = (await ask<{ items: Season[] }>(seasonsPath(route.id, route.library))).items;
         // Specials come after the numbered seasons.
-        seasons = all.filter((x) => x.episode_count !== 0).sort((a, b) => (a.season_number || 1e6) - (b.season_number || 1e6));
+        seasons = all.sort((a, b) => (a.season_number || 1e6) - (b.season_number || 1e6));
         const want = (again ? undefined : route.season) ?? got.play_season_number;
-        season = seasons.some((x) => x.season_number === want) ? want! : (seasons[0]?.season_number ?? 0);
+        season = seasons.some((x) => x.season_number === want) ? want! : ((seasons.find((x) => x.episode_count !== 0) ?? seasons[0])?.season_number ?? 0);
         await read(season);
       }
       d = got;
@@ -96,27 +102,35 @@
   }
 
   // ---- episodes: one row across all seasons. Seasons not read yet hold their places.
-  async function read(n: number) {
-    if (asked.has(n)) return;
-    asked.add(n);
+  function read(n: number): Promise<boolean> {
+    let answer = asked.get(n);
+    if (!answer) asked.set(n, (answer = fetchSeason(n)));
+    return answer;
+  }
+  async function fetchSeason(n: number) {
     try {
-      const items = (await ask<{ items: Episode[] }>(episodesPath(route.id, n))).items;
-      const before = start(n) < slot() ? count(n) : 0;
+      const items = (await ask<{ items: Episode[] }>(episodesPath(route.id, n, route.library))).items;
+      const before = start(n) < slot() ? slots(n) : 0;
       const from = rail?.scrollLeft ?? 0;
       episodes = { ...episodes, [n]: items };
       // A season ahead of the one in view that turns out longer or shorter must not move it.
-      if (before && items.length !== before && rail) { await tick(); rail.scrollTo({ left: from + (items.length - before) * pitch, behavior: 'instant' }); }
-    } catch { asked.delete(n); }
+      const now = Math.max(1, items.length);
+      if (before && now !== before && rail) { await tick(); rail.scrollTo({ left: from + (now - before) * pitch, behavior: 'instant' }); }
+      return true;
+    } catch { asked.delete(n); return false; }
   }
   const pitch = $derived(s.wide + GAP.M);
   const count = (n: number) => episodes[n]?.length ?? seasons.find((x) => x.season_number === n)?.episode_count ?? 0;
+  /** The places a season takes in the row: one without episodes has a card's width for saying so. */
+  const slots = (n: number) => Math.max(1, count(n));
   function start(n: number) {
     let at = 0;
-    for (const x of seasons) { if (x.season_number === n) return at; at += count(x.season_number); }
+    for (const x of seasons) { if (x.season_number === n) return at; at += slots(x.season_number); }
     return at;
   }
   const slot = () => (rail ? Math.round(rail.scrollLeft / pitch) : 0);
   let moving = false;
+  let touched = false; // the rail, since a season was chosen
   let settle = 0;
   function toSlot(k: number, behavior: ScrollBehavior = 'smooth') {
     if (!rail) return;
@@ -135,15 +149,35 @@
     const now = seasons.findLast((x) => start(x.season_number) <= at);
     if (now && now.season_number !== season) { season = now.season_number; around(); }
   }
+  // A chosen season's places show at once; when its episodes can't be read, the one before comes back, and another tap
+  // asks again (spec PM-Series-9).
   async function choose(n: number) {
+    const before = season, from = rail?.scrollLeft ?? 0;
+    const how = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
     season = n;
-    await read(n);
-    toSlot(start(n), matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth');
+    touched = false;
+    toSlot(start(n), how);
+    moving = true;
+    const came = await read(n);
+    if (season !== n) return;
+    if (came) { if (!touched) toSlot(start(n), how); return; }
+    season = before;
+    moving = how === 'smooth';
+    rail?.scrollTo({ left: from, behavior: how });
   }
   const share = (x: Season) => {
     const seen = x.user_data?.watched_count ?? 0;
     return seen && x.episode_count && seen < x.episode_count ? (seen / x.episode_count) * 100 : 0;
   };
+
+  // Edition and Version, chosen before playing (spec ui-pages B.1 item 2; mockup docs/mockups/versions.png). A series'
+  // files belong to its episodes, so only a movie's (or an episode's) own page offers them.
+  let pick = $state<Pick>({});
+  const own = $derived(d?.type !== 'series');
+  const autoIn = (edition?: string) => whatPlays(d?.versions, d?.playback_variants, { edition }, d?.user_data?.last_file_id).version;
+  const chosen = $derived(whatPlays(d?.versions, d?.playback_variants, pick, d?.user_data?.last_file_id));
+  /** The place it was left at is another cut's, so this one starts at its beginning. */
+  const otherCut = $derived(own && startsOver(d?.versions, d?.playback_variants, chosen.version, d?.user_data));
 
   // ---- Play
   // A tap on an episode chooses it (Silo's phone apps); Play, the synopsis and More follow the chosen one, and a tap on
@@ -151,12 +185,12 @@
   const all = $derived(Object.values(episodes).flat());
   const next = $derived(d?.type === 'series' ? (all.find((e) => e.content_id === picked) ?? all.find((e) => e.content_id === d!.play_content_id)) : undefined);
   const started = (e: Episode) => (e.user_data?.is_in_progress || !e.user_data?.played ? progress(e.user_data) : null);
-  const p = $derived(next ? started(next) : d?.type === 'series' ? null : progress(d ?? undefined) ?? progress(d?.user_data));
+  const p = $derived(next ? started(next) : d?.type === 'series' || otherCut ? null : progress(d ?? undefined) ?? progress(d?.user_data));
   const playLabel = $derived([p ? 'Resume' : 'Play', next ? code(next.season_number, next.episode_number) : ''].filter(Boolean).join(' '));
   const heading = (e: Episode) => `${e.episode_number}. ${e.title}`;
   const seenState = (e: Episode) => ({ content_id: e.content_id, user_state: { played: !!e.user_data?.played } });
   function tapEpisode(e: Episode) {
-    if (e.content_id === next?.content_id) play(d!, e.content_id);
+    if (e.content_id === next?.content_id) play(d!, { ...place, episode: e.content_id });
     else picked = e.content_id;
   }
   function episodeMenu(e: Episode) {
@@ -164,23 +198,17 @@
     const seen = marks.get(seenState(e), 'played');
     const listed = marks.get(e, 'in_watchlist');
     const rows: MenuRow[] = [
-      { icon: 'play', label: at ? 'Resume' : 'Play', run: () => play(d!, e.content_id) },
-      ...(at ? [{ icon: 'restart' as const, label: 'Play from the start', run: () => play(d!, e.content_id, true) }] : []),
-      ...(listed ? [watchlistRow(true, () => marks.toggle(e, 'in_watchlist'))] : []),
-      { icon: 'eye', label: seen ? 'Mark as unwatched' : 'Mark as watched', run: () => marks.toggle(seenState(e), 'played') },
+      { icon: 'play', label: at ? 'Resume' : 'Play', run: () => play(d!, { ...place, episode: e.content_id }) },
+      ...(at ? [{ icon: 'restart' as const, label: 'Play from the start', run: () => play(d!, { ...place, episode: e.content_id, fromStart: true }) }] : []),
+      ...(listed ? [watchlistRow(true, () => marks.toggle(e, 'in_watchlist', tell))] : []),
+      { icon: 'eye', label: seen ? 'Mark as unwatched' : 'Mark as watched', run: () => marks.toggle(seenState(e), 'played', tell) },
     ];
     ui.open({ title: heading(e), rows });
   }
 
   const trailer = $derived(d?.videos?.map((v) => (v.site?.toLowerCase() === 'youtube' && v.site_key ? `https://www.youtube.com/watch?v=${encodeURIComponent(v.site_key)}` : '')).find(Boolean));
   const file = $derived(d?.versions?.map(fileLine).join('\n') ?? '');
-  // Edition and Version, chosen before playing (spec ui-pages B.1 item 2; mockup docs/mockups/versions.png). A series'
-  // files belong to its episodes, so only a movie's (or an episode's) own page offers them.
-  let pick = $state<Pick>({});
-  const own = $derived(d?.type !== 'series');
-  const autoIn = (edition?: string) => whatPlays(d?.versions, d?.playback_variants, { edition }, d?.user_data?.last_file_id).version;
-  const chosen = $derived(whatPlays(d?.versions, d?.playback_variants, pick, d?.user_data?.last_file_id));
-  const go = (fromStart = false) => play(d!, next?.content_id, fromStart, own ? $state.snapshot(pick) : undefined);
+  const go = (fromStart = false) => play(d!, { ...place, episode: next?.content_id, fromStart, pick: own ? $state.snapshot(pick) : undefined });
   // An edition is another cut: its tracks are counted afresh, so Audio returns to Auto (Bale's PlaybackSelection).
   const pickEdition = () => ui.open({ title: 'Edition', rows: chosen.editions.map((e) => (
     { label: e.label, note: (v => (v ? versionLabel(v) : ''))(autoIn(e.id)), on: e.id === chosen.edition?.id, run: () => { pick = { edition: e.id, subtitle: pick.subtitle }; } })) });
@@ -199,18 +227,18 @@
   const subs = $derived(subtitleShort(chosen.version, pick.subtitle, auto));
   const subsShort = $derived(subtitleShort(chosen.version, pick.subtitle, auto, true));
   const pickAudio = () => ui.open({ title: 'Audio', rows: [
-    { label: 'Auto', note: 'Use your audio preference', on: pick.audio === undefined, run: () => { pick = { ...pick, audio: undefined }; void forgetAudio(prefsFor(d!)); } },
+    { label: 'Auto', note: 'Use your audio preference', on: pick.audio === undefined, run: () => { pick = { ...pick, audio: undefined }; void forgetAudio(prefsFor(d!), tell); } },
     ...(chosen.version?.audio_tracks ?? []).map((t, k) => ({ label: audioTitle(t, k), note: audioNote(t, k, chosen.version!), on: pick.audio === k,
-      run: () => { pick = { ...pick, audio: k }; void saveAudio(prefsFor(d!), k, t); } })),
+      run: () => { pick = { ...pick, audio: k }; void saveAudio(prefsFor(d!), k, t, tell); } })),
   ] });
   const pickSubtitles = () => ui.open({ title: 'Subtitles', rows: [
-    { label: 'Auto', note: 'Use your subtitle preferences', on: pick.subtitle === undefined, run: () => { pick = { ...pick, subtitle: undefined }; void forgetSubtitles(prefsFor(d!)); } },
-    { label: 'Off', note: 'Start without subtitles', on: pick.subtitle === -1, run: () => { pick = { ...pick, subtitle: -1 }; void saveSubtitles(prefsFor(d!), null); } },
+    { label: 'Auto', note: 'Use your subtitle preferences', on: pick.subtitle === undefined, run: () => { pick = { ...pick, subtitle: undefined }; void forgetSubtitles(prefsFor(d!), tell); } },
+    { label: 'Off', note: 'Start without subtitles', on: pick.subtitle === -1, run: () => { pick = { ...pick, subtitle: -1 }; void saveSubtitles(prefsFor(d!), null, undefined, tell); } },
     ...subtitleList(chosen.version, d?.effective_subtitle_language).map((x) => ({ label: subtitleTitle(x.track, x.k), note: subtitleNote(x.track), on: pick.subtitle === x.index,
       run: () => {
         pick = { ...pick, subtitle: x.index };
         const t = x.track;
-        void saveSubtitles(prefsFor(d!), x.index, { source: t.external ? 'external' : 'embedded', language: t.language, codec: t.codec, label: t.title ?? '', forced: !!t.forced, hearing_impaired: !!t.hearing_impaired });
+        void saveSubtitles(prefsFor(d!), x.index, { source: t.external ? 'external' : 'embedded', language: t.language, codec: t.codec, label: t.title ?? '', forced: !!t.forced, hearing_impaired: !!t.hearing_impaired }, tell);
       } })),
   ] });
   const pickVersion = () => ui.open({ title: 'Version', rows: [
@@ -232,11 +260,12 @@
   const reader = () => { if (synopsis) ui.open({ title: next ? heading(next) : d!.title, text: synopsis, rows: [] }); };
 </script>
 
-<div class="view solid" style="--foot:var(--bottom)" bind:this={view} onscroll={() => (y = view.scrollTop)}>
+<div class="view solid" style="--foot:var(--bottom)" bind:this={view} onscroll={() => (y = view.scrollTop)}
+  onclickcapture={(e) => { if ((e.target as Element).closest('button')) refused = ''; }}>
   {#if d}
     <div class="hero fadein" style:min-height="{s.line}px">
       <div class="art" style:height="{s.detailArt}px"><Pic src={d.backdrop_url ?? d.poster_url} hash={d.backdrop_url ? d.backdrop_thumbhash : d.poster_thumbhash} eager /></div>
-      <Logo item={d} />
+      <Logo item={d} patient={false} />
       <Facts item={d} />
       <div class="do">
       <button class="btn primary" onclick={() => go()} style:background="linear-gradient(to right,#c9ccd2 {p?.percent ?? 0}%,#fff {p?.percent ?? 0}%)">
@@ -245,13 +274,14 @@
       <div class="acts">
         {#each ACTS as [k, icon, label] (k)}
           {@const on = marks.get(d, k)}
-          <button class:on aria-pressed={on} onclick={() => marks.toggle(d!, k)}><i><Icon name={on && k !== 'is_favorite' ? 'check' : icon} fill={on && k === 'is_favorite' ? '#fff' : 'none'} /></i><span>{label}</span></button>
+          <button class:on aria-pressed={on} onclick={() => marks.toggle(d!, k, tell)}><i><Icon name={on && k !== 'is_favorite' ? 'check' : icon} fill={on && k === 'is_favorite' ? '#fff' : 'none'} /></i><span>{label}</span></button>
         {/each}
         {#if trailer || file || p}<button onclick={more}><i><Icon name="ellipsis" /></i><span>More</span></button>{/if}
       </div>
       </div>
       <div class="syn two" role="button" tabindex="0" onclick={reader} onkeydown={(e) => e.key === 'Enter' && reader()}>{#if next}<b>{heading(next)}</b>{'  '}{/if}{synopsis}</div>
-      <div class="q one">{details(d, own ? (chosen.version ?? undefined) : undefined, own ? heard : undefined, subsShort === 'Off' ? 'off' : subsShort) || ' '}</div>
+      {#if refused}<div class="q one refused" role="alert">{refused}</div>
+      {:else}<div class="q one">{details(d, own ? (chosen.version ?? undefined) : undefined, own ? heard : undefined, subsShort === 'Off' ? 'off' : subsShort) || ' '}</div>{/if}
     </div>
     {#if seasons.length}
       <div class="pills" style="margin-bottom:var(--S)">
@@ -260,24 +290,26 @@
             style:background-image={share(x) ? `linear-gradient(to right,transparent ${share(x)}%,#00000073 ${share(x)}%)` : undefined}>{x.title}</button>
         {/each}
       </div>
-      <div class="rail eps stop" role="group" aria-label="Episodes" bind:this={rail} onscroll={onrail} onpointerdown={() => (moving = false)}>
+      <div class="rail eps stop" role="group" aria-label="Episodes" bind:this={rail} onscroll={onrail} onpointerdown={() => { moving = false; touched = true; }}>
         {#each seasons as x (x.season_number)}
           {#each { length: count(x.season_number) } as _, k (k)}
             {@const e = episodes[x.season_number]?.[k]}
-            {@const ep = progress(e?.user_data?.is_in_progress ? e.user_data : undefined)}
+            {@const seen = !!e && marks.get(seenState(e), 'played')}
+            {@const ep = seen ? null : progress(e?.user_data?.is_in_progress ? e.user_data : undefined)}
             {@const chosen = !!e && e.content_id === next?.content_id}
             <button class="card wide" class:chosen style:width="{s.wide}px" aria-current={chosen || undefined}
               aria-label={e ? `${heading(e)}${chosen ? ', chosen: tap to play' : ''}` : undefined}
               use:hold={e ? () => episodeMenu(e) : undefined} onclick={() => e && tapEpisode(e)}>
               <span class="pic">
                 {#if e}<Pic src={e.still_url ?? d.backdrop_url} hash={e.still_url ? e.still_thumbhash : d.backdrop_thumbhash} fallback={e.title} />{/if}
-                {#if e && marks.get(seenState(e), 'played')}<span class="seen"><Icon name="check" size={13} /></span>{/if}
+                {#if seen}<span class="seen"><Icon name="check" size={13} /></span>{/if}
                 {#if ep}<span class="bar"><i style:width="{ep.percent}%"></i></span>{/if}
                 {#if chosen}<span class="go"><Icon name="play" size={13} fill="currentColor" /></span>{/if}
               </span>
               <span class="ti one">{e ? `${e.episode_number}  ${e.title}` : ' '}</span>
               <span class="su one">{e ? (ep?.left ?? minutes(e.runtime)) || ' ' : ' '}</span>
             </button>
+          {:else}<div class="card wide none" style:width="{s.wide}px"><span class="pic">No episodes available</span><span class="ti one">&nbsp;</span><span class="su one">&nbsp;</span></div>
           {/each}
         {/each}
       </div>
@@ -294,12 +326,12 @@
     {/if}
     {#if inCollections?.kind === 'preview'}
       {@const c = inCollections.collection}
-      <Row title={c.title} onall={() => ui.go(collectionPath(c))}>{#each inCollections.items as item (item.content_id)}<Card {item} width={s.poster} />{/each}</Row>
+      <Row title={c.title} onall={() => ui.go(collectionPath(c))}>{#each inCollections.items as item (item.content_id)}<Card {item} width={s.poster} library={c.source === 'user' ? undefined : c.library_id} />{/each}</Row>
     {:else if inCollections}
       <Row title="Also in">{#each inCollections.cards as card (`${card.source}:${card.id}`)}<CollectionCard {card} width={s.poster} />{/each}</Row>
     {/if}
     {#if similar.length}
-      <Row title="More Like This">{#each similar as item (item.content_id)}<Card {item} width={s.poster} />{/each}</Row>
+      <Row title="More Like This">{#each similar as item (item.content_id)}<Card {item} width={s.poster} similar />{/each}</Row>
     {/if}
     <div style="height:var(--bottom)"></div>
   {:else if failed}<Problem error={failed} retry={() => load()} />
@@ -311,6 +343,7 @@
       <div style="display:flex;justify-content:space-around;margin-bottom:44px">{#each { length: 4 } as _, k (k)}<div class="sk" style="width:var(--touch);height:var(--touch);border-radius:50%"></div>{/each}</div>
       <div class="sk" style="height:13px;margin-bottom:4px"></div><div class="sk" style="height:13px;width:80%;margin-bottom:12px"></div><div class="sk" style="height:13px;width:60%"></div>
     </div>
+    {#if kindOf(route.id) === 'series'}<Skeleton kind="wide" pill />{:else if kindOf(route.id) === 'movie'}<Skeleton kind="cast" />{/if}
   {/if}
 </div>
 {#if !d && !failed}<div class="sweep"></div>{/if}
@@ -326,6 +359,9 @@
   /* Silo's phone apps: a play disc in the middle of the chosen episode's still. */
   .go { position: absolute; left: 50%; top: 50%; width: calc(var(--pill) + var(--S)); height: calc(var(--pill) + var(--S)); translate: -50% -50%;
     border-radius: 50%; background: #fffffff0; color: #111; display: grid; place-items: center; }
+  .none .pic { background: none; display: grid; align-items: center; color: var(--t2); }
+  .none .pic::after { content: none; }
+  .refused { color: var(--bad); }
   .syn b { font-weight: 600; }
   .syn { cursor: pointer; }
 </style>

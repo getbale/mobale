@@ -31,6 +31,16 @@
   const lying = $derived(screen.sideways && !ui.player);
   const kept = $derived(screen.sideways || !!ui.player);
   const who = $derived(store.session?.profile ? `${store.session.base} ${store.session.user} ${store.session.profile.id}` : '');
+  /** A closed page's half of the crossfade; the other pages' is in app.css, with the same curve: cubic-bezier(0.4, 0, 0.2, 1). */
+  function curve(x: number) {
+    let low = 0, high = 1, s = x;
+    for (let k = 0; k < 16; k++) {
+      s = (low + high) / 2;
+      if (1.2 * (1 - s) ** 2 * s + 0.6 * (1 - s) * s * s + s ** 3 < x) low = s; else high = s;
+    }
+    return 3 * (1 - s) * s * s + s ** 3;
+  }
+  const gone = (_: Element) => ({ duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300, easing: curve, css: (t: number) => `opacity:${t}` });
   let was: string | undefined;
   // Another person's pages must not stay behind.
   $effect.pre(() => {
@@ -50,7 +60,7 @@
   {#key who}
     {#each ui.pages as page (page.key)}
       {@const active = page.key === ui.current && !ui.player}
-      <div class="page" class:off={!active} inert={!active || !!ui.sheet || lying}
+      <div class="page" class:off={!active} inert={!active || !!ui.sheet || lying} out:gone
         style:width={kept ? `${screen.at.w}px` : undefined} style:height={kept ? `${screen.at.h}px` : undefined}>
         {#if page.route.name === 'home'}<Home {active} />
         {:else if page.route.name === 'library'}<Library {active} />
@@ -60,7 +70,7 @@
         {:else if page.route.name === 'person'}<Person route={page.route} />
         {:else if page.route.name === 'section'}<Section route={page.route} />
         {:else if page.route.name === 'collection'}<Collection route={page.route} />
-        {:else if page.route.name === 'history'}<History />
+        {:else if page.route.name === 'history'}<History {active} />
         {:else if page.route.name === 'search'}<Search />
         {:else if page.route.name === 'settings' || page.route.name === 'licences' || page.route.name === 'privacy'}<Settings route={page.route} />{/if}
       </div>
