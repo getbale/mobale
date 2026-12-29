@@ -7,6 +7,13 @@
   let dragging = $state(false);
   const down = (e: PointerEvent) => { from = e.clientY; dragging = true; (e.currentTarget as Element).setPointerCapture(e.pointerId); };
   const move = (e: PointerEvent) => { if (dragging) pull = Math.max(0, e.clientY - from); };
+  /** A long list opens with the chosen row in view, in the middle where it can be. */
+  function toChosen(sheet: HTMLElement) {
+    const row = sheet.querySelector<HTMLElement>('[aria-checked=true]');
+    if (!row) return;
+    const a = sheet.getBoundingClientRect(), b = row.getBoundingClientRect();
+    if (b.bottom > a.bottom) sheet.scrollTop = b.top - a.top - (a.height - b.height) / 2;
+  }
   const up = () => { dragging = false; if (pull > 60) ui.close(); pull = 0; };
 </script>
 
@@ -14,7 +21,7 @@
 
 {#if ui.sheet}
   <div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && ui.close()}>
-    <div class="sheet" role="dialog" aria-label={ui.sheet.title} style:translate="0 {pull}px">
+    <div class="sheet" role="dialog" aria-label={ui.sheet.title} use:toChosen style:translate="0 {pull}px">
       <div class="grip" role="presentation" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>{#if !ui.sheet.body}<h2>{ui.sheet.title}</h2>{/if}</div>
       {@render ui.sheet.body?.()}
       {#if ui.sheet.text}<p>{ui.sheet.text}</p>{/if}
@@ -40,7 +47,7 @@
   .back { position: absolute; inset: 0; z-index: 20; background: #0006; display: flex; align-items: flex-end; animation: in 0.12s; }
   .sheet { width: 100%; max-width: 560px; margin: 0 auto; max-height: 80%; overflow: auto; overscroll-behavior: contain; background: var(--panel); border-radius: var(--r-panel) var(--r-panel) 0 0; padding-bottom: calc(var(--M) + var(--bottom)); box-shadow: 0 13px 44px #0008; animation: up 0.2s cubic-bezier(0.2, 0.8, 0.3, 1); }
   @keyframes up { from { transform: translateY(40%); } }
-  .grip { padding: var(--M) var(--M) var(--S); touch-action: none; }
+  .grip { position: sticky; top: 0; z-index: 1; background: var(--panel); padding: var(--M) var(--M) var(--S); touch-action: none; }
   p { padding: 0 var(--M) var(--M); font-size: 15px; line-height: 22px; color: var(--t2); white-space: pre-line; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
   .hint { padding: var(--M) var(--M) 0; font-size: var(--caption); color: var(--t2); }
   .row { width: 100%; height: var(--touch); display: flex; align-items: center; gap: var(--M); padding: 0 var(--M); }

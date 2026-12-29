@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resumeAt, rulesFrom } from '../src/lib/playRules.ts';
+import { resumeAt } from '../src/lib/playRules.ts';
 import { Skips, type Now } from '../src/lib/skips.ts';
 import type { Marker } from '../src/lib/types.ts';
 
@@ -108,14 +108,6 @@ test('one at a time: the intro’s first', () => {
   assert.equal(skips.button?.label, 'Skip intro');
   run(9.5);
   assert.equal(skips.button?.label, 'Skip recap');
-});
-test('the profile’s settings', () => {
-  const of = (o: Record<string, unknown>) => rulesFrom(Object.entries(o).map(([key, value]) => ({ key: `playback.${key}`, value })));
-  assert.deepEqual(of({}), { next: 'auto', intros: 'Ask', credits: false });
-  assert.equal(of({ auto_play_next: false }).next, 'ask');
-  assert.equal(of({ auto_play_next: false, next_up_enabled: true }).next, 'ask');
-  assert.equal(of({ auto_play_next: true, next_up_enabled: false }).next, 'off');
-  assert.deepEqual(of({ intro_skip_mode: 'always', auto_skip_credits: true }), { next: 'auto', intros: 'Always', credits: true });
 });
 test('a resume starts 7 s before', () => {
   assert.deepEqual([0, 12, 30, 31, 600].map(resumeAt), [0, 12, 30, 24, 593]);

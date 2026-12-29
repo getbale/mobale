@@ -12,7 +12,8 @@
   import { follow, type Way } from '../lib/held.ts';
   import { clock, code, DOT, language } from '../lib/text.ts';
   import type { Chapter, Episode, Marker, Plan, Season, Subtitle, Track, Trickplay, Watch, WatchVersion } from '../lib/types.ts';
-  import { NEXT_KEY, resumeAt, RULE_KEYS, RULES, rulesFrom, type PlayRules } from '../lib/playRules.ts';
+  import { resumeAt } from '../lib/playRules.ts';
+  import { playSettings } from '../lib/playSettings.svelte.ts';
   import { Skips, type IntroMode, type SkipButton } from '../lib/skips.ts';
   import { choose as whatPlays, startsOver, type Pick } from '../lib/versions.ts';
   import { prefsFor, saveAudio, savePlayerSubtitles } from '../lib/trackPrefs.ts';
@@ -65,10 +66,8 @@
   let speed = $state(1);
   let delay = $state(0);
   let size = $state(saved('subsize', 'Normal'));
-  /** What the profile's settings say; Skip intros chosen on this phone goes before them. */
-  let rules = $state.raw<PlayRules>(RULES);
-  let ownIntros = $state(saved('intros', ''));
-  const intros = $derived((['Never', 'Ask', 'Always'].includes(ownIntros) ? ownIntros : rules.intros) as IntroMode);
+  const atEnd = $derived(playSettings.now.next.value); // what happens at an episode's end
+  const intros = $derived(playSettings.now.intros.value);
   let fill = $state(false);
   let sleepAt = $state(0);
 
@@ -76,11 +75,6 @@
   let pictured = false;
   let leftAt = 0;
   const place = () => (pictured ? t : leftAt);
-
-  async function readRules() {
-    const get = (keys: string[]) => api<{ items: { key: string; value: unknown }[] }>(`/settings/values/effective?${keys.map((k) => `keys=${k}`).join('&')}`);
-    try { rules = rulesFrom((await get([...RULE_KEYS, NEXT_KEY]).catch(() => get(RULE_KEYS))).items); } catch { /* as they were */ }
-  }
 
   const eyebrow = $derived(what?.type === 'episode' ? [what.series_title, code(what.season_number, what.episode_number)].filter(Boolean).join(DOT) : '');
   const bg = $derived(art(first.backdrop));
@@ -94,7 +88,7 @@
     detach();
     id = content;
     pictured = false; leftAt = at ?? 0;
-    void readRules();
+    playSettings.look().catch(() => { /* as they were */ });
     loading = true; problem = ''; starting = at ? `Resuming at ${clock(at)}` : 'Starting';
     subtitles = []; subtitle = null; lines = []; words = ''; marks = []; pictures = null; next = null; before = null; chapters = []; nextUp = false; nextNo = false; skips = new Skips(); skipping = null;
     try {
@@ -296,8 +290,8 @@
   }
   /** At the end, or a skip to it: the next episode, its card waiting to be answered, or back to the page. */
   function over() {
-    if (!next || nextNo || rules.next === 'off') return leave();
-    if (rules.next === 'auto') return playNext();
+    if (!next || nextNo || atEnd === 'off') return leave();
+    if (atEnd === 'auto') return playNext();
     nextUp = true;
   }
 
@@ -342,13 +336,13 @@
     const b = video.buffered;
     for (let k = 0; k < b.length; k++) if (b.start(k) <= video.currentTime + 0.5) buffered = b.end(k) + offset;
     words = scrub === null && subtitle ? shown(lines, t - delay) : '';
-    if (next && !nextNo && rules.next !== 'off' && length && t >= endsAt()) {
+    if (next && !nextNo && atEnd !== 'off' && length && t >= endsAt()) {
       if (!nextUp) { early(watchPath(next.content_id, first.library)); nextUp = true; nextLeft = 10; } // its details, as its card appears
-      if (rules.next === 'auto' && on && !panel && scrub === null) nextLeft -= 0.1;
-      if (rules.next === 'auto' && nextLeft <= 0) return playNext();
+      if (atEnd === 'auto' && on && !panel && scrub === null) nextLeft -= 0.1;
+      if (atEnd === 'auto' && nextLeft <= 0) return playNext();
     } else nextUp = false;
     const to = skips.update({
-      t, marks, intros, credits: rules.credits, covered: nextUp, at: Date.now(),
+      t, marks, intros, credits: playSettings.now.credits.value, covered: nextUp, at: Date.now(),
       playing: on && !waiting && wanted === null && scrub === null, up: up && !panel && scrub === null,
     });
     skipping = skips.button;
@@ -589,7 +583,7 @@
       size: one('Subtitle size', ['Small', 'Normal', 'Large'].map((x) => [x, x === size, () => { size = x; keep('subsize', x); }])),
       sleep: one('Sleep timer', [0, 15, 30, 60].map((m) => [m ? `${m} minutes` : 'Off', m === 0 && !sleepAt, () => { sleepAt = m ? Date.now() + m * 60_000 : 0; }])),
       turning: one(turnName, ['On', 'Off'].map((x) => [x, x === turning, () => { turning = x; keep('turning', x); }])),
-      intros: one('Skip intros', ['Never', 'Ask', 'Always'].map((x) => [x, x === intros, () => { ownIntros = x; keep('intros', x); }])),
+      intros: one('Skip intros', (['Never', 'Ask', 'Always'] as IntroMode[]).map((x) => [x, x === intros, () => void playSettings.choose('intros', x, true)])),
     };
     const k = Math.max(0, chapterAt(t));
     panel = { title: 'Playback', groups: [
@@ -599,6 +593,8 @@
       { title: 'Subtitles', rows: [{ label: 'Size', value: size, run: pages.size, stay: true }, { label: 'Timing', value: `${delay.toFixed(1)} s`, run: timing, stay: true }] },
       { title: 'This session', rows: [
         { label: 'Sleep timer', value: sleepAt ? `${Math.ceil((sleepAt - Date.now()) / 60_000)} min left` : 'Off', run: pages.sleep, stay: true },
+        // Off with both Ask and Off (spec PL-11).
+        { label: 'Auto-play next', value: atEnd === 'auto' ? 'On' : 'Off', run: () => { void playSettings.choose('next', atEnd === 'auto' ? 'ask' : 'auto', true); more(); }, stay: true },
         { label: 'Skip intros', value: intros, run: pages.intros, stay: true }, { label: 'Playback info', run: info, stay: true },
       ] },
     ] };
@@ -836,7 +832,7 @@
     <div class="next">
       {#if next.still_url}<img src={art(next.still_url)} alt="" />{/if}
       <div><div class="eb one">Next{DOT}{code(next.season_number, next.episode_number)}</div><h2 class="one">{next.title}</h2></div>
-      <div class="pair"><button class="btn primary" onclick={playNext}>Play{#if rules.next === 'auto'}&nbsp;· {Math.ceil(Math.max(0, nextLeft))}{/if}</button><button class="btn" onclick={notNow}>Not now</button></div>
+      <div class="pair"><button class="btn primary" onclick={playNext}>Play{#if atEnd === 'auto'}&nbsp;· {Math.ceil(Math.max(0, nextLeft))}{/if}</button><button class="btn" onclick={notNow}>Not now</button></div>
     </div>
   {/if}
   <div class="hint" class:hid={!hint}>{hint}</div>

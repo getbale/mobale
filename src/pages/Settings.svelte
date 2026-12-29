@@ -1,11 +1,16 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   // Settings (Bale's spec B.2 item 8) with only what Mobale has built, and its Licences and Privacy pages. A phone has
   // no focus, so every row shows its description under it (owner 2026-12-11, mockup A: docs/mockups/settings.png).
   import { derive, inkOn } from '../lib/accent.ts';
   import { GAP, swatchesFit } from '../lib/layout.ts';
-  import { chooseProfile, DEMO, signOut, SOURCE, store, VERSION } from '../lib/api.svelte.ts';
+  import { chooseProfile, DEMO, explain, signOut, SOURCE, store, VERSION } from '../lib/api.svelte.ts';
   import { choose, chosen, known, serverName } from '../lib/branding.ts';
   import { setSoundAt, soundAt, soundChoice, type SoundAt } from '../lib/playback.ts';
+  import { languages, type NextMode, type PlaySettings, type Setting } from '../lib/playRules.ts';
+  import { playSettings } from '../lib/playSettings.svelte.ts';
+  import type { IntroMode } from '../lib/skips.ts';
+  import { BOX_DOT, language } from '../lib/text.ts';
   import { ui, type Route } from '../lib/ui.svelte.ts';
   import Icon from '../ui/Icon.svelte';
 
@@ -40,6 +45,49 @@
   const soundName = $derived(SOUND.find((x) => x.at === sound)!.label);
   const sounds = () => ui.open({ title: 'Dolby and DTS sound', rows: [], body: soundPanel });
   const useSound = (at: SoundAt) => { sound = at; setSoundAt(at); void ui.close(); };
+
+  // ---- Audio language and Episodes: this phone's choices, which the server keeps, or the profile's (mockup
+  // docs/mockups/settings-episodes.png).
+  if (untrack(() => route.name) === 'settings') playSettings.look().catch(() => { /* a tap on a row asks again */ });
+  type Choice<T> = { value: T; label: string; note?: string };
+  const NEXT: Choice<NextMode>[] = [
+    { value: 'auto', label: 'Auto-play', note: 'The next episode starts after a countdown.' },
+    { value: 'ask', label: 'Ask', note: 'The next episode is offered, and waits for you.' },
+    { value: 'off', label: 'Off', note: 'The player closes when the episode ends.' },
+  ];
+  const INTROS: Choice<IntroMode>[] = [
+    { value: 'Never', label: 'Never', note: 'Intros play, without a button.' },
+    { value: 'Ask', label: 'Ask', note: 'A button shows for 10 seconds.' },
+    { value: 'Always', label: 'Always', note: 'Goes straight past the intro, with a button to go back.' },
+  ];
+  const CREDITS: Choice<boolean>[] = [
+    { value: true, label: 'On', note: 'Goes straight past the credits.' },
+    { value: false, label: 'Off', note: 'A button shows for 10 seconds.' },
+  ];
+  const play = $derived(playSettings.now);
+  const named = <T,>(list: Choice<T>[], { value }: Setting<T>) => list.find((x) => x.value === value)?.label ?? '';
+  const spoken = $derived(!playSettings.read ? '' : !play.language.own ? 'Profile setting' : play.language.value ? language(play.language.value) : 'Original language');
+  const everywhere = 'The same on every device.';
+  async function pickSetting<K extends keyof PlaySettings>(k: K, title: string, list: () => Choice<PlaySettings[K]['value']>[], profile: () => { label: string; note: string }) {
+    if (!playSettings.read) {
+      try { await playSettings.look(); } catch (e) { return ui.say('Your settings couldn’t be read', { sub: explain(e) }); }
+    }
+    const { own, value } = playSettings.now[k];
+    ui.open({ title, hint: 'This phone’s choice; other devices keep theirs.', rows: [
+      { ...profile(), on: !own, run: () => void playSettings.choose(k, null) },
+      ...list().map((x) => ({ label: x.label, note: x.note, on: own && x.value === value, run: () => void playSettings.choose(k, x.value) })),
+    ] });
+  }
+  /** "Use profile setting", saying what that is while it counts. */
+  const profiles = <T,>(list: Choice<T>[], setting: Setting<T>) => ({ label: 'Use profile setting', note: setting.own ? everywhere : `${named(list, setting)}. ${everywhere}` });
+  // Off and the original language only where the server knows them.
+  const pickNext = () => pickSetting('next', 'Next episode', () => NEXT.filter((x) => x.value !== 'off' || playSettings.offers.off), () => profiles(NEXT, play.next));
+  const pickIntros = () => pickSetting('intros', 'Skip intros', () => INTROS, () => profiles(INTROS, play.intros));
+  const pickCredits = () => pickSetting('credits', 'Skip credits', () => CREDITS, () => profiles(CREDITS, play.credits));
+  const pickLanguage = () => pickSetting('language', 'Audio language', () => [
+    ...(playSettings.offers.original ? [{ value: '', label: 'Original language', note: 'Each title in the language it was made in.' }] : []),
+    ...languages(playSettings.offers.languages, play.language.own ? play.language.value : '').map((x) => ({ value: x, label: language(x) })),
+  ], () => ({ label: 'Profile setting', note: everywhere }));
 
   const leave = () => ui.open({ title: 'Sign out?', text: `This phone signs out of ${name}. Your profiles and settings stay on the server.`,
     rows: [{ icon: 'log-out', label: 'Sign out', run: signOut }] });
@@ -103,6 +151,14 @@
 {/snippet}
 {#snippet more(text = '')}{#if text}<span class="value one">{text}</span>{/if}<span class="more"><Icon name="right" /></span>{/snippet}
 {#snippet soundTail()}{@render more(soundName)}{/snippet}
+{#snippet languageTail()}{@render more(spoken)}{/snippet}
+{#snippet counts(what: string, own: boolean)}
+  <!-- What counts, and whether that is the profile's; nothing until the server has said so. -->
+  {#if playSettings.read && !own}<span class="value both"><span class="one">Profile setting</span><span>{BOX_DOT}{what}</span></span>{@render more()}{:else}{@render more(playSettings.read ? what : '')}{/if}
+{/snippet}
+{#snippet nextTail()}{@render counts(named(NEXT, play.next), play.next.own)}{/snippet}
+{#snippet introsTail()}{@render counts(named(INTROS, play.intros), play.intros.own)}{/snippet}
+{#snippet creditsTail()}{@render counts(named(CREDITS, play.credits), play.credits.own)}{/snippet}
 {#snippet out()}<span class="more"><Icon name="external" /></span>{/snippet}
 
 <div class="view plain">
@@ -115,12 +171,17 @@
         {@render row('Profile', 'Who’s watching. Switch to another profile on this server.', () => chooseProfile(undefined), profileTail)}
         {@render row('Sign out', 'Signs this phone out of the server. Your profiles and settings stay on the server.', leave, undefined, true)}
       </div>
-      {#if soundChoice()}
-        <h3>Audio</h3>
-        <div class="group">
-          {@render row('Dolby and DTS sound', 'Phones can’t play Dolby or DTS sound, so it’s converted. Choose where.', sounds, soundTail)}
-        </div>
-      {/if}
+      <h3>Audio</h3>
+      <div class="group">
+        {@render row('Audio language', 'The sound a title starts with, when it has it.', pickLanguage, languageTail)}
+        {#if soundChoice()}{@render row('Dolby and DTS sound', 'Phones can’t play Dolby or DTS sound, so it’s converted. Choose where.', sounds, soundTail)}{/if}
+      </div>
+      <h3>Episodes</h3>
+      <div class="group">
+        {@render row('Next episode', 'What happens when an episode ends.', pickNext, nextTail)}
+        {@render row('Skip intros', 'Ask shows a button for 10 seconds.', pickIntros, introsTail)}
+        {@render row('Skip credits', 'On goes straight past the credits.', pickCredits, creditsTail)}
+      </div>
       <h3>Appearance</h3>
       <div class="group">
         {@render row('Accent colour', 'The colour that marks what’s chosen or played. Server follows your server’s colour.', chooser, accentTail)}
@@ -182,6 +243,10 @@
   .label { flex: 1; min-width: 0; }
   .bad { color: var(--bad); }
   .value { color: var(--t2); max-width: 60%; }
+  /* Where there is no room, "Profile setting" gives way, never the value or the row's name. */
+  .both { display: flex; min-width: 0; max-width: none; }
+  .both > :last-child { flex: none; }
+  .line:has(.both) .label { flex: 1 0 auto; }
   .more { color: var(--t4); display: flex; }
   .note { display: block; font-size: var(--caption); line-height: var(--body-line); color: var(--t4); margin: calc(-1 * var(--S)) 0 var(--M); }
   .dot { width: var(--M); height: var(--M); border-radius: 50%; flex: none; }

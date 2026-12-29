@@ -30,6 +30,9 @@ export function ask<T>(path: string): Promise<T> {
   return got && Date.now() - got.at < FRESH ? (got.answer as Promise<T>) : api<T>(path);
 }
 
+/** Drops what was started early: a setting changed that the server answers by. */
+export const forgetEarly = () => kept.clear();
+
 // ---- a title's page asks for these (Title.svelte). `library`: the one it was picked from (spec PM-Home-5): the server then
 // answers with that library's language and, where its administrator chose so, only its versions.
 export const detailPath = (id: string, library?: string) => {

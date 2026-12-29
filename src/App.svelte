@@ -1,6 +1,7 @@
 <script lang="ts">
   import { leaveServer, useServer } from './lib/branding.ts';
   import { freshen, store } from './lib/api.svelte.ts';
+  import { playSettings } from './lib/playSettings.svelte.ts';
   import { requests } from './lib/requestCalls.svelte.ts';
   import { screen } from './lib/screen.svelte.ts';
   import { swipes } from './lib/swipe.ts';
@@ -53,6 +54,7 @@
     if (before === undefined || who === before) return;
     marks.clear();
     requests.clear();
+    playSettings.clear();
     ui.reset();
   });
   // Whether the profile menu has Requests.
