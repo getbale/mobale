@@ -2,6 +2,7 @@ import type { IconName } from './icons.ts';
 import { aheadTitle, titleOf } from './ahead.ts';
 import { api, explain, query } from './api.svelte.ts';
 import { screen } from './screen.svelte.ts';
+import type { RequestCard } from './requests.ts';
 import type { Item, UserState } from './types.ts';
 import type { Pick } from './versions.ts';
 
@@ -9,7 +10,7 @@ import type { Pick } from './versions.ts';
 export const LANDINGS = ['home', 'library', 'foryou', 'calendar'] as const;
 export type Landing = (typeof LANDINGS)[number];
 export interface Route {
-  name: Landing | 'title' | 'person' | 'section' | 'collection' | 'history' | 'search' | 'settings' | 'licences' | 'privacy'; id: string;
+  name: Landing | 'title' | 'person' | 'section' | 'collection' | 'history' | 'requests' | 'request' | 'search' | 'settings' | 'licences' | 'privacy'; /** Of a title to request: "movie/123". */ id: string;
   season?: number; episode?: number; title?: string;
   /** The library a title was picked from (spec PM-Home-5), or a collection's or a Home row's. */ library?: string; /** A profile's own collection. */ user?: boolean;
 }
@@ -17,19 +18,23 @@ export interface Page { key: string; route: Route; depth: number; landing: boole
 
 function parse(): Route {
   const [path = '', q = ''] = location.hash.slice(2).split('?');
-  const [name = '', id = ''] = path.split('/');
+  const [name = '', id = '', tmdb = ''] = path.split('/');
   const p = new URLSearchParams(q);
   if ((name === 'title' || name === 'person' || name === 'section') && id)
     return { name, id: decodeURIComponent(id), season: p.has('s') ? Number(p.get('s')) : undefined, episode: p.has('e') ? Number(p.get('e')) : undefined, title: p.get('t') ?? undefined, library: p.get('l') ?? undefined };
   if (name === 'collection' && id)
     return { name, id: decodeURIComponent(id), title: p.get('t') ?? undefined, library: p.get('l') ?? undefined, user: p.get('u') === '1' };
-  if (name === 'history' || name === 'search' || name === 'settings' || name === 'licences' || name === 'privacy') return { name, id: '' };
+  if (name === 'request' && (id === 'movie' || id === 'series') && /^\d+$/.test(tmdb)) return { name, id: `${id}/${tmdb}` };
+  if (name === 'history' || name === 'requests' || name === 'search' || name === 'settings' || name === 'licences' || name === 'privacy') return { name, id: '' };
   return { name: (LANDINGS as readonly string[]).includes(name) ? (name as Landing) : 'home', id: '' };
 }
 
 /** `value`: the current choice, shown at the end with ›. `on`: a choice in a list of them (two lines with `note`; ✓ when on). */
 export interface Row { icon?: IconName; label: string; run: () => void; value?: string; note?: string; on?: boolean }
-export interface Sheet { title: string; text?: string; rows: Row[]; /** Drawn instead of the title. */ body?: import('svelte').Snippet }
+export interface Sheet { title: string; text?: string; rows: Row[]; /** A last line, in caption size. */ hint?: string; /** Drawn instead of the title. */ body?: import('svelte').Snippet }
+
+/** A short message that needs no answer (spec ui-components B.3 item 6). `done`: a check, else an i. */
+export interface Toast { text: string; sub?: string; done?: boolean }
 
 /** What the player opens with; it asks the server for the rest. */
 export interface Play { id: string; title: string; logo?: string; backdrop?: string; fromStart?: boolean; /** Edition and version chosen on the page. */ pick?: Pick; /** The library it was picked from. */ library?: string }
@@ -38,7 +43,9 @@ class Ui {
   pages = $state.raw<Page[]>([]);
   current = $state('');
   sheet = $state.raw<Sheet | null>(null);
-  toast = $state('');
+  /** The last one stays while it fades out. */
+  toast = $state.raw<Toast>({ text: '' });
+  toasting = $state(false);
   player = $state.raw<Play | null>(null);
   /** Rises when something has been played, so pages can show the new progress. */
   played = $state(0);
@@ -140,10 +147,11 @@ class Ui {
     this.inPlayer = null;
     if (this.player) history.back();
   }
-  say(text: string, ms = 2200) {
-    this.toast = text;
+  say(text: string, { sub, done }: Omit<Toast, 'text'> = {}) {
+    this.toast = { text, sub, done };
+    this.toasting = true;
     clearTimeout(this.#toastTimer);
-    this.#toastTimer = window.setTimeout(() => (this.toast = ''), ms);
+    this.#toastTimer = window.setTimeout(() => (this.toasting = false), 4000); // TM-17
   }
 }
 export const ui = new Ui();
@@ -185,6 +193,11 @@ export const openTitle = (i: Item, { library, similar }: Place = {}) => {
   ui.opened++;
   if (similar) ui.goSimilar(titleOf(i), hash); else ui.go(hash);
 };
+/** Opens the page of a title that was found by its request, in the library now. */
+export const openLanded = (t: { library: string; media_type: string; title: string }) => openTitle({ content_id: t.library, type: t.media_type, title: t.title });
+/** A card of a title that can be requested: its own page once it is in the library, else its request page. */
+export const openRequestable = ({ library, media_type, title, at }: RequestCard) =>
+  library ? openLanded({ library, media_type, title }) : ui.go(`#/request/${at}`);
 export const openPerson = (id: string) => ui.go(`#/person/${encodeURIComponent(id)}`);
 /** Plays a title: a series plays where it was left, unless one episode is named. */
 export const play = (i: Item, { episode, fromStart = false, pick, library }: { episode?: string; fromStart?: boolean; pick?: Pick; library?: string } = {}) => ui.play({

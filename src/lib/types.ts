@@ -98,3 +98,29 @@ export interface Trickplay {
   interval_ms: number; thumbnail_width: number; thumbnail_height: number; thumbnail_count: number;
   tile_columns: number; tile_rows: number; sheets: { index: number; url: string }[];
 }
+
+// ---- requests: titles the server's people ask for (/api/v2/requests)
+/** GET /requests/status. */
+export interface RequestsStatus { requests_enabled?: boolean; allowed?: boolean; state?: string; follow_supported?: boolean; remove_failed_supported?: boolean }
+/** How a title stands with the server, for this profile. */
+export interface RequestState {
+  state?: string; status?: string; reason?: string; requestable?: boolean; requested_by_viewer?: boolean; request_id?: string; following?: boolean;
+}
+/** A title that can be requested: a card of a discover row or of a request page's More like this. Pictures are TMDB's paths. */
+export interface Requestable {
+  media_type: string; tmdb_id: number; title: string; year?: number; overview?: string; poster_path?: string; backdrop_path?: string;
+  vote_average?: number; availability?: string; library_content_id?: string; request?: RequestState;
+}
+/** GET /requests/detail/{media_type}/{tmdb_id}. */
+export interface RequestDetail extends Requestable {
+  tvdb_id?: number; imdb_id?: string; content_rating?: string; runtime?: number; number_of_seasons?: number; genres?: string[];
+  director?: string; creators?: string[]; recommendations?: Requestable[];
+}
+/** A request the profile made (GET /requests/mine). */
+export interface MediaRequest {
+  id: string; media_type: string; tmdb_id: number; title: string; poster_path?: string; library_content_id?: string;
+  state?: string; status?: string; outcome?: string; outcome_reason?: string; last_error?: string;
+  targets?: { quality?: string; status?: string }[]; created_at?: string; updated_at?: string;
+}
+/** GET /requests/discover. */
+export interface Discovery { items: { key: string; title: string; results: Requestable[] }[]; row_order?: { key: string; type?: string }[] }

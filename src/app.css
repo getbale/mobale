@@ -56,7 +56,7 @@ h2 { font-size: var(--heading); line-height: var(--heading-line); font-weight: 6
 .top > * { pointer-events: auto; margin-top: var(--slop); }
 .top h2 { line-height: var(--pill); opacity: 0; transition: opacity 0.15s; }
 .top h2.on { opacity: 1; }
-.word { flex: 1; font-weight: 700; letter-spacing: 4.4px; line-height: var(--pill); }
+.word { margin-right: auto; font-weight: 700; letter-spacing: 4.4px; line-height: var(--pill); }
 .round { position: relative; flex: none; width: var(--pill); height: var(--pill); border-radius: 50%; background: #2a2c31b3; display: grid; place-items: center; transition: background 0.12s; }
 .round::after { content: ''; position: absolute; inset: calc(-1 * var(--slop)); }
 .round:active { background: #5a5d66; }

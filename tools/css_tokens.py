@@ -65,6 +65,7 @@ def values():
         "fade-up": (pl["panel"]["fade_upright"], "phone.player.panel.fade_upright"),
         "shade": (f"rgba(0,0,0,{num(pl['panel']['shade_alpha'])})", "phone.player.panel.shade_alpha: the menus' shade"),
         "progress": (t["card_progress_height"], "card_progress_height: a card's progress bar"),
+        "u": (t["u"], "u: the unit"),
         "progress-r": (t["u"], "u: the progress bar's corners (as the spec's renders)"),
         "art-shadow": (shadow(t), "artwork_text_shadow: text and icons drawn straight on artwork or video"),
         "title-rest": (rgba(t, "card_title_rest"), "colors.card_title_rest: a card's title, and a count beside a heading"),

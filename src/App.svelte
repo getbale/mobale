@@ -1,6 +1,7 @@
 <script lang="ts">
   import { leaveServer, useServer } from './lib/branding.ts';
   import { freshen, store } from './lib/api.svelte.ts';
+  import { requests } from './lib/requestCalls.svelte.ts';
   import { screen } from './lib/screen.svelte.ts';
   import { swipes } from './lib/swipe.ts';
   import { marks, ui } from './lib/ui.svelte.ts';
@@ -12,6 +13,8 @@
   import Player from './pages/Player.svelte';
   import Profiles from './pages/Profiles.svelte';
   import History from './pages/History.svelte';
+  import RequestDetail from './pages/RequestDetail.svelte';
+  import Requests from './pages/Requests.svelte';
   import Section from './pages/Section.svelte';
   import Collection from './pages/Collection.svelte';
   import Settings from './pages/Settings.svelte';
@@ -21,6 +24,7 @@
   import Icon from './ui/Icon.svelte';
   import Sheet from './ui/Sheet.svelte';
   import Tabs from './ui/Tabs.svelte';
+  import Toast from './ui/Toast.svelte';
 
   ui.start();
   // The signed-in server's accent (the sign-in page takes the one it connects to).
@@ -48,8 +52,11 @@
     was = who;
     if (before === undefined || who === before) return;
     marks.clear();
+    requests.clear();
     ui.reset();
   });
+  // Whether the profile menu has Requests.
+  $effect(() => { if (who) void requests.look(); });
 </script>
 
 {#if !store.session}
@@ -71,6 +78,8 @@
         {:else if page.route.name === 'section'}<Section route={page.route} />
         {:else if page.route.name === 'collection'}<Collection route={page.route} />
         {:else if page.route.name === 'history'}<History {active} />
+        {:else if page.route.name === 'requests'}<Requests {active} />
+        {:else if page.route.name === 'request'}<RequestDetail route={page.route} {active} />
         {:else if page.route.name === 'search'}<Search />
         {:else if page.route.name === 'settings' || page.route.name === 'licences' || page.route.name === 'privacy'}<Settings route={page.route} />{/if}
       </div>
@@ -81,11 +90,9 @@
 {/if}
 <Sheet />
 {#if lying}<div class="lying" role="alert"><Icon name="turn" size={44} /><h2>Turn your phone upright</h2></div>{/if}
-<div class="toast" class:on={ui.toast} role="status">{ui.toast}</div>
+<Toast />
 
 <style>
   .lying { position: fixed; z-index: 50; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--M); background: var(--bg); animation: lie 0.15s 0.4s backwards; }
   @keyframes lie { from { opacity: 0; } }
-  .toast { position: absolute; z-index: 40; left: 50%; bottom: calc(80px + var(--bottom)); translate: -50% 0; background: #fff; color: #111; padding: 10px 18px; border-radius: 20px; font-weight: 600; opacity: 0; transition: opacity 0.15s; pointer-events: none; max-width: 90%; text-align: center; width: max-content; }
-  .toast.on { opacity: 1; }
 </style>

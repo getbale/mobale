@@ -39,7 +39,8 @@ function forget() {
 }
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string, public kind = '') { super(message); }
+  /** `said`: the message is the server's own. */
+  constructor(public status: number, message: string, public kind = '', public said = false) { super(message); }
 }
 export const offline = (e: unknown) => e instanceof ApiError && e.status === 0;
 /** What to tell someone about a failure. */
@@ -74,7 +75,7 @@ async function send<T>(base: string, path: string, o: Options, headers: Record<s
   const text = await r.text();
   let json: any = null;
   try { json = text ? JSON.parse(text) : null; } catch { /* not a Silo answer */ }
-  if (!r.ok) throw new ApiError(r.status, json?.detail ?? `The server answered ${r.status}.`, `${json?.type ?? ''}`.split('/').pop());
+  if (!r.ok) throw new ApiError(r.status, json?.detail ?? `The server answered ${r.status}.`, `${json?.type ?? ''}`.split('/').pop(), !!json?.detail);
   if (text && json === null) throw new ApiError(r.status, 'That address isn’t a Silo server.');
   return json;
 }

@@ -469,7 +469,7 @@
   }
   let quiet = false; // we closed full screen ourselves
   async function small() {
-    if (ownPip) return ui.say('Press Home while the video fills the screen: Firefox keeps it playing in a small window', 5000);
+    if (ownPip) return ui.say('Press Home while the video fills the screen: Firefox keeps it playing in a small window');
     quiet = true;
     try {
       await video.requestPictureInPicture();

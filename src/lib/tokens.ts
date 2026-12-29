@@ -78,6 +78,8 @@ export const T = {
   shade: "rgba(0,0,0,0.82)",
   /** card_progress_height: a card's progress bar */
   progress: 3,
+  /** u: the unit */
+  u: 2.2,
   /** u: the progress bar's corners (as the spec's renders) */
   progressR: 2.2,
   /** artwork_text_shadow: text and icons drawn straight on artwork or video */

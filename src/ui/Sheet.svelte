@@ -31,6 +31,7 @@
           </button>
         {/if}
       {/each}
+      {#if ui.sheet.hint}<div class="hint">{ui.sheet.hint}</div>{/if}
     </div>
   </div>
 {/if}
@@ -41,6 +42,7 @@
   @keyframes up { from { transform: translateY(40%); } }
   .grip { padding: var(--M) var(--M) var(--S); touch-action: none; }
   p { padding: 0 var(--M) var(--M); font-size: 15px; line-height: 22px; color: var(--t2); white-space: pre-line; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+  .hint { padding: var(--M) var(--M) 0; font-size: var(--caption); color: var(--t2); }
   .row { width: 100%; height: var(--touch); display: flex; align-items: center; gap: var(--M); padding: 0 var(--M); }
   .row:active { background: var(--rest); }
   .gap { width: var(--icon); }
