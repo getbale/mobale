@@ -766,11 +766,16 @@
   }
   function again() {
     recovered = 0;
-    lost = false;
+    lost = online = false;
     void open(id, false, t || undefined);
   }
-  /** Back online after the server couldn't be reached: as if Try again were pressed. */
-  function online() { if (problem && lost) again(); }
+  /** Back online after the server couldn't be reached: as if Try again were pressed, once the player can be seen. */
+  let online = false;
+  function resume() {
+    if (!online || !problem || !lost || (document.hidden && !document.pictureInPictureElement)) return;
+    again();
+  }
+  const connected = () => { online = !!problem && lost; resume(); };
   function keys(e: KeyboardEvent) {
     if (e.key === 'Escape') { if (!document.fullscreenElement && !backInside()) leave(); else if (panel) back(); }
     else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); toggle(); show(true); }
@@ -784,8 +789,8 @@
     const timer = setInterval(beat, 100);
     const still = canTurn ? follow(turned) : null;
     screen.orientation?.addEventListener('change', slipped);
-    addEventListener('online', online);
-    return () => { removeEventListener('online', online); screen.orientation?.removeEventListener('change', slipped); clearTimeout(regrip); clearInterval(timer); still?.(); };
+    addEventListener('online', connected);
+    return () => { removeEventListener('online', connected); screen.orientation?.removeEventListener('change', slipped); clearTimeout(regrip); clearInterval(timer); still?.(); };
   });
   onDestroy(() => {
     turn++;
@@ -810,7 +815,7 @@
 </script>
 
 <svelte:window bind:innerWidth={w} bind:innerHeight={h} onkeydown={keys} onpagehide={() => { viewing?.stop(place()); }} onorientationchange={stay} />
-<svelte:document onfullscreenchange={onfullscreen} onvisibilitychange={() => { if (document.hidden) report(); if (said === 'paused') tell(said); }} />
+<svelte:document onfullscreenchange={onfullscreen} onvisibilitychange={() => { if (document.hidden) report(); else resume(); if (said === 'paused') tell(said); }} />
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <main onpointerupcapture={touched} class="player" class:tall class:up class:fill class:scrub={scrub !== null} class:menu={!!panel} aria-label={what?.title ?? first.title}>
