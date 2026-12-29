@@ -2,7 +2,7 @@
   // The player (demo/player.html, approved). Layout and gestures after Silo's Android player.
   import type HlsType from 'hls.js';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
-  import { ask, early } from '../lib/ahead.ts';
+  import { ask, early, watchPath } from '../lib/ahead.ts';
   import { api, ApiError, art, explain, media, offline, query, words as file } from '../lib/api.svelte.ts';
   import { piecesFor, Viewing, whole, type Change } from '../lib/playback.ts';
   import { Pieces, PiecesFailure, warm } from '../lib/pieces.ts';
@@ -12,7 +12,9 @@
   import { follow, type Way } from '../lib/held.ts';
   import { clock, code, DOT, language } from '../lib/text.ts';
   import type { Chapter, Episode, Marker, Plan, Season, Subtitle, Track, Trickplay, Watch, WatchVersion } from '../lib/types.ts';
-  import { choose as whatPlays, type Pick } from '../lib/versions.ts';
+  import { NEXT_KEY, resumeAt, RULE_KEYS, RULES, rulesFrom, type PlayRules } from '../lib/playRules.ts';
+  import { Skips, type IntroMode, type SkipButton } from '../lib/skips.ts';
+  import { choose as whatPlays, startsOver, type Pick } from '../lib/versions.ts';
   import { prefsFor, saveAudio, savePlayerSubtitles } from '../lib/trackPrefs.ts';
   import { turnTo, ui, upright, type Play } from '../lib/ui.svelte.ts';
   import Icon from '../ui/Icon.svelte';
@@ -63,9 +65,22 @@
   let speed = $state(1);
   let delay = $state(0);
   let size = $state(saved('subsize', 'Normal'));
-  let intros = $state(saved('intros', 'Ask'));
+  /** What the profile's settings say; Skip intros chosen on this phone goes before them. */
+  let rules = $state.raw<PlayRules>(RULES);
+  let ownIntros = $state(saved('intros', ''));
+  const intros = $derived((['Never', 'Ask', 'Always'].includes(ownIntros) ? ownIntros : rules.intros) as IntroMode);
   let fill = $state(false);
   let sleepAt = $state(0);
+
+  // Until the first picture, where the viewer had stopped: leaving then changes nothing (spec PL-10).
+  let pictured = false;
+  let leftAt = 0;
+  const place = () => (pictured ? t : leftAt);
+
+  async function readRules() {
+    const get = (keys: string[]) => api<{ items: { key: string; value: unknown }[] }>(`/settings/values/effective?${keys.map((k) => `keys=${k}`).join('&')}`);
+    try { rules = rulesFrom((await get([...RULE_KEYS, NEXT_KEY]).catch(() => get(RULE_KEYS))).items); } catch { /* as they were */ }
+  }
 
   const eyebrow = $derived(what?.type === 'episode' ? [what.series_title, code(what.season_number, what.episode_number)].filter(Boolean).join(DOT) : '');
   const bg = $derived(art(first.backdrop));
@@ -75,13 +90,15 @@
     const last = viewing;
     viewing = null;
     tell('playing');
-    if (last) void last.stop(t);
+    if (last) void last.stop(place());
     detach();
     id = content;
+    pictured = false; leftAt = at ?? 0;
+    void readRules();
     loading = true; problem = ''; starting = at ? `Resuming at ${clock(at)}` : 'Starting';
-    subtitles = []; subtitle = null; lines = []; words = ''; marks = []; pictures = null; next = null; before = null; chapters = []; nextLeft = null; nextNo = false; skipping = null;
+    subtitles = []; subtitle = null; lines = []; words = ''; marks = []; pictures = null; next = null; before = null; chapters = []; nextUp = false; nextNo = false; skips = new Skips(); skipping = null;
     try {
-      const got = await ask<Watch>(`/watch/${encodeURIComponent(content)}`);
+      const got = await ask<Watch>(watchPath(content, first.library));
       if (mine !== turn) return;
       what = got;
       const u = got.user_data;
@@ -91,12 +108,15 @@
       version = whatPlays(files, got.playback_variants, chosen, u?.last_file_id).version as WatchVersion | null;
       if (!version) throw new ApiError(404, 'There’s no video for this yet.');
       length = version.duration_seconds ?? 0;
-      const from = at ?? (!fromStart && u?.position_seconds && (u.is_in_progress || !u.played) && u.position_seconds < (length || Infinity) - 5 ? u.position_seconds : 0);
+      leftAt = at ?? u?.position_seconds ?? 0;
+      const resumes = !fromStart && !!u?.position_seconds && (u.is_in_progress || !u.played) && u.position_seconds < (length || Infinity) - 5
+        && !startsOver(files, got.playback_variants, version, u);
+      const from = at ?? (resumes ? resumeAt(u.position_seconds!) : 0);
       t = from;
       if (from) starting = `Resuming at ${clock(from)}`;
       const heard = chosen?.audio !== undefined && chosen.audio < (version.audio_tracks?.length ?? 0) ? chosen.audio : undefined;
       const v = await Viewing.start(version, from, quality, Math.min(screen.width, screen.height) * devicePixelRatio, heard);
-      if (mine !== turn) return void v.stop(from);
+      if (mine !== turn) return void v.stop(leftAt);
       viewing = v;
       sent = Date.now();
       version = files.find((x) => x.file_id === v.plan.effective_media_file_id) ?? version;
@@ -118,14 +138,15 @@
     if (got.type !== 'episode' || !got.series_id) return;
     try {
       const series = `/catalog/series/${encodeURIComponent(got.series_id)}/seasons`;
-      const read = async (n: number) => (await api<{ items: Episode[] }>(`${series}/${n}/episodes?still_width=640`)).items;
+      const inside = { library_id: first.library };
+      const read = async (n: number) => (await api<{ items: Episode[] }>(`${series}/${n}/episodes?${query({ still_width: 640, ...inside })}`)).items;
       const list = await read(got.season_number!);
       const at = list.findIndex((e) => e.content_id === got.content_id);
       let after = list[at + 1];
       let earlier = at > 0 ? list[at - 1] : undefined;
       // Across seasons, both ways; specials (season 0) are left out.
       if ((!after || !earlier) && got.season_number) {
-        const all = (await api<{ items: Season[] }>(`${series}?include_artwork=false`)).items.map((x) => x.season_number).filter((x) => x > 0).sort((a, b) => a - b);
+        const all = (await api<{ items: Season[] }>(`${series}?${query({ include_artwork: 'false', ...inside })}`)).items.map((x) => x.season_number).filter((x) => x > 0).sort((a, b) => a - b);
         const n = all.find((x) => x > got.season_number!);
         if (!after && n) after = (await read(n))[0];
         const p = all.filter((x) => x < got.season_number!).pop();
@@ -221,7 +242,7 @@
     const at = wanted ?? t;
     if (!viewing || problem) return;
     if (recovered++ < 3) return change('failure_recovery', at, undefined, why);
-    viewing.stop(at);
+    viewing.stop(pictured ? at : leftAt);
     viewing = null;
     detach();
     tell('none');
@@ -261,7 +282,7 @@
     const at = Math.max(0, Math.min((length || Infinity) - 1, to));
     t = at;
     wanted = at;
-    if (nextLeft !== null && at < endsAt()) nextLeft = null;
+    leftAt = at;
     let have = v.plan.timeline.can_seek_anywhere;
     for (let k = 0; k < video.buffered.length; k++) have ||= at - offset >= video.buffered.start(k) && at - offset <= video.buffered.end(k);
     if (have) video.currentTime = at - offset;
@@ -271,7 +292,13 @@
   function ended() {
     // A stream cut short is not the end.
     if (length && t < length - 15) return void change('seek_reanchor', t);
-    if (next && !nextNo) playNext(); else leave();
+    over();
+  }
+  /** At the end, or a skip to it: the next episode, its card waiting to be answered, or back to the page. */
+  function over() {
+    if (!next || nextNo || rules.next === 'off') return leave();
+    if (rules.next === 'auto') return playNext();
+    nextUp = true;
   }
 
   // ---- subtitles
@@ -303,10 +330,10 @@
   }
 
   // ---- ten times a second
-  let skipping = $state.raw<Marker | null>(null);
-  let skipUntil = 0;
-  let skipped: Marker | null = null;
-  let nextLeft = $state<number | null>(null);
+  let skips = new Skips();
+  let skipping = $state.raw<SkipButton | null>(null);
+  let nextUp = $state(false); // the next episode's card shows
+  let nextLeft = $state(0); // its countdown, with Auto-play
   let nextNo = $state(false);
   const endsAt = () => marks.find((m) => m.kind === 'credits' && m.start_seconds > length / 2)?.start_seconds ?? length - 30;
   function beat() {
@@ -315,19 +342,43 @@
     const b = video.buffered;
     for (let k = 0; k < b.length; k++) if (b.start(k) <= video.currentTime + 0.5) buffered = b.end(k) + offset;
     words = scrub === null && subtitle ? shown(lines, t - delay) : '';
-    const m = marks.find((x) => (x.kind === 'intro' || x.kind === 'recap') && t >= x.start_seconds && t < x.end_seconds - 2) ?? null;
-    if (m !== skipped) {
-      skipped = m;
-      if (m && intros === 'Always') { seek(m.end_seconds); skipping = null; } else { skipping = m; skipUntil = Date.now() + 8000; }
-    } else if (skipping && Date.now() > skipUntil) skipping = null;
-    if (next && !nextNo && length && t >= endsAt()) {
-      if (nextLeft === null) early(`/watch/${encodeURIComponent(next.content_id)}`); // the next episode's details, as its card appears
-      nextLeft ??= 10;
-      if (on && !panel && scrub === null) nextLeft -= 0.1;
-      if (nextLeft <= 0) return playNext();
-    } else nextLeft = null;
+    if (next && !nextNo && rules.next !== 'off' && length && t >= endsAt()) {
+      if (!nextUp) { early(watchPath(next.content_id, first.library)); nextUp = true; nextLeft = 10; } // its details, as its card appears
+      if (rules.next === 'auto' && on && !panel && scrub === null) nextLeft -= 0.1;
+      if (rules.next === 'auto' && nextLeft <= 0) return playNext();
+    } else nextUp = false;
+    const to = skips.update({
+      t, marks, intros, credits: rules.credits, covered: nextUp, at: Date.now(),
+      playing: on && !waiting && wanted === null && scrub === null, up: up && !panel && scrub === null,
+    });
+    skipping = skips.button;
+    if (to !== null) skipTo(to);
     if (sleepAt && Date.now() > sleepAt) { sleepAt = 0; video.pause(); ui.say('Sleep timer'); }
     if (Date.now() - sent > 10_000) report();
+  }
+  /** To a part's end; the title's own end closes it, or brings the next episode. */
+  function skipTo(to: number) {
+    if (!length || to < length - 1) return seek(to);
+    t = wanted = length;
+    video.pause();
+    over();
+  }
+  function pressSkip() {
+    const to = skips.press();
+    skipping = null;
+    if (to !== null) skipTo(to);
+  }
+  function notNow() {
+    nextNo = true;
+    nextUp = false;
+    if (video.ended || wanted === length) leave();
+  }
+  /** Back: an open menu, then a timed skip button (spec PL-6). False when neither was there. */
+  function backInside() {
+    if (panel) { back(); return true; }
+    if (!skips.dismiss()) return false;
+    skipping = null;
+    return true;
   }
   function playNext() { if (next) { recovered = 0; void open(next.content_id, true); } }
   /** The previous or next episode button: that episode, from where it was left, as Silo's web player opens it. */
@@ -430,9 +481,9 @@
     if (quiet) { quiet = false; return; }
     if (wasPopped) { wasPopped = false; show(true); return; } // back from the phone's window: the next tap goes full screen
     // The phone's Back, which leaves full screen first.
-    if (!panel) return leave();
-    back();
-    show(true);
+    const menu = !!panel;
+    if (!backInside()) return leave();
+    if (menu) show(true);
     stay();
   }
 
@@ -538,7 +589,7 @@
       size: one('Subtitle size', ['Small', 'Normal', 'Large'].map((x) => [x, x === size, () => { size = x; keep('subsize', x); }])),
       sleep: one('Sleep timer', [0, 15, 30, 60].map((m) => [m ? `${m} minutes` : 'Off', m === 0 && !sleepAt, () => { sleepAt = m ? Date.now() + m * 60_000 : 0; }])),
       turning: one(turnName, ['On', 'Off'].map((x) => [x, x === turning, () => { turning = x; keep('turning', x); }])),
-      intros: one('Skip intros', ['Ask', 'Always'].map((x) => [x, x === intros, () => { intros = x; keep('intros', x); }])),
+      intros: one('Skip intros', ['Never', 'Ask', 'Always'].map((x) => [x, x === intros, () => { ownIntros = x; keep('intros', x); }])),
     };
     const k = Math.max(0, chapterAt(t));
     panel = { title: 'Playback', groups: [
@@ -690,13 +741,13 @@
   /** Back online after the server couldn't be reached: as if Try again were pressed. */
   function online() { if (problem && lost) again(); }
   function keys(e: KeyboardEvent) {
-    if (e.key === 'Escape') { if (panel) back(); else if (!document.fullscreenElement) leave(); }
+    if (e.key === 'Escape') { if (!document.fullscreenElement && !backInside()) leave(); else if (panel) back(); }
     else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); toggle(); show(true); }
     else if (e.target === document.body && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) barKey(e);
   }
 
   onMount(() => {
-    ui.inPlayer = () => { if (!panel) return false; back(); return true; };
+    ui.inPlayer = backInside;
     if (whole()) void warm().catch(() => {});
     void open(first.id, !!first.fromStart);
     const timer = setInterval(beat, 100);
@@ -721,20 +772,20 @@
     }
     const v = viewing;
     viewing = null;
-    const at = t;
+    const at = place();
     detach();
     if (v) void v.stop(at).then(() => ui.played++);
   });
 </script>
 
-<svelte:window bind:innerWidth={w} bind:innerHeight={h} onkeydown={keys} onpagehide={() => { viewing?.stop(t); }} onorientationchange={stay} />
+<svelte:window bind:innerWidth={w} bind:innerHeight={h} onkeydown={keys} onpagehide={() => { viewing?.stop(place()); }} onorientationchange={stay} />
 <svelte:document onfullscreenchange={onfullscreen} onvisibilitychange={() => { if (document.hidden) report(); if (said === 'paused') tell(said); }} />
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <main onpointerupcapture={touched} class="player" class:tall class:up class:fill class:scrub={scrub !== null} class:menu={!!panel} aria-label={what?.title ?? first.title}>
   <!-- svelte-ignore a11y_media_has_caption -->
   <video bind:this={video} playsinline preload="auto"
-    onplaying={() => { slipped(); tell('playing'); on = true; waiting = false; wanted = null; if (loading) { loading = false; show(true); report(); } }}
+    onplaying={() => { slipped(); tell('playing'); on = true; waiting = false; wanted = null; pictured = true; if (loading) { loading = false; show(true); report(); } }}
     onplay={() => { on = true; tell('playing'); show(up); }} onpause={() => { on = false; if (!waiting) tell('paused'); if (!loading && !waiting) { show(true); report(); } }}
     onwaiting={() => (waiting = true)} oncanplay={() => (waiting = false)}
     onseeked={() => { wanted = null; waiting = false; report(); }}
@@ -775,14 +826,17 @@
 
   {#if waiting && !loading && !up && !problem}<div class="busy"><i></i></div>{/if}
   {#if up && waiting && !loading}<div class="busy high"><i></i></div>{/if}
-  {#if skipping && nextLeft === null && !loading}
-    <button class="skip" onclick={() => { const m = skipping; skipping = null; if (m) seek(m.end_seconds); }}><i></i><span>Skip {skipping.kind}</span></button>
+  {#if skipping && !nextUp && !loading}
+    <div class="skip">
+      {#if skipping.undo}<small>Intro skipped</small>{/if}
+      <button onclick={pressSkip}>{#if skipping.timed}{#key skipping.run}<i class:still={!skipping.moving}></i>{/key}{/if}<span>{skipping.label}</span></button>
+    </div>
   {/if}
-  {#if nextLeft !== null && next}
+  {#if nextUp && next}
     <div class="next">
       {#if next.still_url}<img src={art(next.still_url)} alt="" />{/if}
       <div><div class="eb one">Next{DOT}{code(next.season_number, next.episode_number)}</div><h2 class="one">{next.title}</h2></div>
-      <div class="pair"><button class="btn primary" onclick={playNext}>Play · {Math.ceil(nextLeft)}</button><button class="btn" onclick={() => { nextNo = true; nextLeft = null; }}>Not now</button></div>
+      <div class="pair"><button class="btn primary" onclick={playNext}>Play{#if rules.next === 'auto'}&nbsp;· {Math.ceil(Math.max(0, nextLeft))}{/if}</button><button class="btn" onclick={notNow}>Not now</button></div>
     </div>
   {/if}
   <div class="hint" class:hid={!hint}>{hint}</div>
@@ -843,7 +897,7 @@
   video { inset: 0; width: 100%; height: 100%; object-fit: contain; }
   .fill video { object-fit: cover; }
   .hid { opacity: 0 !important; pointer-events: none !important; }
-  .sub { left: 0; right: 0; bottom: calc(var(--b) + var(--L)); text-align: center; font: 500 var(--heading)/var(--heading-line) 'Inter Variable', sans-serif; text-shadow: 0 0 4px #000, 0 1px 3px #000; padding: 0 var(--touch); transition: bottom 0.18s; pointer-events: none; white-space: pre-line; }
+  .sub { left: 0; right: 0; bottom: calc(var(--b) + var(--L)); text-align: center; font: 500 var(--heading)/var(--heading-line) 'Inter Variable', sans-serif; text-shadow: 0 0 4px #000, 0 1px 3px #000; padding: 0 var(--touch); transition: bottom 0.16s; pointer-events: none; white-space: pre-line; }
   .sub.Small { font-size: var(--body); line-height: var(--body-line); }
   .sub.Large { font-size: var(--title); line-height: var(--title-line); }
   .tall .sub { bottom: calc(50% - 100px); }
@@ -896,8 +950,11 @@
   .nudge.flip { left: 22%; }
   .tall .nudge { left: 50%; top: calc(75% - 13px); background: none; }
   .hint { left: 50%; top: calc(var(--t) + var(--S)); translate: -50% 0; background: #000000a6; border-radius: var(--pill-r); height: var(--pill); padding: 0 var(--pill-r); display: flex; align-items: center; font-weight: 600; pointer-events: none; white-space: nowrap; transition: opacity 0.18s; }
-  .skip { right: var(--x); bottom: calc(var(--b) + var(--L)); height: var(--touch); border-radius: var(--button-r); padding: 0 var(--L); background: #1c1e23e6; font-weight: 600; overflow: hidden; transition: bottom 0.18s; }
-  .skip i { position: absolute; inset: 0; background: #fff3; transform-origin: left; animation: run 8s linear forwards; }
+  .skip { right: var(--x); bottom: calc(var(--b) + var(--L)); display: grid; justify-items: end; gap: var(--S); transition: bottom 0.18s; }
+  .skip small { font-size: var(--caption); color: var(--t2); text-shadow: var(--art-shadow); }
+  .skip button { position: relative; height: var(--touch); border-radius: var(--button-r); padding: 0 var(--L); background: #1c1e23e6; font-weight: 600; overflow: hidden; }
+  .skip i { position: absolute; inset: 0; background: #fff3; transform-origin: left; animation: run 10s linear forwards; }
+  .skip .still { animation-play-state: paused; }
   .skip span { position: relative; }
   @keyframes run { from { transform: scaleX(0); } }
   .up .skip, .up .next { bottom: calc(var(--b) + 104px); }
