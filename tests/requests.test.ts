@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { askedPage, menuLine, ownRequest, qualities, reasonWords, removable, requestDay, requestProgress, requestRows, shortStatus, titleCards, titleProgress, type Asked } from '../src/lib/requests.ts';
+import { askedPage, menuLine, ownRequest, qualities, reasonWords, removable, requestDay, requestProgress, requestRows, searchCards, shortStatus, titleCards, titleProgress, type Asked } from '../src/lib/requests.ts';
 import { DOT } from '../src/lib/text.ts';
 import type { MediaRequest, Requestable, RequestDetail } from '../src/lib/types.ts';
 
@@ -153,4 +153,20 @@ test('a title in the library opens there', () => {
   const p = page({ title: title({ availability: 'available', library_content_id: 'x' }) });
   assert.deepEqual([p.first.label, p.first.does, p.library], ['Open in Library', 'open', 'x']);
   assert.equal(page({ title: title({ availability: 'available' }) }).first.label, 'In your library');
+});
+
+test('Search offers what the library lacks, with a clock on what this profile has requested', () => {
+  const t = (tmdb_id: number, request: Requestable['request'], over: Partial<Requestable> = {}): Requestable => ({ media_type: 'movie', tmdb_id, title: `T${tmdb_id}`, availability: 'missing', request, ...over });
+  const found = [
+    t(1, { requestable: true }), t(1, { requestable: true }), t(2, { state: 'pending', requested_by_viewer: true }), t(3, { state: 'processing', status: 'downloading', requested_by_viewer: true }),
+    t(4, { state: 'pending', reason: 'already_requested' }), t(5, undefined, { availability: 'available' }), t(6, { requestable: true }, { media_type: 'person' }),
+  ];
+  const clocks = (own?: MediaRequest[]) => searchCards(found, own).map((c) => [c.title, c.asked]);
+  assert.deepEqual(clocks(), [['T1', undefined], ['T2', dots('Requested', 'Pending')], ['T3', 'Downloading'], ['T4', undefined]]);
+  // What was done since: the first one requested, the second one's request cancelled.
+  assert.deepEqual(clocks([made(), made({ id: 'r2', tmdb_id: 2, state: 'cancelled', outcome: 'cancelled' })]).slice(0, 3),
+    [['T1', dots('Requested', 'Pending')], ['T2', undefined], ['T3', 'Downloading']]);
+  // It has landed since: its card opens the library's page.
+  const [first] = searchCards(found, [made({ state: 'available', library_content_id: 'm1' })]);
+  assert.deepEqual([first!.landed, first!.library, first!.asked], [true, 'm1', undefined]);
 });

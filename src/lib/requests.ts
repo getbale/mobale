@@ -93,6 +93,7 @@ export interface RequestCard {
   key: string; title: string; at: string; media_type: string; poster?: string; landed: boolean;
   /** The title's page in the library, when it is there. */ library?: string;
   /** On a card of Your requests. */ own?: MediaRequest; status?: Progress;
+  /** Found by Search, and this profile's request for it is under way: how it stands. */ asked?: string;
 }
 export interface RequestRow { key: string; title: string; cards: RequestCard[] }
 
@@ -100,11 +101,22 @@ function card(t: Requestable | MediaRequest, p: Progress | null): RequestCard {
   const landed = p?.stand === 'landed', at = titleKey(t);
   return { key: at, at, title: t.title, media_type: t.media_type, poster: t.poster_path, landed, library: (landed && t.library_content_id?.trim()) || undefined };
 }
-/** The cards of a row of titles, each title once. */
-export function titleCards(titles: Requestable[] = []): RequestCard[] {
+/** Movies and series, each once. */
+function distinct(titles: Requestable[]): Requestable[] {
   const seen = new Set<string>();
-  return titles.filter((t) => video(t) && !seen.has(titleKey(t)) && seen.add(titleKey(t))).map((t) => card(t, titleProgress(t.availability, t.request)));
+  return titles.filter((t) => video(t) && !seen.has(titleKey(t)) && seen.add(titleKey(t)));
 }
+/** The cards of a row of titles, each title once. */
+export const titleCards = (titles: Requestable[] = []): RequestCard[] => distinct(titles).map((t) => card(t, titleProgress(t.availability, t.request)));
+/** What the request search found and the library doesn't have (spec ui-pages B.2 item 5). `own`: this profile's requests, when
+ *  they were read after the search answered; they say then how a title stands. */
+export const searchCards = (found: Requestable[], own: MediaRequest[] = []): RequestCard[] =>
+  distinct(found.filter((t) => t.availability !== 'available')).map((t) => {
+    const r = ownRequest(own, titleKey(t));
+    const p = r ? requestProgress(r) : titleProgress(t.availability, t.request);
+    const under = (!!r || !!t.request?.requested_by_viewer) && inMotion(p);
+    return { ...card({ ...t, library_content_id: r?.library_content_id ?? t.library_content_id }, p), asked: under ? longStatus(p!) : undefined };
+  });
 /** Your requests: those in motion, then the ended ones, then those that landed; the newest first in each. */
 function ownCards(own: MediaRequest[]): RequestCard[] {
   const PLACE: Partial<Record<Stand, number>> = { pending: 0, moving: 0, declined: 1, failed: 1, landed: 2 };

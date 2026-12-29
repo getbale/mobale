@@ -8,8 +8,8 @@
   import Card from './Card.svelte';
   import Problem from './Problem.svelte';
 
-  let { query, library, top, empty, lead, total = $bindable(null), view = $bindable(), y = $bindable(0), foot = 'var(--tabs)' }: {
-    query: Record<string, string | undefined>; /** The one its titles open in. */ library?: string; top: number; empty: import('svelte').Snippet; /** What scrolls above the cards. */ lead?: import('svelte').Snippet; total?: number | null;
+  let { query, library, top, empty, lead, tail, total = $bindable(null), view = $bindable(), y = $bindable(0), foot = 'var(--tabs)' }: {
+    query: Record<string, string | undefined>; /** The one its titles open in. */ library?: string; top: number; empty: import('svelte').Snippet; /** What scrolls above the cards. */ lead?: import('svelte').Snippet; /** What comes after the last. */ tail?: import('svelte').Snippet; total?: number | null;
     view?: HTMLDivElement; y?: number; foot?: string;
   } = $props();
   const PAGE = 60;
@@ -24,8 +24,11 @@
   const w = $derived(screen.at.grid.width);
   const pitch = $derived(Math.floor(w * 1.5) + 8 + 17 + GAP.M);
   let led = $state(0);
+  let tailed = $state(0);
   const from = $derived(top + (lead ? led : 0));
   const rows = $derived(Math.ceil((total ?? 12) / col));
+  /** Where the page goes on after the cards: an L under the last row's titles. */
+  const end = $derived(from + rows * pitch + (rows ? GAP.L - GAP.M : 0));
   const first = $derived(Math.max(0, Math.floor((y - from - screen.at.h) / pitch)));
   const last = $derived(Math.min(rows, Math.ceil((y - from + 2 * screen.at.h) / pitch)));
   const shown = $derived(Array.from({ length: Math.max(0, Math.min((last - first) * col, (total ?? 12) - first * col)) }, (_, k) => first * col + k));
@@ -107,7 +110,7 @@
   {#if failed}<Problem error={failed} retry={restart} />
   {:else if total === 0 && !lead}<div class="message">{@render empty()}</div>
   {:else}
-    <div style:height="calc({from + rows * pitch}px + {foot} + {GAP.L - GAP.M}px)" style="position:relative">
+    <div style:height="calc({end + (tail ? tailed : 0)}px + {foot})" style="position:relative">
       {#if lead}<div class="lead" style:top="{top}px" bind:clientHeight={led}>{@render lead()}</div>{/if}
       {#each { length: rows } as _, r (r)}<i class="mark" style:top="{from + (r + 1) * pitch - GAP.M - 1}px"></i>{/each}
       {#each shown as k (k)}
@@ -115,6 +118,7 @@
           {#if items[k]}<Card item={items[k]} {library} />{:else}<div class="sk" style="aspect-ratio:2/3;border-radius:var(--r-poster)"></div><div class="sk" style="width:70%;height:13px;margin-top:10px"></div>{/if}
         </div>
       {/each}
+      {#if tail && total !== null}<div class="tail fadein" style:top="{end}px" bind:clientHeight={tailed}>{@render tail()}</div>{/if}
     </div>
   {/if}
 </div>
@@ -123,5 +127,5 @@
 <style>
   .cell { position: absolute; left: 0; top: 0; contain: layout; }
   .mark { position: absolute; height: 1px; width: 1px; pointer-events: none; }
-  .lead { position: absolute; left: 0; right: 0; display: flow-root; }
+  .lead, .tail { position: absolute; left: 0; right: 0; display: flow-root; }
 </style>

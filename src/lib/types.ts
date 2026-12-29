@@ -112,6 +112,8 @@ export interface Requestable {
   media_type: string; tmdb_id: number; title: string; year?: number; overview?: string; poster_path?: string; backdrop_path?: string;
   vote_average?: number; availability?: string; library_content_id?: string; request?: RequestState;
 }
+/** GET /requests/search. */
+export interface FoundPage { page: number; total_pages: number; results: Requestable[] }
 /** GET /requests/detail/{media_type}/{tmdb_id}. */
 export interface RequestDetail extends Requestable {
   tvdb_id?: number; imdb_id?: string; content_rating?: string; runtime?: number; number_of_seasons?: number; genres?: string[];
