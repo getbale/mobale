@@ -90,7 +90,7 @@
     pictured = false; leftAt = at ?? 0;
     playSettings.look().catch(() => { /* as they were */ });
     loading = true; problem = ''; starting = at ? `Resuming at ${clock(at)}` : 'Starting';
-    subtitles = []; subtitle = null; lines = []; words = ''; marks = []; pictures = null; next = null; before = null; chapters = []; nextUp = false; nextNo = false; skips = new Skips(); skipping = null;
+    subtitles = []; subtitle = null; lines = []; words = ''; marks = []; pictures = null; next = null; before = null; chapters = []; nextUp = false; nextNo = false; around = null; cameFrom = null; skips = new Skips(); skipping = null;
     try {
       const got = await ask<Watch>(watchPath(content, first.library));
       if (mine !== turn) return;
@@ -102,7 +102,7 @@
       version = whatPlays(files, got.playback_variants, chosen, u?.last_file_id).version as WatchVersion | null;
       if (!version) throw new ApiError(404, 'There’s no video for this yet.');
       length = version.duration_seconds ?? 0;
-      leftAt = at ?? u?.position_seconds ?? 0;
+      const stopped = leftAt = at ?? u?.position_seconds ?? 0;
       const resumes = !fromStart && !!u?.position_seconds && (u.is_in_progress || !u.played) && u.position_seconds < (length || Infinity) - 5
         && !startsOver(files, got.playback_variants, version, u);
       const from = at ?? (resumes ? resumeAt(u.position_seconds!) : 0);
@@ -110,7 +110,7 @@
       if (from) starting = `Resuming at ${clock(from)}`;
       const heard = chosen?.audio !== undefined && chosen.audio < (version.audio_tracks?.length ?? 0) ? chosen.audio : undefined;
       const v = await Viewing.start(version, from, quality, Math.min(screen.width, screen.height) * devicePixelRatio, heard);
-      if (mine !== turn) return void v.stop(leftAt);
+      if (mine !== turn) return void v.stop(stopped);
       viewing = v;
       sent = Date.now();
       version = files.find((x) => x.file_id === v.plan.effective_media_file_id) ?? version;
@@ -125,13 +125,16 @@
     }
   }
   async function extras(mine: number, got: Watch, v: WatchVersion) {
+    if (got.type === 'episode' && got.series_id) around = lookAround(mine, got);
     if (v.trickplay_available) {
       const p = await api<Trickplay>(`/watch/${encodeURIComponent(got.content_id)}/trickplay?${query({ file_id: v.file_id })}`).catch(() => null);
       if (mine === turn) pictures = p;
     }
-    if (got.type !== 'episode' || !got.series_id) return;
+  }
+  /** The episodes before and after this one. False: the server didn't say. */
+  async function lookAround(mine: number, got: Watch): Promise<boolean> {
     try {
-      const series = `/catalog/series/${encodeURIComponent(got.series_id)}/seasons`;
+      const series = `/catalog/series/${encodeURIComponent(got.series_id!)}/seasons`;
       const inside = { library_id: first.library };
       const read = async (n: number) => (await api<{ items: Episode[] }>(`${series}/${n}/episodes?${query({ still_width: 640, ...inside })}`)).items;
       const list = await read(got.season_number!);
@@ -147,7 +150,8 @@
         if (!earlier && p) earlier = (await read(p)).at(-1);
       }
       if (mine === turn) { if (after) next = after; if (earlier) before = earlier; }
-    } catch { /* no Up Next */ }
+      return true;
+    } catch { return false; }
   }
 
   // ---- the stream
@@ -289,10 +293,23 @@
     over();
   }
   /** At the end, or a skip to it: the next episode, its card waiting to be answered, or back to the page. */
-  function over() {
+  async function over() {
+    if (!next && around && !nextNo && atEnd !== 'off' && !(await nextKnown())) return;
     if (!next || nextNo || atEnd === 'off') return leave();
     if (atEnd === 'auto') return playNext();
     nextUp = true;
+  }
+
+  /** An episode that ended before the next one is known waits for it, 5 s at most, and asks again when the first question
+   *  failed (spec PL-11). False: the viewer has gone elsewhere meanwhile. */
+  async function nextKnown() {
+    const mine = turn, got = what!;
+    waiting = true;
+    const asked = async () => { if (!(await around)) await lookAround(mine, got); };
+    await Promise.race([asked(), new Promise((done) => setTimeout(done, 5000))]);
+    if (mine !== turn || !(video.ended || wanted === length)) return false;
+    waiting = false;
+    return true;
   }
 
   // ---- subtitles
@@ -317,10 +334,13 @@
       await change('track_change', wanted ?? t, { audio, ...(s && burnt(s) ? { subtitle: { id: s.track_id, index: s.combined_index } } : {}) });
     }
     if (!s?.url) return;
-    try {
-      const list = cues(await file(s.url));
-      if (mine === turn && subtitle === s) lines = list;
-    } catch { if (mine === turn && subtitle === s) { subtitle = null; ui.say('Those subtitles couldn’t be loaded'); } }
+    const still = () => mine === turn && subtitle === s;
+    const read = async () => { const list = cues(await file(s.url!)); if (still()) lines = list; };
+    // Ones that can't be loaded are asked for once more after 10 s (spec PL-13).
+    await read().catch(async () => {
+      await new Promise((done) => setTimeout(done, 10_000));
+      if (still()) await read().catch(() => { if (still()) { subtitle = null; ui.say('Those subtitles couldn’t be loaded'); } });
+    });
   }
 
   // ---- ten times a second
@@ -329,6 +349,10 @@
   let nextUp = $state(false); // the next episode's card shows
   let nextLeft = $state(0); // its countdown, with Auto-play
   let nextNo = $state(false);
+  /** The question for the episodes around this one: whether the server answered it. */
+  let around: Promise<boolean> | null = null;
+  /** The episode left for the next one, until that one is on screen: Back returns to it (spec PL-11). */
+  let cameFrom: { id: string; at: number; ended: boolean } | null = null;
   const endsAt = () => marks.find((m) => m.kind === 'credits' && m.start_seconds > length / 2)?.start_seconds ?? length - 30;
   function beat() {
     if (!video || loading || problem) return;
@@ -367,16 +391,27 @@
     nextUp = false;
     if (video.ended || wanted === length) leave();
   }
-  /** Back: an open menu, then a timed skip button (spec PL-6). False when neither was there. */
+  /** Back: an open menu, the next episode on its way, then a timed skip button (spec PL-6, PL-11). False when there was none. */
   function backInside() {
     if (panel) { back(); return true; }
+    if (cameFrom && !problem && !cameFrom.ended) { void open(cameFrom.id, false, cameFrom.at); nextNo = true; return true; }
     if (!skips.dismiss()) return false;
     skipping = null;
     return true;
   }
-  function playNext() { if (next) { recovered = 0; void open(next.content_id, true); } }
+  function playNext() { if (next) goOn(next, true); }
+  function goOn(e: Episode, fromStart: boolean) {
+    const was = { id, at: place(), ended: !!length && t >= length - 1 };
+    recovered = 0;
+    void open(e.content_id, fromStart);
+    cameFrom = was;
+  }
   /** The previous or next episode button: that episode, from where it was left, as Silo's web player opens it. */
-  function playEpisode(e: Episode) { recovered = 0; void open(e.content_id, false); }
+  function playEpisode(e: Episode) {
+    if (e === next) return goOn(e, false);
+    recovered = 0;
+    void open(e.content_id, false);
+  }
 
   // ---- controls
   let up = $state(false);
@@ -781,7 +816,7 @@
 <main onpointerupcapture={touched} class="player" class:tall class:up class:fill class:scrub={scrub !== null} class:menu={!!panel} aria-label={what?.title ?? first.title}>
   <!-- svelte-ignore a11y_media_has_caption -->
   <video bind:this={video} playsinline preload="auto"
-    onplaying={() => { slipped(); tell('playing'); on = true; waiting = false; wanted = null; pictured = true; if (loading) { loading = false; show(true); report(); } }}
+    onplaying={() => { slipped(); tell('playing'); on = true; waiting = false; wanted = null; pictured = true; cameFrom = null; if (loading) { loading = false; show(true); report(); } }}
     onplay={() => { on = true; tell('playing'); show(up); }} onpause={() => { on = false; if (!waiting) tell('paused'); if (!loading && !waiting) { show(true); report(); } }}
     onwaiting={() => (waiting = true)} oncanplay={() => (waiting = false)}
     onseeked={() => { wanted = null; waiting = false; report(); }}
@@ -840,7 +875,7 @@
   {#if loading || problem}
     <div class="start">
       {#if bg}<img class="back" src={bg} alt="" />{/if}
-      <button class="round" data-leave aria-label="Back" onclick={leave}><Icon name="back" /></button>
+      <button class="round" data-leave aria-label="Back" onclick={() => { if (!backInside()) leave(); }}><Icon name="back" /></button>
       <div class="in">
         {#if first.logo}<img class="mark" src={art(first.logo)} alt={first.title} />{:else}<div class="name two">{first.title}</div>{/if}
         {#if problem}
