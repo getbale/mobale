@@ -16,8 +16,19 @@ const MOST = 600;
 /** How long the page waits for the network before it opens the stored copy. */
 const PATIENCE = 4000;
 
+/** A file of the app itself. For one it doesn't have (yet, just after a new version went up) a host may send its page. */
+const right = (res) => res.ok && !(res.headers.get('content-type') ?? '').startsWith('text/html');
+
+// All of it or nothing: a version that isn't there whole is tried again by the browser later.
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(SHELL).then((c) => c.addAll(['/', ...CORE.map((f) => `/assets/${f}`)])));
+  event.waitUntil((async () => {
+    const files = CORE.map((f) => `/assets/${f}`);
+    const got = await Promise.all(files.map((f) => fetch(f)));
+    if (!got.every(right)) throw new TypeError('This version is not there whole yet');
+    const c = await caches.open(SHELL);
+    await c.addAll(['/']);
+    await Promise.all(files.map((f, k) => c.put(f, got[k])));
+  })());
 });
 
 // A new version takes over once no page of the old one is open, so an open page never loses a file it still needs;
@@ -63,7 +74,7 @@ async function file(r) {
   const hit = await c.match(r);
   if (hit) return hit;
   const res = await fetch(r);
-  if (res.ok && FILES.includes(new URL(r.url).pathname.slice('/assets/'.length))) await c.put(r, res.clone());
+  if (right(res) && FILES.includes(new URL(r.url).pathname.slice('/assets/'.length))) await c.put(r, res.clone());
   return res;
 }
 
