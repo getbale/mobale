@@ -45,7 +45,9 @@
   let loading = $state(true);
   let problem = $state('');
   let lost = false; // the server or the network was gone: the film goes on by itself once the server answers (spec ST-2a)
-  let rests = false; // the viewer paused it: loaded anew, it stays paused
+  // The viewer paused it, or the phone did (a call, headphones pulled out): loaded anew, it stays paused. A pause that comes
+  // with an error or an end is the browser's own and doesn't count.
+  let rests = false;
   let offset = 0; // player time + offset = time in the title
   let t = $state(0);
   let length = $state(0);
@@ -303,7 +305,7 @@
     if (have) video.currentTime = at - offset;
     else void change('seek_reanchor', at);
   }
-  function toggle() { if (video.paused) go(); else { video.pause(); } }
+  function toggle() { if (video.paused) go(); else { rests = true; video.pause(); } }
   function ended() {
     // A stream cut short is not the end.
     if (length && t < length - 15) return void change('seek_reanchor', t);
@@ -837,7 +839,7 @@
   <!-- svelte-ignore a11y_media_has_caption -->
   <video bind:this={video} playsinline preload="auto"
     onplaying={() => { slipped(); tell('playing'); on = true; waiting = false; wanted = null; pictured = true; cameFrom = null; if (loading) { loading = false; show(true); report(); } }}
-    onplay={() => { on = true; tell('playing'); show(up); }} onpause={() => { on = false; if (!video.ended && wanted !== length) rests = true; if (!waiting) tell('paused'); if (!loading && !waiting) { show(true); report(); } }}
+    onplay={() => { on = true; tell('playing'); show(up); }} onpause={() => { on = false; if (video.readyState && !video.error && !video.ended && wanted !== length) rests = true; if (!waiting) tell('paused'); if (!loading && !waiting) { show(true); report(); } }}
     onwaiting={() => (waiting = true)} oncanplay={() => (waiting = false)}
     onseeked={() => { wanted = null; waiting = false; report(); }}
     onended={ended} onerror={() => { if (fed) { fed.close(); fed = null; } if (!hls && video.getAttribute('src')) void failed(video.error?.code === 2 ? 'network_error' : 'decoder_error'); }}></video>
