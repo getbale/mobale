@@ -296,7 +296,7 @@ SYN = "When the harbor freezes over, a ferry pilot and a retired mapmaker follow
 EPS = ["1 Low Water", "2 The Second Bell", "3 Copper Wire", "4 All Hands"]
 
 
-def home(hero=False, top=False, loading=False, lang="en", **kw):
+def home(hero=False, menu_top=False, loading=False, lang="en", **kw):
     f = Phone(lang=lang, **kw)
     y = f.p["content_top"]
     cw, ra = f.s("home_section_continueWatching"), f.s("home_section_recentlyAdded")
@@ -331,7 +331,7 @@ def home(hero=False, top=False, loading=False, lang="en", **kw):
         if not hero:
             y = f.row(y, "poster", ra, [0, 1, 2], badges=True)
             y = f.row(y, "poster", "Ready to start", [8, 9, 10], badges=True)
-    if top:
+    if menu_top:
         bar = f.p["bar"]
         f.o.append(f"<div style='position:absolute;left:0;right:0;top:0;height:{f.p['content_top']}px;background:{f.bg}'></div>")
         g = f.t["top_bar_icon_size"]
@@ -1418,6 +1418,40 @@ def request_detail(state="new"):
     return f
 
 
+# ---- The server doesn't answer (Bale spec ui-components B.3 item 8, decision 72). A phone's bar has two buttons at its
+# end, Search and the profile: the pill is a gap left of both, where the phone's toasts are too.
+def bar_buttons(f):
+    """From the screen's edge to the gap before the top bar's own two buttons."""
+    return f.L + 2 * f.t["tab_height"] + f.p["touch_gap"] + f.M
+
+
+def offline_pill(f, words="Offline mode", style=""):
+    """The spec's pill; without words the icon alone, as round as the bar's buttons."""
+    u, d = f.t["u"], f.t["tab_height"]
+    pad = f"padding:0 {6 * u}px 0 {5 * u}px;" if words else f"width:{d}px;"
+    text = f"<span style='{f.font('body', 600)}white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>{E(words)}</span>" if words else ""
+    return (f"<div style='box-sizing:border-box;height:{d}px;min-width:0;{pad}display:flex;gap:{3 * u}px;align-items:center;justify-content:center;background:rgba(58,31,34,.94);"
+            f"border-radius:{d / 2}px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);{style}'>{icon('cloud-off', f.t['top_bar_icon_size'])}{text}</div>")
+
+
+def offline(state="bar", **kw):
+    """state: bar (the TV's place), short (there, with no room for the words), toast (a short notice in its place),
+    menu (above the bottom menu, as Silo's phone app has it)."""
+    f = home(**kw)
+    bar = f.p["bar"]
+    room = lambda what: (f"<div style='position:absolute;left:{f.L}px;right:{bar_buttons(f)}px;top:{bar['top']}px;height:{bar['height']}px;display:flex;gap:{f.M}px;align-items:center'>"
+                         f"<div style='visibility:hidden'>{f.wordmark()}</div>{what}</div>")  # the hidden wordmark keeps its own room
+    if state == "toast":
+        f.fixed.append(room(f"<div style='margin-left:auto;display:flex;gap:{f.S + f.t['u']}px;align-items:center;background:{f.c['surface']['panel']};border-radius:{2 * f.t['u']}px;padding:{f.S}px {f.M}px;"
+                            f"box-shadow:0 13px 44px rgba(0,0,0,.6);border-left:{f.t['u']}px solid {f.accent}'><span style='color:{f.accent};display:flex'>{icon('info', f.x['body']['size'])}</span>"
+                            f"<div style='{f.font('body', 600)}'>Can\u2019t reach the server.</div></div>"))
+    elif state == "menu":
+        f.fixed.append(f"<div style='position:absolute;left:{f.L}px;right:{f.L}px;top:{f.p['tabs']['top'] - f.S - f.t['tab_height']}px'>{offline_pill(f, 'Offline mode - tap to retry')}</div>")
+    else:
+        f.fixed.append(room(offline_pill(f, None if state == "short" else "Offline mode", "margin-left:auto;")))
+    return f
+
+
 # ---- Upcoming and missing episodes in a series' row (Bale spec behavior-spec PM-Series-11, ui-components B.4, decision 61).
 # On a phone nothing has focus: the date is on the card, and a tap on an episode that isn't here does nothing, as Select
 # on the TV. A tap on "6 missing" puts its episodes in its place.
@@ -1536,7 +1570,7 @@ SHEETS = {
     "search": lambda: [search().out("1 Just opened"), search("results").out("2 Results"), search("scrolled").out("3 Scrolled"), search("none").out("4 Nothing found")],
     "search-request": lambda: [search_request().out("1 Under the results"), search_request("none").out("2 Nothing in the library, still typing"),
                                search_request("filter").out("3 The last filter: Request")],
-    "home": lambda: [home().out("A (recommended)"), home(hero=True).out("B: with Bale's hero"), home(top=True).out("C: menu at the top")],
+    "home": lambda: [home().out("A (recommended)"), home(hero=True).out("B: with Bale's hero"), home(menu_top=True).out("C: menu at the top")],
     "library": lambda: [library().out("Movies"), library(scrolled=True, letters=True).out("Scrolled, letters open"), library(empty=True).out("Nothing matches the filters")],
     "detail": lambda: [movie().out("Movie"), series().out("Series"), series_scrolled().out("Series, scrolled")],
     "episode-tap": lambda: [episodes_open().out("1 Opens on the next episode", 180), episodes_picked().out("2 Tap episode 5: chosen; tap again to play", 180),
@@ -1566,6 +1600,8 @@ SHEETS = {
     "episodes-gone": lambda: [episodes_gone("airing").out("1 The next one isn't out yet", 180), episodes_gone("run").out("2 A gap in a season", 180),
                               episodes_gone("open").out("3 Tap \u201c6 missing\u201d", 180)],
     "settings-episodes": lambda: [settings_episodes().out("1 Settings: Audio language, Episodes"), settings_episodes(True).out("2 Tap Next episode"), player_more().out("3 The player's menu: Auto-play next")],
+    "offline": lambda: [offline().out("A: in the top bar, as on the TV"), offline("menu").out("B: above the menu, as Silo\u2019s phone app"),
+                        offline("toast").out("A: a short notice takes its place, 4 s"), offline("short", w=320, h=568, top=20, bottom=0).out("A at 320 wide: icon alone")],
     "states": lambda: [states().out("Touch"), menu().out("Press and hold a card")],
     "loading": lambda: [home(loading=True).out("Home"), library(loading=True).out("Library"), movie(loading=True).out("Detail")],
     "languages": lambda: [series("bg", lines=1).out("Bulgarian (longest button)"), movie("el", lines=2).out("Greek (longest caption)"), home(lang="ar").out("Arabic (mirrored)")],
