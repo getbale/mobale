@@ -171,7 +171,7 @@ class Phone:
                       f"<div style='width:{prog * 100:.0f}%;height:100%;border-radius:2px;background:{self.accent}'></div></div>")
         if state == "watched":
             d = self.t["watch_badge_size"]
-            inner += f"<div style='position:absolute;inset-inline-end:{self.S}px;top:{self.S}px;width:{d}px;height:{d}px;border-radius:50%;background:rgba(0,0,0,.6);display:grid;place-items:center'>{icon('check', 13, 2.4)}</div>"
+            inner += f"<div style='position:absolute;inset-inline-end:{self.S}px;top:{self.S}px;width:{d}px;height:{d}px;border-radius:50%;background:#00bc7d;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);display:grid;place-items:center'>{icon('check', 13, 2.4)}</div>"
         if play:  # Silo's phone apps: a play disc in the still's middle, a full touch target round it
             d = self.t["tab_height"] + self.S
             inner += (f"<div style='position:absolute;left:50%;top:50%;width:{d}px;height:{d}px;margin:-{d / 2}px 0 0 -{d / 2}px;border-radius:50%;background:rgba(255,255,255,.94);display:grid;place-items:center'>"
@@ -785,7 +785,7 @@ def settings(notes="row", groups=None):
             under = f"<div style='{f.font('caption')}color:{ter};margin:-{f.S}px 0 {f.M - f.S}px'>{E(note)}</div>" if notes == "row" else ""
             div = "border-top:1px solid rgba(255,255,255,.12);" if i else ""
             body += f"<div style='padding:0 {f.M}px;{div}'>{line}{under}</div>"
-        col += f"<div style='background:{f.c['surface']['panel']};border-radius:{f.t['radius']['card']}px;{f.font('body')}'>{body}</div>"
+        col += f"<div style='display:flow-root;background:{f.c['surface']['panel']};border-radius:{f.t['radius']['card']}px;{f.font('body')}'>{body}</div>"
         if notes == "group":
             col += f"<div style='{f.font('caption')}color:{ter};padding:{f.S}px {f.M}px 0'>{E(foot[name])}</div>"
         col += f"<div style='height:{f.G}px'></div>"
@@ -1373,6 +1373,96 @@ def request_detail(state="new"):
     return f
 
 
+# ---- Upcoming and missing episodes in a series' row (Bale spec behavior-spec PM-Series-11, ui-components B.4, decision 61).
+# On a phone nothing has focus: the date is on the card, and a tap on an episode that isn't here does nothing, as Select
+# on the TV. A tap on "6 missing" puts its episodes in its place.
+def gone_card(f, x, y, seed, over, line, title, sub, missing=False, still=False):
+    """The spec's date card: the still at 33 %, or the wide art blurred and at 50 %; gray when missing."""
+    slot, h = f.p["row"]["wide"], f.p["row_art"]["wide"]
+    w, u = slot["width"], f.t["u"]
+    look = f"brightness({.33 if still else .5})" + ("" if still else f" blur({2 * u}px)") + (" grayscale(1)" if missing else "")
+    one = "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"
+    f.a(x, y, w, h, f"border-radius:{f.t['radius']['card']}px;overflow:hidden;background:rgba(255,255,255,.06)",
+        f"<div style='position:absolute;inset:0;filter:{look}'>{art(seed, 320, 180)}</div>"
+        f"<div style='position:absolute;inset:0;padding:0 {f.S}px;display:flex;flex-direction:column;justify-content:center;gap:{u}px;text-align:center'>"
+        f"<div style='{f.font('heading', 600)}{one}'>{E(over)}</div><div style='{f.font('body')}color:{f.c['text']['secondary']};{one}'>{E(line)}</div></div>")
+    f.a(x, y + h + f.S, w, None, "", f"<div style='{f.font('body')}color:{f.c['text']['tertiary']};{one}'>{E(title)}</div><div style='{f.font('caption')}color:{f.c['text']['quaternary']};{one}'>{E(sub) or '&nbsp;'}</div>")
+
+
+def episodes_gone(state):
+    """state: airing (the next one is here, the one after isn't out yet), run (a season with a gap), open (the run tapped)."""
+    f = Phone()
+    y = f.p["line"]
+    cy = y + f.t["tab_height"] + f.M
+    slot, h = f.p["row"]["wide"], f.p["row_art"]["wide"]
+    at = lambda i: f.L + i * slot["pitch"]
+    tabs = lambda on: f.pills(y, [f.pill(f"Season {n}", sel=n == on, shade=.4 if n == 2 else None) for n in (1, 2, 3, 4)])
+    if state == "airing":
+        episode_hero(f, 4, True)
+        tabs(2)
+        f.card(at(0), cy, slot["width"], h, "wide", 4, "4 All Hands", "21 min left", .6, "picked", play=True)
+        gone_card(f, at(1), cy, 6, "In 7 days", "Tue, Jan 5", "5 Thin Ice", "")
+    else:
+        episode_hero(f, 4, True)
+        tabs(3)
+        if state == "run":
+            f.card(at(0), cy, slot["width"], h, "wide", 3, "3 Copper Wire", "48 min")
+            gone_card(f, at(1), cy, 5, "6 missing", "Oct 18 \u2013 Nov 22, 2024", "4\u20139 Show all", "", missing=True, still=True)
+        else:
+            gone_card(f, at(0), cy, 5, "Missing", "Aired Oct 18, 2024", "4 The Long Platform", "", missing=True, still=True)
+            gone_card(f, at(1), cy, 11, "Missing", "Aired Oct 25, 2024", "5 Second Thaw", "", missing=True, still=True)
+    f.backbar()
+    return f
+
+
+# ---- Episodes in Settings and Auto-play next in the player (Bale spec ui-pages Settings: Playback, Episodes and Audio;
+# behavior-spec PL-11, PL-12, PM-Settings-7). A phone's Settings has one page, so they are groups on it.
+EPISODES = [("Next episode", "Profile setting \u00b7 Auto-play", "\u203a", "What happens when an episode ends."),
+            ("Skip intros", "Profile setting \u00b7 Ask", "\u203a", "Ask shows a button for 10 seconds."),
+            ("Skip credits", "Profile setting \u00b7 Off", "\u203a", "On goes straight past the credits.")]
+NEXT = [("Use profile setting", "Auto-play. The same on every device."), ("Auto-play", "The next episode starts after a countdown."),
+        ("Ask", "The next episode is offered, and waits for you."), ("Off", "The player closes when the episode ends.")]
+
+
+def choice_rows(f, choices, chosen):
+    bh, ter, rows = f.t["button_height"], f.c["text"]["quaternary"], ""
+    for i, (label, note) in enumerate(choices):
+        on = i == chosen
+        mark = icon("check", 20, stroke=2.5, color=ACC["text"]) if on else ""
+        div = "border-top:1px solid rgba(255,255,255,.12);" if i else ""
+        rows += (f"<div style='padding:0 {f.M}px;{div}'><div style='height:{bh}px;display:flex;align-items:center;gap:{f.S}px;{f.font('body')}'>"
+                 f"<span style='flex:1;color:{ACC['text'] if on else '#fff'}'>{E(label)}</span>{mark}</div>"
+                 f"<div style='{f.font('caption')}color:{ter};margin:-{f.S}px 0 {f.M - f.S}px'>{E(note)}</div></div>")
+    return rows
+
+
+def settings_episodes(pick=False):
+    language = ("Audio language", "Original language", "\u203a", "The sound a title starts with, when it has it.")
+    groups = [GROUPS[0], ("Audio", [language, ("Dolby and DTS sound", SOUND[0][0], "\u203a", SOUND_NOTE)]), ("Episodes", EPISODES), *GROUPS[1:]]
+    f = settings(groups=groups)
+    if pick:
+        sheet(f, "Next episode", choice_rows(f, NEXT, 0), "This phone's choice; other devices keep theirs.")
+    return f
+
+
+def player_more():
+    """The player's More menu upright, with the new row."""
+    f = Phone()
+    f.bg = "#000"
+    vh = f.W * 9 / 16
+    f.a(0, (f.H - vh) / 2, f.W, vh, "overflow:hidden", art(5, 640, 360))
+    groups = [("Picture", [("Picture size", "Fit"), ("Speed", "Normal")]), ("Subtitles", [("Size", "Normal"), ("Timing", "0.0 s")]),
+              ("This session", [("Sleep timer", "Off"), ("Auto-play next", "On"), ("Skip intros", "Ask"), ("Playback info", None)])]
+    body = ""
+    for name, rows in groups:
+        body += f"<div style='{f.font('caption')}letter-spacing:.2em;text-transform:uppercase;color:{f.c['text']['tertiary']};margin-top:{f.M}px'>{name}</div>"
+        body += "".join(f"<div style='height:{f.t['button_height']}px;display:flex;align-items:center;gap:{f.S}px;{f.font('body')}'><span style='flex:1'>{E(k)}</span>"
+                        + (f"<span style='color:{f.c['text']['tertiary']}'>{E(v)}</span>" if v else "") + "</div>" for k, v in rows)
+    f.fixed.append(f"<div style='position:absolute;left:0;right:0;bottom:0;padding:{70 + f.M}px {f.L}px {f.H - f.BOT + f.S}px;background:linear-gradient(transparent,rgba(0,0,0,.82) 70px)'>"
+                   f"<div style='{f.font('heading', 600)}'>Playback</div>{body}</div>")
+    return f
+
+
 def zoom(f, label, x, y, w, h, z=3):
     """A close look at part of a phone, z times larger."""
     inner = f.out("").split("<div class=cap></div>", 1)[1].rsplit("</div>", 1)[0]
@@ -1426,6 +1516,9 @@ SHEETS = {
                          requests_page(hold=True).out("3 Press and hold your request"), requests_page(empty=True).out("4 Nothing requested, nothing to discover")],
     "request-detail": lambda: [request_detail().out("1 A title not in the library"), request_detail("sent").out("2 Tap Request"),
                                request_detail("theirs").out("3 Someone else asked for it")],
+    "episodes-gone": lambda: [episodes_gone("airing").out("1 The next one isn't out yet", 180), episodes_gone("run").out("2 A gap in a season", 180),
+                              episodes_gone("open").out("3 Tap \u201c6 missing\u201d", 180)],
+    "settings-episodes": lambda: [settings_episodes().out("1 Settings: Audio language, Episodes"), settings_episodes(True).out("2 Tap Next episode"), player_more().out("3 The player's menu: Auto-play next")],
     "states": lambda: [states().out("Touch"), menu().out("Press and hold a card")],
     "loading": lambda: [home(loading=True).out("Home"), library(loading=True).out("Library"), movie(loading=True).out("Detail")],
     "languages": lambda: [series("bg", lines=1).out("Bulgarian (longest button)"), movie("el", lines=2).out("Greek (longest caption)"), home(lang="ar").out("Arabic (mirrored)")],
