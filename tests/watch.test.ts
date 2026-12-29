@@ -90,3 +90,29 @@ test('a changed connection asks anew: the question on its way counts for nothing
   assert.equal(at.asked, 2);
   mock.timers.reset();
 });
+
+test('a connection that has just changed may need a moment: tried again after 1, 2 and 4 s, then every 8 s', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const { at, watch } = made(false);
+  watch.start();
+  await settled();
+  watch.anew();
+  await settled();
+  for (const [after, asked] of [[1_000, 3], [2_000, 4], [4_000, 5], [8_000, 6]] as const) {
+    mock.timers.tick(after - 1); await settled();
+    assert.equal(at.asked, asked - 1);
+    mock.timers.tick(1); await settled();
+    assert.equal(at.asked, asked);
+  }
+  // An answer ends the quick tries.
+  watch.anew(); at.up = true;
+  await settled();
+  mock.timers.tick(1_000); await settled();
+  const asked = at.asked;
+  at.up = false;
+  mock.timers.tick(20_000); await settled();
+  mock.timers.tick(7_999); await settled();
+  assert.equal(at.asked, asked + 1);
+  watch.stop();
+  mock.timers.reset();
+});

@@ -173,10 +173,11 @@ async function signed<T>(run: (s: Session, headers: Record<string, string>) => P
   }
 }
 /** Artwork links are signed; the server's own start with "/". */
-/** Whether the signed-in server answers as a Silo server does. Silo's apps ask the same, and wait as long. */
+/** Whether the signed-in server answers as a Silo server does. Silo's apps ask the same, and wait as long. Just after the
+ * phone lost its connection a question can hang on the one that is gone, so then the wait is short. */
 export async function answers() {
   try {
-    const r = await fetch(`${store.session?.base ?? ''}/api/v2/system/info`, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(6000) });
+    const r = await fetch(`${store.session?.base ?? ''}/api/v2/system/info`, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(navigator.onLine ? 6000 : 1000) });
     return r.ok && typeof (await r.json()).api_major === 'number';
   } catch { return false; }
 }

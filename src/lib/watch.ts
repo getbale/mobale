@@ -3,6 +3,8 @@
 
 /** How long until it is asked again, in ms. */
 export const WAITS = { answers: 20_000, silent: 8_000 };
+/** The first waits after the phone's connection changed: the first question may come before it works. */
+const SOON = [1_000, 2_000, 4_000];
 
 export class Watch {
   #ask: () => Promise<boolean>;
@@ -11,6 +13,7 @@ export class Watch {
   #stay: object | null = null;
   #asking: Promise<boolean> | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
+  #soon: number[] = [];
 
   /** `ask`: whether the server answers. `told`: hears that each time, and null (nobody knows) once Mobale leaves the screen. */
   constructor(ask: () => Promise<boolean>, told: (answers: boolean | null) => void) { this.#ask = ask; this.#told = told; }
@@ -23,6 +26,7 @@ export class Watch {
   stop() {
     this.#stay = this.#asking = null;
     clearTimeout(this.#timer);
+    this.#soon = [];
     this.#told(null);
   }
   /** The phone's connection changed: the question on its way counts for nothing, and the server is asked again. */
@@ -30,6 +34,7 @@ export class Watch {
     if (!this.#stay) return;
     this.#stay = {};
     this.#asking = null;
+    this.#soon = [...SOON];
     void this.look();
   }
   /** Asks now, and says whether the server answers. One question at a time: with one on its way, that one's answer. */
@@ -42,7 +47,8 @@ export class Watch {
       if (this.#stay !== stay) return true;
       this.#asking = null;
       this.#told(answers);
-      this.#timer = setTimeout(() => void this.look(), answers ? WAITS.answers : WAITS.silent);
+      if (answers) this.#soon = [];
+      this.#timer = setTimeout(() => void this.look(), answers ? WAITS.answers : this.#soon.shift() ?? WAITS.silent);
       return answers;
     })());
   }
