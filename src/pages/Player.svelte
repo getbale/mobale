@@ -3,7 +3,7 @@
   import type HlsType from 'hls.js';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { ask, early, watchPath } from '../lib/ahead.ts';
-  import { api, ApiError, art, explain, media, offline, query, words as file } from '../lib/api.svelte.ts';
+  import { api, ApiError, art, explain, media, offline, passing, query, words as file } from '../lib/api.svelte.ts';
   import { piecesFor, Viewing, whole, type Change } from '../lib/playback.ts';
   import { Pieces, PiecesFailure, warm } from '../lib/pieces.ts';
   import { pictureDecoder, picturePart, typicalCodec } from '../lib/decoder.ts';
@@ -12,6 +12,7 @@
   import { follow, type Way } from '../lib/held.ts';
   import { clock, code, DOT, language } from '../lib/text.ts';
   import type { Chapter, Episode, Marker, Plan, Season, Subtitle, Track, Trickplay, Watch, WatchVersion } from '../lib/types.ts';
+  import { reach, whenBack } from '../lib/reach.svelte.ts';
   import { resumeAt } from '../lib/playRules.ts';
   import { playSettings } from '../lib/playSettings.svelte.ts';
   import { Skips, type IntroMode, type SkipButton } from '../lib/skips.ts';
@@ -43,7 +44,8 @@
   let starting = $state('Starting');
   let loading = $state(true);
   let problem = $state('');
-  let lost = false; // the problem is the network: try again by itself once the phone is back online
+  let lost = false; // the server or the network was gone: the film goes on by itself once the server answers (spec ST-2a)
+  let rests = false; // the viewer paused it: loaded anew, it stays paused
   let offset = 0; // player time + offset = time in the title
   let t = $state(0);
   let length = $state(0);
@@ -86,6 +88,7 @@
     tell('playing');
     if (last) void last.stop(place());
     detach();
+    if (content !== id) rests = false;
     id = content;
     pictured = false; leftAt = at ?? 0;
     playSettings.look().catch(() => { /* as they were */ });
@@ -121,7 +124,7 @@
       void extras(mine, got, version);
       nowPlaying();
     } catch (e) {
-      if (mine === turn) { problem = explain(e); lost = offline(e); tell('none'); }
+      if (mine === turn) stuck(explain(e), e);
     }
   }
   async function extras(mine: number, got: Watch, v: WatchVersion) {
@@ -199,7 +202,7 @@
         hls.on(Hls.Events.BUFFER_CODECS, (_, d) => { hlsPicture = picturePart((d.video ?? d.audiovideo)?.codec) || hlsPicture; });
         hls.loadSource(url);
         hls.attachMedia(video);
-        return go();
+        return ready();
       }
     }
     if (piecesFor(plan, version)) {
@@ -220,7 +223,7 @@
       // The file's own time starts at its first timestamp (protocol v3 §5), as in the loadedmetadata case below.
       offset -= p.first;
       p.start(start + p.first);
-      return go();
+      return ready();
     }
     video.addEventListener('loadedmetadata', () => {
       if (viewing?.plan !== plan) return;
@@ -229,9 +232,18 @@
       if (start) video.currentTime = start - (plan.delivery === 'original_http' ? offset - plan.timeline.timeline_offset_seconds : 0);
     }, { once: true });
     video.src = url;
-    go();
+    ready();
+  }
+  /** The stream is there: it plays, or shows its picture when the viewer had paused it, as in Silo's app. */
+  function ready() {
+    if (!rests) return go();
+    video.playbackRate = speed;
+    on = waiting = false;
+    tell('paused');
+    if (loading) { loading = false; show(true); report(); }
   }
   function go() {
+    rests = false;
     video.playbackRate = speed;
     // A browser that won't start by itself shows Play instead.
     video.play().catch((e) => { if (e?.name === 'NotAllowedError') { loading = false; show(true); tell('paused'); } });
@@ -243,9 +255,16 @@
     viewing.stop(pictured ? at : leftAt);
     viewing = null;
     detach();
+    stuck('This video stopped playing.');
+  }
+  /** No film, and why. When the server or the network was gone, it goes on by itself once the server answers again. */
+  function stuck(why: string, e?: unknown) {
+    const mine = turn;
+    problem = why;
     tell('none');
-    problem = 'This video stopped playing.';
-    lost = false;
+    lost = offline(e);
+    if (lost) void reach.missed(e);
+    else if (passing(e)) void reach.look().then((here) => { if (!here && mine === turn) lost = true; });
   }
   async function change(op: Change, at: number, tracks?: { audio?: Track; subtitle?: Track }, why?: string) {
     const v = viewing;
@@ -263,10 +282,8 @@
     const status = e instanceof ApiError ? e.status : 0;
     if (status === 410) { ui.say('Stopped by the server'); return leave(); }
     if (status === 404 && recovered++ < 3) return void open(id, false, at);
-    problem = explain(e);
-    lost = offline(e);
     detach();
-    tell('none');
+    stuck(explain(e), e);
   }
   function report() {
     const v = viewing;
@@ -764,18 +781,16 @@
     ];
     for (const [a, f] of acts) try { m.setActionHandler(a, f); } catch { /* not on this phone */ }
   }
-  function again() {
+  function resume() {
     recovered = 0;
-    lost = online = false;
+    lost = false;
     void open(id, false, t || undefined);
   }
-  /** Back online after the server couldn't be reached: as if Try again were pressed, once the player can be seen. */
-  let online = false;
-  function resume() {
-    if (!online || !problem || !lost || (document.hidden && !document.pictureInPictureElement)) return;
-    again();
-  }
-  const connected = () => { online = !!problem && lost; resume(); };
+  function again() { rests = false; resume(); }
+  // The server is asked only while Mobale is on screen, so nothing starts on a locked phone. The small window can be seen
+  // then too: there the phone being online again has to do.
+  whenBack(() => { if (problem && lost) resume(); });
+  function online() { if (problem && lost && document.hidden && document.pictureInPictureElement) resume(); }
   function keys(e: KeyboardEvent) {
     if (e.key === 'Escape') { if (!document.fullscreenElement && !backInside()) leave(); else if (panel) back(); }
     else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); toggle(); show(true); }
@@ -789,8 +804,8 @@
     const timer = setInterval(beat, 100);
     const still = canTurn ? follow(turned) : null;
     screen.orientation?.addEventListener('change', slipped);
-    addEventListener('online', connected);
-    return () => { removeEventListener('online', connected); screen.orientation?.removeEventListener('change', slipped); clearTimeout(regrip); clearInterval(timer); still?.(); };
+    addEventListener('online', online);
+    return () => { removeEventListener('online', online); screen.orientation?.removeEventListener('change', slipped); clearTimeout(regrip); clearInterval(timer); still?.(); };
   });
   onDestroy(() => {
     turn++;
@@ -815,14 +830,14 @@
 </script>
 
 <svelte:window bind:innerWidth={w} bind:innerHeight={h} onkeydown={keys} onpagehide={() => { viewing?.stop(place()); }} onorientationchange={stay} />
-<svelte:document onfullscreenchange={onfullscreen} onvisibilitychange={() => { if (document.hidden) report(); else resume(); if (said === 'paused') tell(said); }} />
+<svelte:document onfullscreenchange={onfullscreen} onvisibilitychange={() => { if (document.hidden) report(); if (said === 'paused') tell(said); }} />
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <main onpointerupcapture={touched} class="player" class:tall class:up class:fill class:scrub={scrub !== null} class:menu={!!panel} aria-label={what?.title ?? first.title}>
   <!-- svelte-ignore a11y_media_has_caption -->
   <video bind:this={video} playsinline preload="auto"
     onplaying={() => { slipped(); tell('playing'); on = true; waiting = false; wanted = null; pictured = true; cameFrom = null; if (loading) { loading = false; show(true); report(); } }}
-    onplay={() => { on = true; tell('playing'); show(up); }} onpause={() => { on = false; if (!waiting) tell('paused'); if (!loading && !waiting) { show(true); report(); } }}
+    onplay={() => { on = true; tell('playing'); show(up); }} onpause={() => { on = false; if (!video.ended && wanted !== length) rests = true; if (!waiting) tell('paused'); if (!loading && !waiting) { show(true); report(); } }}
     onwaiting={() => (waiting = true)} oncanplay={() => (waiting = false)}
     onseeked={() => { wanted = null; waiting = false; report(); }}
     onended={ended} onerror={() => { if (fed) { fed.close(); fed = null; } if (!hls && video.getAttribute('src')) void failed(video.error?.code === 2 ? 'network_error' : 'decoder_error'); }}></video>
