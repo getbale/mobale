@@ -38,7 +38,8 @@ export interface Season {
 }
 export interface Episode {
   content_id: string; season_number: number; episode_number: number; title: string; overview?: string; runtime?: number;
-  still_url?: string; still_thumbhash?: string;
+  still_url?: string; still_thumbhash?: string; /** The last one, when its file holds several. */ episode_number_end?: number;
+  /** False: the picture is its series'. */ still_is_episode_still?: boolean; air_date?: string;
   user_data?: { position_seconds?: number; duration_seconds?: number; is_in_progress?: boolean; played?: boolean };
 }
 export interface Section {

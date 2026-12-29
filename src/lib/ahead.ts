@@ -3,7 +3,7 @@
 // on mobile data never fetches what nobody asked for. Each early answer is used once, while fresh.
 import { api, query, store } from './api.svelte.ts';
 import { px, screen } from './screen.svelte.ts';
-import type { Item } from './types.ts';
+import type { Item, Season } from './types.ts';
 
 /** How long an early answer stands in for asking again. */
 const FRESH = 30_000;
@@ -11,15 +11,16 @@ const kept = new Map<string, { at: number; answer: Promise<unknown> }>();
 // The person's, so an answer for another profile is never used.
 const key = (path: string) => `${store.session?.base} ${store.session?.profile?.id} ${path}`;
 
-/** Starts `path` now, unless it was started a moment ago. */
-export function early(path: string) {
+/** Starts `path` now, unless it was started a moment ago; the answer on its way. */
+export function early<T>(path: string): Promise<T> {
   const now = Date.now();
   for (const [k, v] of kept) if (now - v.at >= FRESH) kept.delete(k);
-  const k = key(path);
-  if (kept.has(k)) return;
-  const answer = api(path);
+  const k = key(path), got = kept.get(k);
+  if (got) return got.answer as Promise<T>;
+  const answer = api<T>(path);
   answer.catch(() => { if (kept.get(k)?.answer === answer) kept.delete(k); });
   kept.set(k, { at: now, answer });
+  return answer;
 }
 
 /** `path`'s answer: the one started early when there is a fresh one, else a new request. */
@@ -38,6 +39,9 @@ export const detailPath = (id: string, library?: string) => {
 export const seasonsPath = (id: string, library?: string) => `/catalog/series/${encodeURIComponent(id)}/seasons?${query({ include_artwork: 'false', library_id: library })}`;
 export const episodesPath = (id: string, season: number, library?: string) =>
   `/catalog/series/${encodeURIComponent(id)}/seasons/${season}/episodes?${query({ still_width: px(screen.at.wide), library_id: library })}`;
+/** A season's episodes without a file, by the season's own id. A server that can't name them refuses. */
+export const gapsPath = (season: string, library?: string) =>
+  `/catalog/items/${encodeURIComponent(season)}/unavailable-episodes?${query({ still_width: px(screen.at.wide), library_id: library })}`;
 export const watchPath = (id: string, library?: string) => `/watch/${encodeURIComponent(id)}${library ? `?${query({ library_id: library })}` : ''}`;
 
 /** The title a card opens: an episode's or a season's series, else the item itself. */
@@ -50,8 +54,10 @@ export function aheadTitle(i: Item, library?: string) {
   kinds.set(id, id !== i.content_id || i.type === 'series' ? 'series' : i.type);
   early(detailPath(id, library));
   if (i.type !== 'series' && !i.series_id) return;
-  early(seasonsPath(id, library));
-  if ((i.type === 'episode' || i.type === 'season') && i.season_number !== undefined) early(episodesPath(id, i.season_number, library));
+  const seasons = early<{ items: Season[] }>(seasonsPath(id, library));
+  if ((i.type !== 'episode' && i.type !== 'season') || i.season_number === undefined) return;
+  early(episodesPath(id, i.season_number, library));
+  void seasons.then((r) => { const s = r.items.find((x) => x.season_number === i.season_number); if (s) early(gapsPath(s.content_id, library)); }, () => {});
 }
 /** What the cards said of the titles pressed so far, for the shape of a page that is still loading. */
 const kinds = new Map<string, string>();
