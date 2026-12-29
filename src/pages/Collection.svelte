@@ -4,6 +4,7 @@
   // its library's Collections, as the web app reads them (useCollectionPageHeader); a profile's own has neither here.
   import { api } from '../lib/api.svelte.ts';
   import { screen } from '../lib/screen.svelte.ts';
+  import { count } from '../lib/text.ts';
   import type { CollectionTab, CuratedCollection } from '../lib/types.ts';
   import { ui, type Route } from '../lib/ui.svelte.ts';
   import Grid from '../ui/Grid.svelte';
@@ -42,7 +43,7 @@
       <div class="about" role="button" tabindex="0" onclick={reader} onkeydown={(e) => e.key === 'Enter' && reader()}>{about.description}</div>
     {/if}
   </div>
-  <div class="count q">{total === null ? ' ' : total ? `${total.toLocaleString()} ${total === 1 ? 'title' : 'titles'}` : 'Nothing in this collection yet.'}</div>
+  <div class="count q">{total === null ? ' ' : total ? `${count(total)} ${total === 1 ? 'title' : 'titles'}` : 'Nothing in this collection yet.'}</div>
 {/snippet}
 
 <Grid {query} library={query.library_id} top={0} foot="var(--bottom)" bind:total bind:y {lead}>

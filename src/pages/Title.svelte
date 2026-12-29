@@ -358,7 +358,7 @@
     {#if d.cast?.length}
       <Row title="Cast &amp; Crew" count={d.cast.length > s.grid.count ? d.cast.length : undefined}>
         {#each d.cast.slice(0, 40) as c, k (k)}
-          <button class="card person" style:width="{s.cast}px" disabled={!c.person_id} onclick={() => openPerson(c.person_id!)}>
+          <button class="card person" style:width="{s.cast}px" onclick={() => (c.person_id ? openPerson(c.person_id) : ui.say('This couldn’t open'))}>
             <span class="pic"><Pic src={c.photo_url} hash={c.photo_thumbhash} fallback={c.name.slice(0, 1)} /></span>
             <span class="ti one">{c.name}</span><span class="su one">{c.character ?? ' '}</span>
           </button>

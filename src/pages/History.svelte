@@ -2,6 +2,7 @@
   // What this profile has watched, as Silo's web app lists it (catalog source "history"): movies and series, a series
   // once, by its latest watched episode. Opened from the profile menu (spec: ui-components, Profile menu).
   import { untrack } from 'svelte';
+  import { count } from '../lib/text.ts';
   import { marks, ui } from '../lib/ui.svelte.ts';
   import Grid from '../ui/Grid.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -22,7 +23,7 @@
 
 {#snippet lead()}
   <div class="count">
-    <span>{total === null ? '' : `${total.toLocaleString()} ${total === 1 ? 'title' : 'titles'}`}</span>
+    <span>{total === null ? '' : `${count(total)} ${total === 1 ? 'title' : 'titles'}`}</span>
     <button onclick={pickSort}>{SORTS.find(([v]) => v === sort)?.[1]} <Icon name="down" size={13} /></button>
   </div>
 {/snippet}

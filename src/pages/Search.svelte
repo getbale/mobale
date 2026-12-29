@@ -7,6 +7,7 @@
   import { requests } from '../lib/requestCalls.svelte.ts';
   import { RequestSearch } from '../lib/requestSearch.svelte.ts';
   import { screen } from '../lib/screen.svelte.ts';
+  import { count } from '../lib/text.ts';
   import type { Person } from '../lib/types.ts';
   import { openPerson, ui } from '../lib/ui.svelte.ts';
   import Grid from '../ui/Grid.svelte';
@@ -92,7 +93,7 @@
       {/each}
     </Row>
   {/if}
-  {#if total !== 0}<div class="head"><h2>Titles</h2>{#if total}<small>{total.toLocaleString()}</small>{/if}</div>
+  {#if total !== 0}<div class="head"><h2>Titles</h2>{#if total}<small>{count(total)}</small>{/if}</div>
   {:else if !people?.length}<div class="none">{@render nothing('You can request a title below.')}</div>{/if}
 {/snippet}
 {#snippet tail()}

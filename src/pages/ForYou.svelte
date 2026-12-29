@@ -3,7 +3,7 @@
   import { api, query } from '../lib/api.svelte.ts';
   import { GAP } from '../lib/layout.ts';
   import { px, screen } from '../lib/screen.svelte.ts';
-  import { VIDEO } from '../lib/text.ts';
+  import { count, VIDEO } from '../lib/text.ts';
   import type { Item } from '../lib/types.ts';
   import { marks, ui } from '../lib/ui.svelte.ts';
   import Card from '../ui/Card.svelte';
@@ -37,17 +37,18 @@
     failed = null;
     try {
       const r = await api<{ items: Suggestions[] }>(`/recommendations/discover?${query({ poster_width: px(screen.at.poster) })}`);
-      rows = r.items
+      const fresh = r.items
         .map((x) => ({ ...x, title: x.kind === 'for-you-main' ? 'Top Picks' : x.title,
           items: x.items.filter((i, k, all) => VIDEO.includes(i.type) && all.findIndex((o) => o.content_id === i.content_id) === k) }))
         .filter((x) => x.items.length)
         .sort((a, b) => Number(b.kind === 'for-you-main') - Number(a.kind === 'for-you-main'));
+      if (JSON.stringify(rows) !== JSON.stringify(fresh)) rows = fresh;
       loaded = Date.now();
     } catch (e) { if (!rows) failed = e; }
     loading = false;
   }
-  // Each visit to an empty page asks again: watching something may have given the server an idea.
-  $effect(() => { if (active) untrack(() => { if (!rows?.length) load(); }); });
+  // The rows are read again on each return, behind the cards shown (spec RT-4).
+  $effect(() => { if (active) untrack(load); });
   $effect(() => { if (ui.played) untrack(load); });
   // Watchlist and Favorites are read again on each return, and after a change, behind the cards shown.
   $effect(() => { marks.changed; ui.played; if (active) untrack(() => { void grid?.refresh(); }); });
@@ -60,7 +61,7 @@
 
 {#snippet lead()}
   <div class="count">
-    <span>{total === null ? '' : `${total.toLocaleString()} ${total === 1 ? 'title' : 'titles'}`}</span>
+    <span>{total === null ? '' : `${count(total)} ${total === 1 ? 'title' : 'titles'}`}</span>
     <button onclick={pickSort}>{SORTS.find(([v]) => v === sort)?.[1]} <Icon name="down" size={13} /></button>
   </div>
 {/snippet}

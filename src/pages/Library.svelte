@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, explain } from '../lib/api.svelte.ts';
   import { shelves as shelvesOf, type Shelf } from '../lib/collections.ts';
+  import { count } from '../lib/text.ts';
   import type { CollectionTab, Library } from '../lib/types.ts';
   import { ui } from '../lib/ui.svelte.ts';
   import Grid from '../ui/Grid.svelte';
@@ -121,7 +122,7 @@
   <div class="lib" bind:clientHeight={head}>
     <div class="head name">
       <button onclick={pickLibrary}><h1 class="one">{library.name}</h1><Icon name="down" /></button>
-      <span class="q one">{collections.toLocaleString()} {collections === 1 ? 'collection' : 'collections'}</span>
+      <span class="q one">{count(collections)} {collections === 1 ? 'collection' : 'collections'}</span>
     </div>
   </div>
 {:else if library && showing === 'wait'}<div class="sweep"></div>
@@ -135,7 +136,7 @@
   <div class="lib" bind:clientHeight={head}>
     <div class="head name">
       <button onclick={pickLibrary}><h1 class="one">{library.name}</h1><Icon name="down" /></button>
-      {#if total !== null}<span class="q one">{total.toLocaleString()} {total === 1 ? 'title' : 'titles'}</span>{/if}
+      {#if total !== null}<span class="q one">{count(total)} {total === 1 ? 'title' : 'titles'}</span>{/if}
     </div>
     <div class="pills">
       <button class="pill" onclick={pickSort}>Sort · {SORTS.find(([v]) => v === sort)?.[1]} <Icon name="down" size={13} /></button>

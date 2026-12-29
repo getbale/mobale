@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { api, HOME, query, store } from '../lib/api.svelte.ts';
   import { px, screen } from '../lib/screen.svelte.ts';
   import { VIDEO } from '../lib/text.ts';
@@ -23,6 +23,10 @@
   let loaded = 0;
   let loading = false;
   let stale = false; // something changed while the rows were being read
+  // A first load that failed is tried again by itself after 1, 2 and 4 s, behind the error (spec ST-2).
+  let tries = 0;
+  let later = 0;
+  onDestroy(() => clearTimeout(later));
   // The last visit tells whether a hero is coming, so its place is right while it loads.
   let expectHero = $state(false);
   try { expectHero = localStorage.getItem('mobale.hero') === '1'; } catch { /* not remembered */ }
@@ -37,11 +41,13 @@
     if (kept?.who === who && Date.now() - kept.at < KEEP) sections = kept.sections;
   } catch { /* nothing kept */ }
 
-  async function load() {
+  /** `quiet`: an error shown stays until there is something better. */
+  async function load(quiet = false) {
     if (loading) { stale = true; return; }
+    clearTimeout(later);
     loading = true;
     stale = false;
-    failed = null;
+    if (!quiet) failed = null;
     try {
       const s = screen.at;
       const r = await api<{ sections: Section[] }>(`/home/sections?${query({ poster_width: px(s.poster), backdrop_width: px(Math.min(1280, Math.max(s.w, (s.home.wide.art * 16) / 9))), logo_width: px(320) })}`);
@@ -54,12 +60,17 @@
       if (store.session && who === `${store.session.base} ${store.session.user} ${store.session.profile?.id ?? ''}`)
         try { localStorage.setItem(HOME, JSON.stringify({ who, at: loaded, sections: fresh })); } catch { /* full, or private browsing */ }
       try { localStorage.setItem('mobale.hero', sections.some(isHero) ? '1' : '0'); } catch { /* as above */ }
-    } catch (e) { if (!sections) failed = e; }
+    } catch (e) {
+      if (!sections) {
+        failed ??= e;
+        if (tries < 3) later = window.setTimeout(() => load(true), 1000 * 2 ** tries++);
+      }
+    }
     loading = false;
     if (stale) void load();
   }
   load();
-  $effect(() => { if (ui.played) untrack(load); });
+  $effect(() => { if (ui.played) untrack(() => void load()); });
   // Read again after a change that moves cards, and on each return from a title's page or the player (spec PM-Home-4).
   $effect(() => { if (marks.changed) untrack(() => { if (active) load(); }); });
   let seen = ui.opened;
@@ -98,7 +109,7 @@
       {/each}
       {#if !sections.length}<div class="message">Nothing here yet.</div>{/if}
     </div>
-  {:else if failed}<Problem error={failed} retry={load} />
+  {:else if failed}<Problem error={failed} retry={() => load()} />
   {:else}
     <div style:padding-top={expectHero ? '0' : 'var(--content-top)'}><Skeleton kind="wide" hero={expectHero} /><Skeleton kind="poster" /><Skeleton kind="poster" /></div>
   {/if}

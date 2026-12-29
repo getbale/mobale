@@ -2,6 +2,8 @@ import type { Detail, Item, Rating, Version } from './types.ts';
 
 export const VIDEO = ['movie', 'series', 'season', 'episode'];
 export const minutes = (m?: number) => (!m ? '' : m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
+/** A count, with the thousands separators of the app's language. */
+export const count = (n: number) => n.toLocaleString('en-US');
 const two = (n: number) => `${n}`.padStart(2, '0');
 /** As Bale writes it: S02E04. */
 export const code = (s?: number, e?: number) => (s === undefined || e === undefined ? '' : `S${two(s)}E${two(e)}`);
