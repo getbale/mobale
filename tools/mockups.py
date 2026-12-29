@@ -172,6 +172,9 @@ class Phone:
         if state == "watched":
             d = self.t["watch_badge_size"]
             inner += f"<div style='position:absolute;inset-inline-end:{self.S}px;top:{self.S}px;width:{d}px;height:{d}px;border-radius:50%;background:#00bc7d;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);display:grid;place-items:center'>{icon('check', 13, 2.4)}</div>"
+        if state == "asked":
+            d = self.t["watch_badge_size"]
+            inner += f"<div style='position:absolute;inset-inline-end:{self.S}px;top:{self.S}px;width:{d}px;height:{d}px;border-radius:50%;background:rgba(0,0,0,.72);display:grid;place-items:center'>{icon('clock', 13, 2.4)}</div>"
         if play:  # Silo's phone apps: a play disc in the still's middle, a full touch target round it
             d = self.t["tab_height"] + self.S
             inner += (f"<div style='position:absolute;left:50%;top:50%;width:{d}px;height:{d}px;margin:-{d / 2}px 0 0 -{d / 2}px;border-radius:50%;background:rgba(255,255,255,.94);display:grid;place-items:center'>"
@@ -511,13 +514,58 @@ def keyboard(f):
     f.o.append(f"<div style='position:absolute;left:0;right:0;bottom:0;height:{h}px;background:#2b2c30'>{o}</div>")
 
 
+def search_field(f, text, caret=True):
+    """Back and the search field, in the top bar's row."""
+    bar, g, h = f.p["bar"], f.t["top_bar_icon_size"], f.t["button_height"]
+    x0 = f.L + f.t["tab_height"] + f.p["touch_gap"]
+    f.a(f.L, bar["top"], None, bar["height"], "display:flex;align-items:center;", f.circle("chevron-left"))
+    mark = f"<span style='display:inline-block;width:2px;height:20px;background:{f.accent};margin-inline-start:1px;vertical-align:middle'></span>" if caret else ""
+    typed = f"{text}{mark}" if text else f"{mark}<span style='color:#8a8e96'>Movies, series and people</span>"
+    f.a(x0, bar["top"], f.R - x0, h, f"border-radius:{h / 2}px;background:rgba(255,255,255,.1);display:flex;align-items:center;gap:{f.S}px;padding:0 {f.M}px;font-size:16px;",
+        icon("search", g, color="#8a8e96") + f"<div style='flex:1;white-space:nowrap'>{typed}</div>" + (f"<svg width='{g}' height='{g}' viewBox='0 0 24 24' stroke='#c8ccd2' stroke-width='2' stroke-linecap='round'><path d='M18 6 6 18M6 6l12 12'/></svg>" if text else ""))
+
+
+IN_LIBRARY = ["Harbor Lights", "The Quiet Harbor", "Harbor Street"]
+TO_REQUEST = ["Cold Harbor", "Harbor of Ghosts", "Safe Harbor", "The Harbor Wall", "Harbor Town", "Pearl of the Harbor", "Old Harbor Road", "Harbor at Dawn",
+              "Last Harbor", "The Harbor Bell", "Iron Harbor", "Winter Harbor", "Harbor Songs", "Blue Harbor", "Harbor Lane", "Far Harbor"]
+
+
+def search_request(state="some", **kw):
+    """Titles to request in Search (B.2 item 5). state: some, none (nothing in the library), filter (the pill Request)."""
+    f = Phone(**kw)
+    f.glow = True
+    d, slot = f.t["tab_height"], f.t["slots"]["poster"]
+    pills_y = f.p["content_top"] + f.S
+    y = pills_y + d + f.G
+    pitch = f.p["grid_art"] + f.S + f.x["body"]["line"] + f.p["grid_row_gap"]
+    seeds = [3, 9, 1, 14, 6, 10, 13, 4, 0, 12, 7, 2, 11, 5, 8, 15]
+    if state == "filter":
+        y = f.heading(y, "Available to request", "16")
+        for i, name in enumerate(TO_REQUEST):
+            r, col = divmod(i, slot["count"])
+            f.card(slot["left_positions"][col], y + r * pitch, slot["width"], f.p["grid_art"], "poster", seeds[i], name, state="asked" if i == 1 else None)
+    else:
+        if state == "some":
+            y = f.heading(y, "Titles", "3")
+            for i, name in enumerate(IN_LIBRARY):
+                f.card(slot["left_positions"][i], y, slot["width"], f.p["grid_art"], "poster", [7, 2, 12][i], name, badge=["1080P", "1080P", "4K"][i])
+            y += f.p["grid_art"] + f.S + f.x["body"]["line"] + f.G
+        else:
+            f.a(f.L, y, f.cw, None, "text-align:center;", f"<div style='{f.font('heading', 600)}'>No matches for “harbor”</div><div style='{f.font('body')}color:{f.c['text']['quaternary']};margin-top:{f.S}px'>You can request a title below.</div>")
+            y += f.x["heading"]["line"] + f.S + f.x["body"]["line"] + f.G
+        f.row(y, "poster", "Available to request", seeds, titles=TO_REQUEST, states=[None, "asked"] + [None] * 14)
+    f.pills(pills_y, [f.pill("All", sel=state != "filter"), f.pill("Movies"), f.pill("Series"), f.pill("Request", sel=state == "filter")])
+    search_field(f, "harbor", caret=state == "none")
+    if state == "none":
+        keyboard(f)
+    return f
+
+
 def search(state="start", **kw):
     f = Phone(**kw)
     f.glow = True
-    t, bar = f.t, f.p["bar"]
-    d, g = t["tab_height"], t["top_bar_icon_size"]
-    field_h = t["button_height"]
-    x0 = f.L + d + f.p["touch_gap"]
+    t = f.t
+    d = t["tab_height"]
     text = {"start": "", "none": "zzyx"}.get(state, "copper")
     pills_y = f.p["content_top"] + f.S
     body_y = pills_y + d + f.G
@@ -543,11 +591,7 @@ def search(state="start", **kw):
         f.o.append(f"<div style='position:absolute;inset:0;-webkit-mask-image:linear-gradient(transparent {body_y - f.M}px,#000 {body_y}px);mask-image:linear-gradient(transparent {body_y - f.M}px,#000 {body_y}px)'>{inner}</div>")
     if text:
         f.pills(pills_y, [f.pill("All", sel=True), f.pill("Movies"), f.pill("Series")])
-    f.a(f.L, bar["top"], None, bar["height"], "display:flex;align-items:center;", f.circle("chevron-left"))
-    caret = f"<span style='display:inline-block;width:2px;height:20px;background:{f.accent};margin-inline-start:1px;vertical-align:middle'></span>" if state != "scrolled" else ""
-    typed = f"{text}{caret}" if text else f"{caret}<span style='color:#8a8e96'>Movies, series and people</span>"
-    f.a(x0, bar["top"], f.R - x0, field_h, f"border-radius:{field_h / 2}px;background:rgba(255,255,255,.1);display:flex;align-items:center;gap:{f.S}px;padding:0 {f.M}px;font-size:16px;",
-        icon("search", g, color="#8a8e96") + f"<div style='flex:1;white-space:nowrap'>{typed}</div>" + (f"<svg width='{g}' height='{g}' viewBox='0 0 24 24' stroke='#c8ccd2' stroke-width='2' stroke-linecap='round'><path d='M18 6 6 18M6 6l12 12'/></svg>" if text else ""))
+    search_field(f, text, caret=state != "scrolled")
     if state in ("start", "none"):
         kb = 260 + f.H - f.BOT
         mid = (body_y + f.H - kb) / 2 if state == "start" else f.H / 2
@@ -1489,6 +1533,8 @@ SHEETS = {
                        movie(details="Ada Lindqvist · French 5.1 · Subtitles Spanish · 4K").out("4 Chose French and Spanish")],
     "person": lambda: [person().out("A person"), person(bare=True).out("No photo, no biography")],
     "search": lambda: [search().out("1 Just opened"), search("results").out("2 Results"), search("scrolled").out("3 Scrolled"), search("none").out("4 Nothing found")],
+    "search-request": lambda: [search_request().out("1 Under the results"), search_request("none").out("2 Nothing in the library, still typing"),
+                               search_request("filter").out("3 The last filter: Request")],
     "home": lambda: [home().out("A (recommended)"), home(hero=True).out("B: with Bale's hero"), home(top=True).out("C: menu at the top")],
     "library": lambda: [library().out("Movies"), library(scrolled=True, letters=True).out("Scrolled, letters open"), library(empty=True).out("Nothing matches the filters")],
     "detail": lambda: [movie().out("Movie"), series().out("Series"), series_scrolled().out("Series, scrolled")],
