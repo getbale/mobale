@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
-  import { api, HOME, query, store } from '../lib/api.svelte.ts';
+  import { api, HOME, passing, query, store } from '../lib/api.svelte.ts';
   import { px, screen } from '../lib/screen.svelte.ts';
   import { VIDEO } from '../lib/text.ts';
   import type { Item, Section } from '../lib/types.ts';
@@ -23,7 +23,8 @@
   let loaded = 0;
   let loading = false;
   let stale = false; // something changed while the rows were being read
-  // A first load that failed is tried again by itself after 1, 2 and 4 s, behind the error (spec ST-2).
+  // A first load that failed is tried again by itself after 1, 2 and 4 s, behind the error, when the failure can pass; a
+  // Try again that fails starts these tries anew (spec ST-2).
   let tries = 0;
   let later = 0;
   onDestroy(() => clearTimeout(later));
@@ -63,7 +64,7 @@
     } catch (e) {
       if (!sections) {
         failed ??= e;
-        if (tries < 3) later = window.setTimeout(() => load(true), 1000 * 2 ** tries++);
+        if (tries < 3 && passing(e)) later = window.setTimeout(() => load(true), 1000 * 2 ** tries++);
       }
     }
     loading = false;
@@ -112,7 +113,7 @@
       {/each}
       {#if !sections.length}<div class="message">Nothing here yet.</div>{/if}
     </div>
-  {:else if failed}<Problem error={failed} retry={() => load()} />
+  {:else if failed}<Problem error={failed} retry={() => { tries = 0; void load(); }} />
   {:else}
     <div style:padding-top={expectHero ? '0' : 'var(--content-top)'}><Skeleton kind="wide" hero={expectHero} /><Skeleton kind="poster" /><Skeleton kind="poster" /></div>
   {/if}

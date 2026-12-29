@@ -43,6 +43,8 @@ export class ApiError extends Error {
   constructor(public status: number, message: string, public kind = '', public said = false) { super(message); }
 }
 export const offline = (e: unknown) => e instanceof ApiError && e.status === 0;
+/** A failure that can pass by itself: no answer or half of one, a busy server, or its own fault. */
+export const passing = (e: unknown) => !(e instanceof ApiError) || (e.status === 0 || e.status === 429 || e.status >= 500);
 /** What to tell someone about a failure. */
 export const explain = (e: unknown) =>
   offline(e) ? 'Can’t reach the server.' : e instanceof ApiError ? e.message : 'Something went wrong.';
