@@ -69,3 +69,24 @@ test('off the screen nothing is asked, and an answer that comes then counts for 
   assert.equal(at.asked, 2);
   mock.timers.reset();
 });
+
+test('a changed connection asks anew: the question on its way counts for nothing', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const { at, watch } = made(false);
+  let release = () => {};
+  at.held = new Promise((done) => (release = done));
+  watch.start();
+  const tapped = watch.look();
+  at.held = null; at.up = true;
+  watch.anew();
+  await settled();
+  assert.deepEqual([at.asked, at.told], [2, [false]]);
+  release();
+  assert.equal(await tapped, true);
+  await settled();
+  assert.deepEqual([at.asked, at.told], [2, [false]]);
+  watch.stop();
+  watch.anew();
+  assert.equal(at.asked, 2);
+  mock.timers.reset();
+});

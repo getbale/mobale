@@ -9,7 +9,7 @@ class Reach {
   /** Watches the server while Mobale is on screen, until the function it gives is called. */
   start() {
     const seen = () => { if (document.hidden) this.#watch.stop(); else this.#watch.start(); };
-    const now = () => void this.look(); // the phone lost its connection, or has one again
+    const now = () => this.#watch.anew(); // the phone lost its connection, or has one again
     document.addEventListener('visibilitychange', seen);
     addEventListener('online', now);
     addEventListener('offline', now);

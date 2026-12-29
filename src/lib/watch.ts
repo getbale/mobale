@@ -25,6 +25,13 @@ export class Watch {
     clearTimeout(this.#timer);
     this.#told(false);
   }
+  /** The phone's connection changed: the question on its way counts for nothing, and the server is asked again. */
+  anew() {
+    if (!this.#stay) return;
+    this.#stay = {};
+    this.#asking = null;
+    void this.look();
+  }
   /** Asks now, and says whether the server answers. One question at a time: with one on its way, that one's answer. */
   look(): Promise<boolean> {
     const stay = this.#stay;
