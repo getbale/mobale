@@ -548,8 +548,9 @@ def search_request(state="some", **kw):
         if state == "some":
             y = f.heading(y, "Titles", "3")
             for i, name in enumerate(IN_LIBRARY):
-                f.card(slot["left_positions"][i], y, slot["width"], f.p["grid_art"], "poster", [7, 2, 12][i], name, badge=["1080P", "1080P", "4K"][i])
-            y += f.p["grid_art"] + f.S + f.x["body"]["line"] + f.G
+                r, col = divmod(i, slot["count"])
+                f.card(slot["left_positions"][col], y + r * pitch, slot["width"], f.p["grid_art"], "poster", [7, 2, 12][i], name, badge=["1080P", "1080P", "4K"][i])
+            y += r * pitch + f.p["grid_art"] + f.S + f.x["body"]["line"] + f.G
         else:
             f.a(f.L, y, f.cw, None, "text-align:center;", f"<div style='{f.font('heading', 600)}'>No matches for “harbor”</div><div style='{f.font('body')}color:{f.c['text']['quaternary']};margin-top:{f.S}px'>You can request a title below.</div>")
             y += f.x["heading"]["line"] + f.S + f.x["body"]["line"] + f.G
