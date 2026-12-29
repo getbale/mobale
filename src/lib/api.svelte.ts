@@ -103,10 +103,17 @@ export async function signIn(base: string, login: { username: string; password: 
   store.notice = '';
   save({ base, access: t.access_token, refresh: t.refresh_token, expires: Date.now() + t.expires_in * 1000, user: t.user.username });
 }
+/** Leaves this phone at once, and ends the session on the server too when that can be reached. */
 export async function signOut() {
   const s = store.session;
   save(null);
-  if (s) await send(s.base, '/auth/logout', { method: 'POST', body: {} }, { Authorization: `Bearer ${s.access}` }).catch(() => {});
+  if (!s) return;
+  try {
+    // The server ends a session only for a pass that still counts.
+    const access = s.expires > Date.now() + 30_000 ? s.access
+      : (await send<Tokens>(s.base, '/auth/refresh', { method: 'POST', body: { refresh_token: s.refresh } })).access_token;
+    await send(s.base, '/auth/logout', { method: 'POST', body: {} }, { Authorization: `Bearer ${access}` });
+  } catch { /* the phone is signed out all the same */ }
 }
 export function chooseProfile(profile: Session['profile']) {
   if (store.session) save({ ...store.session, profile });
