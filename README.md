@@ -11,6 +11,7 @@ It's a proof of concept, not a finished product. Try it with Silo's public demo 
 
 - Browse Home, your libraries, For You, the calendar, title and person pages, and search.
 - Play films and episodes. The phone plays what its browser can; your Silo server converts the rest.
+- Request movies and series your server doesn’t have yet, when its administrator allows it.
 - On Firefox for Android, Mobale repackages files on the phone itself, so Matroska (MKV) plays as it is, and it
   decodes Dolby (AC-3, E-AC-3, TrueHD) and DTS sound locally, so the server doesn't have to convert it.
 - Takes your server's accent colour from its branding settings.
