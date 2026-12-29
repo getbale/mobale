@@ -3,6 +3,7 @@
   // (spec ui-pages B.2 item 5; mockup docs/mockups/search-request.png).
   import type { Snippet } from 'svelte';
   import { GAP } from '../lib/layout.ts';
+  import { reach } from '../lib/reach.svelte.ts';
   import type { RequestSearch } from '../lib/requestSearch.svelte.ts';
   import { screen } from '../lib/screen.svelte.ts';
   import { count } from '../lib/text.ts';
@@ -15,9 +16,10 @@
   let view = $state<HTMLDivElement>();
   let end = $state<HTMLDivElement>();
 
-  // Looks again after each page: the next one is due as long as the end is within a screen.
+  // Looks again after each page, and once the server is back: the next one is due as long as the end is within a screen.
   $effect(() => {
     void found.cards;
+    void reach.back;
     if (!end || !found.more) return;
     const near = new IntersectionObserver(([e]) => { if (e!.isIntersecting) void found.next(); }, { root: view, rootMargin: '100% 0px' });
     near.observe(end);

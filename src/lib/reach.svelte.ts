@@ -1,10 +1,18 @@
 import { answers } from './api.svelte.ts';
 import { Watch } from './watch.ts';
 
-/** Whether the signed-in server is out of reach (spec ui-components B.3 item 8, the offline pill). */
+/** Whether the signed-in server can be reached. */
 class Reach {
+  /** It doesn't answer (spec ui-components B.3 item 8, the offline pill). */
   away = $state(false);
-  #watch = new Watch(answers, (away) => { this.away = away; });
+  /** Rises when it answers after it didn't, or after Mobale was off the screen: what failed to load is read again. */
+  back = $state(0);
+  #here = false;
+  #watch = new Watch(answers, (answers) => {
+    this.away = answers === false;
+    if (answers && !this.#here) this.back++;
+    this.#here = !!answers;
+  });
 
   /** Watches the server while Mobale is on screen, until the function it gives is called. */
   start() {

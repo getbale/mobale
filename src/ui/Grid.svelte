@@ -1,8 +1,9 @@
 <script lang="ts">
   // A grid of any length: only the cards on and near the screen exist, and the list is read a page at a time.
   import { untrack } from 'svelte';
-  import { api, query as encode } from '../lib/api.svelte.ts';
+  import { api, passing, query as encode } from '../lib/api.svelte.ts';
   import { GAP, SIDE } from '../lib/layout.ts';
+  import { reach } from '../lib/reach.svelte.ts';
   import { px, screen } from '../lib/screen.svelte.ts';
   import type { Item } from '../lib/types.ts';
   import Card from './Card.svelte';
@@ -50,6 +51,7 @@
       if (mine !== turn) return;
       asked.delete(page);
       if (!page) failed = e;
+      else if (passing(e)) void reach.look(); // is the server away?
     }
   }
   function restart() {
@@ -93,7 +95,9 @@
   }
   const key = $derived(JSON.stringify(query));
   $effect(() => { key; untrack(() => { if (view) view.scrollTop = 0; y = 0; restart(); }); });
+  // Also what is missing on the screen once the server is back.
   $effect(() => {
+    void reach.back;
     if (total === null || !shown.length) return;
     const pages = near();
     untrack(() => pages.forEach(read));

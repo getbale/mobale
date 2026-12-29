@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
   import { api, HOME, passing, query, store } from '../lib/api.svelte.ts';
+  import { reach } from '../lib/reach.svelte.ts';
   import { px, screen } from '../lib/screen.svelte.ts';
   import { VIDEO } from '../lib/text.ts';
   import type { Item, Section } from '../lib/types.ts';
@@ -23,6 +24,7 @@
   let loaded = 0;
   let loading = false;
   let stale = false; // something changed while the rows were being read
+  let missed = false; // the last read failed
   // A first load that failed is tried again by itself after 1, 2 and 4 s, behind the error, when the failure can pass; a
   // Try again that fails starts these tries anew (spec ST-2).
   let tries = 0;
@@ -58,10 +60,12 @@
       const text = JSON.stringify(fresh);
       if (!sections || JSON.stringify(sections) !== text) sections = fresh;
       loaded = Date.now();
+      missed = false;
       if (store.session && who === `${store.session.base} ${store.session.user} ${store.session.profile?.id ?? ''}`)
         try { localStorage.setItem(HOME, JSON.stringify({ who, at: loaded, sections: fresh })); } catch { /* full, or private browsing */ }
       try { localStorage.setItem('mobale.hero', sections.some(isHero) ? '1' : '0'); } catch { /* as above */ }
     } catch (e) {
+      missed = true;
       if (!sections) {
         failed ??= e;
         if (tries < 3 && passing(e)) later = window.setTimeout(() => load(true), 1000 * 2 ** tries++);
@@ -76,6 +80,8 @@
   $effect(() => { if (marks.changed) untrack(() => { if (active) load(); }); });
   let seen = ui.opened;
   $effect(() => { if (active) untrack(() => { if (ui.opened !== seen) { seen = ui.opened; load(); } }); });
+  // Rows from before that couldn't be read again are, once the server is back; without any, the error sees to that.
+  $effect(() => { if (reach.back) untrack(() => { if (missed && sections) void load(); }); });
   const PROGRESS = ['continue_watching', 'in_progress', 'next_up'];
   /** A title taken out of one progress row leaves them all, a show whole. */
   const leave = (i: Item) => {

@@ -59,8 +59,9 @@
     playSettings.clear();
     ui.reset();
   });
-  // Whether the server answers.
-  $effect(() => { if (who) return untrack(() => reach.start()); });
+  // Whether the server answers, from the choice of a profile on.
+  const signedIn = $derived(store.session ? `${store.session.base} ${store.session.user}` : '');
+  $effect(() => { if (signedIn) return untrack(() => reach.start()); });
   // Whether the profile menu has Requests.
   $effect(() => { if (who) void requests.look(); });
 </script>

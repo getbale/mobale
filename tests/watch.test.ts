@@ -5,8 +5,8 @@ import { Watch } from '../src/lib/watch.ts';
 const settled = () => new Promise<void>((done) => setImmediate(done));
 /** A server that answers or not, and what was asked and told. */
 function made(up = true) {
-  const at = { up, asked: 0, told: [] as boolean[], held: null as Promise<void> | null };
-  const watch = new Watch(async () => { at.asked++; const { up } = at; await at.held; return up; }, (away) => at.told.push(away));
+  const at = { up, asked: 0, told: [] as (boolean | null)[], held: null as Promise<void> | null };
+  const watch = new Watch(async () => { at.asked++; const { up } = at; await at.held; return up; }, (answers) => at.told.push(answers));
   return { at, watch };
 }
 
@@ -15,16 +15,16 @@ test('asked every 20 s while it answers, every 8 s while it does not', async () 
   const { at, watch } = made();
   watch.start();
   await settled();
-  assert.deepEqual([at.asked, at.told], [1, [false]]);
+  assert.deepEqual([at.asked, at.told], [1, [true]]);
   mock.timers.tick(19_999); await settled();
   assert.equal(at.asked, 1);
   at.up = false;
   mock.timers.tick(1); await settled();
-  assert.deepEqual([at.asked, at.told], [2, [false, true]]);
+  assert.deepEqual([at.asked, at.told], [2, [true, false]]);
   mock.timers.tick(8_000); await settled();
   at.up = true;
   mock.timers.tick(8_000); await settled();
-  assert.deepEqual([at.asked, at.told], [4, [false, true, true, false]]);
+  assert.deepEqual([at.asked, at.told], [4, [true, false, false, true]]);
   watch.stop();
   mock.timers.reset();
 });
@@ -56,14 +56,14 @@ test('off the screen nothing is asked, and an answer that comes then counts for 
   at.held = new Promise((done) => (release = done));
   watch.start();
   watch.stop();
-  assert.deepEqual(at.told, [false]);
+  assert.deepEqual(at.told, [null]);
   // Back on screen before the old answer came: only the new one counts.
   at.held = null; at.up = true;
   watch.start();
   await settled();
   release();
   await settled();
-  assert.deepEqual([at.asked, at.told], [2, [false, false]]);
+  assert.deepEqual([at.asked, at.told], [2, [null, true]]);
   watch.stop();
   mock.timers.tick(60_000); await settled();
   assert.equal(at.asked, 2);
@@ -80,11 +80,11 @@ test('a changed connection asks anew: the question on its way counts for nothing
   at.held = null; at.up = true;
   watch.anew();
   await settled();
-  assert.deepEqual([at.asked, at.told], [2, [false]]);
+  assert.deepEqual([at.asked, at.told], [2, [true]]);
   release();
   assert.equal(await tapped, true);
   await settled();
-  assert.deepEqual([at.asked, at.told], [2, [false]]);
+  assert.deepEqual([at.asked, at.told], [2, [true]]);
   watch.stop();
   watch.anew();
   assert.equal(at.asked, 2);

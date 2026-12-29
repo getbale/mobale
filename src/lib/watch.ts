@@ -6,14 +6,14 @@ export const WAITS = { answers: 20_000, silent: 8_000 };
 
 export class Watch {
   #ask: () => Promise<boolean>;
-  #told: (away: boolean) => void;
+  #told: (answers: boolean | null) => void;
   /** One stay on screen; null while off it. */
   #stay: object | null = null;
   #asking: Promise<boolean> | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
 
-  /** `ask`: whether the server answers. `told`: hears each answer, and "not away" once nobody is looking any more. */
-  constructor(ask: () => Promise<boolean>, told: (away: boolean) => void) { this.#ask = ask; this.#told = told; }
+  /** `ask`: whether the server answers. `told`: hears that each time, and null (nobody knows) once Mobale leaves the screen. */
+  constructor(ask: () => Promise<boolean>, told: (answers: boolean | null) => void) { this.#ask = ask; this.#told = told; }
 
   start() {
     if (this.#stay) return;
@@ -23,7 +23,7 @@ export class Watch {
   stop() {
     this.#stay = this.#asking = null;
     clearTimeout(this.#timer);
-    this.#told(false);
+    this.#told(null);
   }
   /** The phone's connection changed: the question on its way counts for nothing, and the server is asked again. */
   anew() {
@@ -41,7 +41,7 @@ export class Watch {
       const answers = await this.#ask();
       if (this.#stay !== stay) return true;
       this.#asking = null;
-      this.#told(!answers);
+      this.#told(answers);
       this.#timer = setTimeout(() => void this.look(), answers ? WAITS.answers : WAITS.silent);
       return answers;
     })());
