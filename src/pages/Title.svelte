@@ -9,6 +9,7 @@
   import { tick, untrack } from 'svelte';
   import { ask, detailPath, episodesPath, kindOf, seasonsPath } from '../lib/ahead.ts';
   import { api } from '../lib/api.svelte.ts';
+  import { openingEpisode } from '../lib/episodes.ts';
   import { GAP } from '../lib/layout.ts';
   import { px, screen } from '../lib/screen.svelte.ts';
   import { code, details, fileLine, minutes, progress } from '../lib/text.ts';
@@ -76,9 +77,9 @@
       await tick();
       if (rail) {
         const list = episodes[season] ?? [];
-        const k = list.findIndex((e) => (route.episode && !again ? e.episode_number === route.episode : e.content_id === got.play_content_id));
-        // An episode route chooses that episode (PM-Series-1); after a playback the page follows the next one again.
-        picked = route.episode && !again ? (list[k]?.content_id ?? null) : null;
+        // Opened on a season or an episode, the page chooses one of that season; after a playback it follows the next one again.
+        picked = (!again && route.season === season ? openingEpisode(list, route.episode)?.content_id : undefined) ?? null;
+        const k = list.findIndex((e) => e.content_id === (picked ?? got.play_content_id));
         toSlot(start(season) + Math.max(0, k), 'instant');
         around();
       }
